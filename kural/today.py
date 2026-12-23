@@ -5,6 +5,7 @@ import time
 
 from config.db import get_db
 from kural import custom, dealer_desk, overview, project_desk, service_desk
+from kural import intelligence as brain
 from kural import service as sv
 
 
@@ -48,6 +49,14 @@ async def items(user: dict) -> list[dict]:
     return sorted(out, key=lambda x: (-x["late"], -x["rank"]))
 
 
+async def _questions(user: dict) -> list[dict]:
+    try:
+        rows = (await brain.call(user, "GET", "/sme/queue")).json()["tickets"]
+    except (brain.Refused, KeyError, ValueError):
+        return []
+    return rows
+
+
 def lately(hours: int = 24) -> dict:
     """Counts only, for everyone."""
     n = {"sent": 0, "decided": 0, "paid": 0}
@@ -59,3 +68,63 @@ def lately(hours: int = 24) -> dict:
 async def today(user: dict) -> dict:
     todo = await items(user)
     return {"items": todo, "lately": lately(), "late": sum(x["late"] for x in todo)}
+
+
+# ---------------------------------------------------------------- the rest of the page: figures, what is with others, what happened
+STAGE = {"credit": "Credit decision", "senior": "Senior approval", "terms": "Terms to be read", "final": "Final check", "building": "Paid in stages", "released": "Money paid", "rejected": "Not approved"}
+ACCOUNTS = ("service", "collector", "collhead")
+
+
+def _card(label: str, value, sub: str, to: str = "") -> dict:
+    return {"label": label, "value": str(value), "sub": sub, "to": to}
+
+
+async def board(user: dict) -> dict:
+    """Never empty: this person's figures, the records they follow and what happened on them. It only reads."""
+    role, cases = user["role"], sv.cases()
+    live = [x for x in cases if x["stage"] not in ("released", "rejected")]
+    paid = [x for x in cases if x["stage"] == "released"]
+    total = lambda xs: sv.inr(sum(x["amount"] or 0 for x in xs))
+    page = {"officer": "/field", "legal": "/checks", "technical": "/checks"}.get(role, "/desk")
+    rows, cards = [], []
+
+    def case_row(x: dict) -> None:
+        who = sorted(overview.turns(x) - {role})
+        rows.append({"id": x["case_id"], "name": x["name"], "about": x["loan"], "amount": sv.inr(x["amount"]), "state": "Being checked" if x["checks_left"] else STAGE[x["stage"]], "with": who, "mine": role in overview.turns(x), "to": f"{page}#{x['case_id']}", "hours": round(_hours(x["case_id"]), 1)})
+    if role in ACCOUNTS:
+        acc = service_desk.accounts()
+        run, late = [a for a in acc if a["state"] == "open"], [a for a in acc if a["overdue"] and a["state"] == "open"]
+        cards = [_card("Running loans", len(run), f"{sv.inr(sum(a['balance'] for a in run))} still to be repaid", "/accounts"), _card("Loans with missed EMIs", len(late), f"{sum(a['overdue'] for a in late)} EMIs missed in all" if late else "Everyone is paying on time", "/accounts")]
+        for a in sorted(run, key=lambda a: (-a["overdue"], a["name"])):
+            turn = overview.account_turns(a)
+            rows.append({"id": a["case_id"], "name": a["name"], "about": a["loan"], "amount": sv.inr(a["balance"]), "state": f"{a['overdue']} EMI{'s' if a['overdue'] > 1 else ''} missed" if a["overdue"] else "Paying on time", "with": sorted(turn - {role}), "mine": role in turn, "to": f"/accounts#{a['case_id']}", "hours": round(_hours(a["case_id"]), 1)})
+    elif role == "projects":
+        ps, ds = project_desk.listing(), dealer_desk.listing()
+        cards = [_card("Builder projects", len(ps), f"{sum(p['ready'] for p in ps)} ready for home loans", "/projects"), _card("Vehicle dealers", len(ds), f"{sum(bool(d.get('late')) for d in ds)} with an overdue advance", "/dealers")]
+        for kind, xs in (("projects", ps), ("dealers", ds)):
+            rows += [{"id": x["id"], "name": x["name"], "about": f"{'Builder project' if kind == 'projects' else 'Vehicle dealer'}, {x['city']}", "amount": "", "state": "Stopped" if x["stopped"] else {"approved": "Running", "rejected": "Not approved", "finished": "Finished"}.get(x["state"], "Being set up"), "with": sorted(set(x["waiting_for"]) - {role}), "mine": role in x["waiting_for"], "to": f"/{kind}#{x['id']}", "hours": round(_hours(x["id"]), 1)} for x in xs]
+    elif role == "expert":
+        asked = await _questions(user)
+        try:
+            n = sum(c["status"] == "ACTIVE" for c in (await brain.call(user, "GET", "/circulars")).json()["circulars"])
+        except (brain.Refused, KeyError, ValueError):
+            n = None
+        cards = [_card("Circulars in use", n if n is not None else "–", "Every limit comes from these" if n is not None else "The policy service is not running", "/expert#circulars"), _card("Questions to answer", len(asked) if n is not None else "–", "" if n is None else "No circular answers these" if asked else "Every question had an answer", "/expert#questions")]
+        for x in live:
+            case_row(x)
+    else:
+        mine = [x for x in live if role not in ("legal", "technical") or role in x["check_roles"]]
+        if role == "officer":
+            own = {r["case_id"] for r in get_db().execute("SELECT case_id FROM kural_sessions WHERE officer=? AND case_id IS NOT NULL", (user["id"],))}
+            mine, paid = [x for x in mine if x["case_id"] in own], [x for x in paid if x["case_id"] in own]
+        here = [x for x in mine if not (role == "credit" and x["checks_left"]) and x["stage"] == {"credit": "credit", "senior": "senior", "cpc": "final"}.get(role)]
+        cards = [_card({"officer": "Your loans on the way"}.get(role, "Loans on the way"), len(mine), f"{total(mine)} asked for", page),
+                 _card({"credit": "Ready for your decision", "senior": "Waiting for a second signature", "cpc": "At the final check"}[role], len(here), total(here), page) if role in ("credit", "senior", "cpc") else _card("Money paid out", len(paid), total(paid), page)]
+        for x in sorted(mine, key=lambda x: -_hours(x["case_id"])):
+            case_row(x)
+    week = time.time() - 7 * 86400
+    did = get_db().execute("SELECT COUNT(*) AS n FROM audit_ledger WHERE actor=? AND ts>? AND event_type NOT IN ('STAGE_TRANSITION')", (user["id"], week)).fetchone()["n"]
+    seen = {r["id"]: r["name"] for r in rows}
+    latest = [e for e in overview.history(limit=400, check=False)["rows"] if (e["case"] in seen or e["who"] == user["id"]) and e["who"] not in ("kural", "system", "rlhf", "outcome-feed")][:8]
+    return {"cards": [*cards, _card("Done by you this week", did, "Every step you saved or signed")], "rows": [r for r in rows if not r["mine"]][:12], "more": max(0, sum(not r["mine"] for r in rows) - 12),
+            "latest": [{"at": e["at"], "what": e["what"], "name": e["name"] or seen.get(e["case"], ""), "who": e["who"]} for e in latest]}

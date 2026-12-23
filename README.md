@@ -19,7 +19,9 @@ To use the microphone, run `./start.sh --voice` once. It installs speech reading
 7. **Policy map:** open it from the top of any screen after signing in. Choose *Loan to value* to see its rule, who approves more, and what it is worked out from. Each case also has *Why these rules apply*.
 8. **Ask about policy:** also at the top. Ask *What is the highest loan to value for a used truck?*, then the same for a gold loan. No circular covers gold loans, so the second goes to the policy expert.
 9. **Policy expert:** answer that question, add a circular, or see blocked attempts.
-10. **Plug-in:** from the first page, open the new and old loan systems. On the old one, click a line in the panel and then its box; Saarathi remembers it.
+10. **Plug-in:** from the first page, open the new and old loan systems and click *Saarathi* at the right edge. The panel has the whole case, the documents against policy, questions, and *Fill this page*, which also points out boxes that say something else than the case. *Open full screen* shows every Saarathi page over the other system; *Back to the page* returns to it unchanged.
+
+    To use it on another system: add `<script src="http://localhost:8600/web/plugin.js" defer></script>` to its pages and its address to `KURAL_PLUGIN_SITES` in `.env`, then restart. It works on web pages only, not on desktop programs, and in a real company both systems must be under the same web domain, such as `loans.example.com` and `saarathi.example.com`, or the browser will not keep the person signed in.
 
 ## Settings
 
@@ -116,6 +118,7 @@ All 32 are covered. `tests/kural/test_last_four.py` checks this against the cata
 | Part | How to show it |
 |---|---|
 | **Today** | The first page after choosing a person: what needs them, most urgent first. "Read it to me" says it aloud. One gentle reminder at a time appears later, at most two an hour, never at night or while a customer is talking |
+| **Today** | The first page for everyone: their figures, their work with the most urgent first, what is with other people, and what just happened. A new Saarathi starts with 19 made-up customers at every stage; `.venv/bin/python -m kural.practice` adds any that are missing |
 | **Documents against policy** | On every loan. Drop in PDFs, Word or Excel files, or photos (or click Practice documents). Saarathi reads the figures on this computer, works the loan out again from them, and compares every limit and every paper the circulars ask for. Each line opens to its proof: the document, page and line on the left, the circular and its exact sentence on the right. When a document breaks a circular, the credit manager and the senior credit head must both sign, even if the form is inside every limit |
 | **Show me how** | At the top right. It explains in an amber bar under the page tabs, and helps with the customer or loan you open, and only that one. It never picks for you: open another and it helps with that one instead. When your part is done it says who has the case next. A pointer shows the next thing to click and why. It never clicks, and never says which decision to take. No reminders appear while it is on |
 | **Ask about this** | On every case, account, project, dealer and request. Type or speak, in English, Tamil, Telugu or Hindi. Answers come from the record itself, with no AI model. It can't approve or pay |
@@ -204,7 +207,7 @@ Test it with `tests/intelligence/run.sh`, which uses a throwaway copy.
 - The recording and running transcript are encrypted. The transcript is deleted when the case is sent; only the form values stay.
 - Saarathi never approves a loan. A decision outside policy needs the credit manager and the senior head.
 - Money cannot be released until the terms are read, the papers match and the checklist is done, by someone who did not send or approve the loan.
-- The plug-in fills boxes. It never presses Save.
+- The plug-in fills boxes. It never presses Save on the other system.
 
 ## Not ready for real customers
 

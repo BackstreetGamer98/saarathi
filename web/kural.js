@@ -93,7 +93,7 @@ export function talkButton(label, use) {
 const KIND = { '/field': 'case', '/desk': 'case', '/checks': 'case', '/accounts': 'account', '/projects': 'project', '/dealers': 'dealer', '/requests': 'request' };
 const TRY = { case: ['Why is it waiting?', 'What happens next?', 'Is it inside policy?', 'How much can we lend?'], account: ['Is anything overdue?', 'How much is left to pay?', 'What happens next?'], project: ['Why is it waiting?', 'What happens next?'], dealer: ['Why is it waiting?', 'What happens next?'], request: ['Why is it waiting?', 'What happens next?'] };
 function asker(id) {
-  const kind = KIND[location.pathname]; if (!kind) return null;
+  const kind = location.pathname === '/panel' ? 'case' : KIND[location.pathname]; if (!kind) return null;
   const q = h('input', { placeholder: 'Ask about this, in your own words', 'aria-label': 'Ask about this', maxLength: 300 }), out = h('div', { 'aria-live': 'polite' });
   const ask = async text => { const r = await api('/questions', { kind, id, question: text });
     out.replaceChildren(h('div', { className: 'answer' }, h('p', {}, r.answer), h('div', { className: 'bar' }, r.known ? h('span', { className: 'soft small' }, `From: ${r.source}`) : h('a', { href: '/ask', className: 'small' }, 'Ask about policy'), h('button', { className: 'small', onclick: () => speak(r.answer, 'en-IN') }, 'Read it aloud')))); };
@@ -134,12 +134,16 @@ export let crew = [], me = null, speech = false, LANG = {}, TAG = {};
 export const holder = role => crew.find(u => u.role === role) || { name: 'Someone', title: '' };
 const low = s => s.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
 export const job = role => low(holder(role).title);
-export const visit = to => { const next = new URL(to, location.href), here = next.pathname === location.pathname; location.href = next; if (here) location.reload(); };
+export const visit = to => { if (location.pathname === '/panel') return parent.postMessage({ saarathi: true, do: 'wide', to }, new URLSearchParams(location.search).get('site') || location.origin); const next = new URL(to, location.href), here = next.pathname === location.pathname; location.href = next; if (here) location.reload(); };
 export async function become(u, to) { await api('/login', { user: u.id }); visit(to || '/today'); }
+export async function load() {  // who is signed in, and the words and people every page needs
+  const user = await api('/me').catch(() => null); if (!user) return null;
+  const s = await api('/setup'); crew = s.users; WORDS = s.words; speech = s.speech; LANG = s.languages; TAG = s.speech_tags;
+  return me = user;
+}
 export async function header(allowed) {
-  const user = await api('/me').catch(() => null);
+  const user = await load();
   if (!user || (allowed && !allowed.includes(user.role))) { location.href = '/'; return new Promise(() => {}); }
-  { const s = await api('/setup'); crew = s.users; WORDS = s.words; speech = s.speech; LANG = s.languages; TAG = s.speech_tags; } me = user;
   const here = PAGES.find(p => p[0] === location.pathname), icon = d => { const s = h('span', { style: 'display:contents' }); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`; return s; };
   const mine = PAGES.filter(p => !p[2] || p[2].includes(user.role)).sort((a, b) => 2 * ((b[0] === '/today') - (a[0] === '/today')) + (b[0] === (HOME[user.role] || '/desk')) - (a[0] === (HOME[user.role] || '/desk')));
   const first = mine.length > (innerWidth < 1300 ? 4 : 6) ? mine.slice(0, 4) : mine, rest = mine.slice(first.length), tucked = rest.find(p => p[0] === location.pathname);  // the pages used most stay in sight, the others are under More
@@ -161,7 +165,7 @@ export async function header(allowed) {
 const CAN = (role, page) => { const p = PAGES.find(p => p[0] === page); return !p || !p[2] || p[2].includes(role); };
 function goto(t, id) {  // where this person does this step
   const page = location.pathname;
-  if (['/field', '/desk', '/checks', '/letter'].includes(page)) return t.role === 'officer' ? t.check ? `/checks#${id}/${t.check}` : `/field#${id}` : ['legal', 'technical'].includes(t.role) ? `/checks#${id}${t.check ? '/' + t.check : ''}` : `/desk#${id}`;
+  if (['/field', '/desk', '/checks', '/letter', '/panel'].includes(page)) return t.role === 'officer' ? t.check ? `/checks#${id}/${t.check}` : `/field#${id}` : ['legal', 'technical'].includes(t.role) ? `/checks#${id}${t.check ? '/' + t.check : ''}` : `/desk#${id}`;
   return CAN(t.role, page) ? `${page}#${id}${t.check && !['/requests'].includes(page) ? '/' + t.check : ''}` : null;
 }
 const TICK = '✓';

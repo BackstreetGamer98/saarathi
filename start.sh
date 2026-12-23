@@ -30,6 +30,6 @@ if [ "${MODE:-auto}" = auto ] || [ "$MODE" = built_in ]; then
   else echo "Docker is not running, so questions, circular search and expert review are off. Open Docker Desktop and start Saarathi again to use them."; fi
 fi
 echo "Getting ready. When you see 'Uvicorn running', open http://localhost:8600"
-.venv/bin/python -m uvicorn kural.app:app --host 127.0.0.1 --port "${KURAL_PORT:-8600}" & APP=$!
+KURAL_PRACTICE_CASES="${KURAL_PRACTICE_CASES:-1}" .venv/bin/python -m uvicorn kural.app:app --host 127.0.0.1 --port "${KURAL_PORT:-8600}" & APP=$!
 trap 'kill $APP 2>/dev/null' INT TERM
 wait $APP || true; wait $APP 2>/dev/null || true

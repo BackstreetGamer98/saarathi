@@ -119,14 +119,14 @@ def event_name(kind: str) -> str:
     return " ".join({"kyc": "KYC", "rera": "RERA", "emi": "EMI"}.get(w.lower(), w) for w in text.split())
 
 
-def history(q: str = "", limit: int = 150) -> dict:
+def history(q: str = "", limit: int = 150, check: bool = True) -> dict:
     q = q.strip()
     rows = [e for e in ledger.entries(None, 2000 if q else limit * 3) if e["event_type"] != "STAGE_TRANSITION"]  # internal steps are still in the tamper check
     names = {r["case_id"]: r["applicant_name"] for r in get_db().execute("SELECT case_id, applicant_name FROM cases")}
     out = [{"at": e["ts"], "what": event_name(e["event_type"]), "case": e["case_id"], "name": names.get(e["case_id"], ""), "who": e["actor"]} for e in rows]
     if q:
         out = [r for r in out if q.lower() in f"{r['what']} {r['case']} {r['name']} {r['who']}".lower()]
-    return {"rows": out[:limit], "check": ledger.verify()}
+    return {"rows": out[:limit], "check": ledger.verify() if check else None}
 
 
 # ---------------------------------------------------------------- learning

@@ -9,6 +9,7 @@ import time
 from contextlib import asynccontextmanager
 from urllib.parse import quote
 
+import httpx
 from fastapi import Depends, FastAPI, File, Form, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -21,7 +22,7 @@ from config.settings import ROOT, settings
 from kural import asking, custom, dealer_desk, dealers as dl, evidence, intelligence as brain, overview, papers, project_desk, projects as pj, property as pr, property_desk, service as sv, service_desk, speech, store
 from kural.brains import get_brain
 from kural.languages import CONSENT, LANGS, SPEECH_TAG, sample
-from kural import explain, mixed, today as today_
+from kural import explain, mixed, practice, today as today_
 from kural.loans import LOANS, manifests
 from kural.service import Problem
 from policy_brain import local
@@ -85,11 +86,33 @@ def prepare() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await asyncio.to_thread(prepare)
+    fill = asyncio.create_task(_first_customers()) if os.environ.get("KURAL_PRACTICE_CASES") == "1" else None
     yield
+    if fill:
+        fill.cancel()
+
+
+async def _first_customers() -> None:
+    """A new Saarathi starts with made-up customers at every stage, so that no page is empty."""
+    if get_db().execute("SELECT 1 FROM kural_sessions LIMIT 1").fetchone():
+        return
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost", timeout=60) as web:
+        await practice.fill(web)
 
 
 app = FastAPI(title="Saarathi", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=os.environ.get("KURAL_HOSTS", "localhost,127.0.0.1,testserver").split(","))
+
+
+PLUGIN_SITES = os.environ.get("KURAL_PLUGIN_SITES", "").replace(",", " ").split()  # other systems that may show Saarathi's side panel
+
+
+@app.middleware("http")
+async def _framing(request: Request, call_next):
+    """Only Saarathi itself and the systems on the list may show these pages inside theirs."""
+    r = await call_next(request)
+    r.headers["Content-Security-Policy"] = "frame-ancestors " + " ".join(["'self'", *PLUGIN_SITES])
+    return r
 
 
 @app.exception_handler(Problem)
@@ -437,6 +460,11 @@ async def question(b: Question, user: dict = Depends(me)):
     else:
         v = custom.view(user, b.id) if b.kind == "request" else {"project": project_desk, "dealer": dealer_desk}[b.kind].view(b.id)
     return asking.answer(b.kind, v, b.question, user, {u["role"]: u for u in USERS.values()}) | {"try": asking.TRY[b.kind]}
+
+
+@app.get("/api/today/board")
+async def today_board(user: dict = Depends(me)):
+    return await today_.board(user)
 
 
 @app.get("/api/today")
@@ -1038,6 +1066,6 @@ async def plugin_teach(b: Teach, user: dict = Depends(me)):
     return {"ok": True}
 
 
-for path, page in {"/": "index", "/today": "today", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/projects": "projects", "/dealers": "dealers", "/overview": "overview", "/records": "records", "/requests": "requests", "/letter": "letter", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
+for path, page in {"/": "index", "/today": "today", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/projects": "projects", "/dealers": "dealers", "/overview": "overview", "/records": "records", "/requests": "requests", "/letter": "letter", "/panel": "panel", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
     app.add_api_route(path, (lambda p: (lambda: FileResponse(WEB / f"{p}.html", headers={"Cache-Control": "no-cache"})))(page), include_in_schema=False)
 app.mount("/web", StaticFiles(directory=WEB), name="web")
