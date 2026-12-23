@@ -1,6 +1,6 @@
 # Saarathi
 
-The product is called Saarathi (in full, Sundaram Saarathi). It was called Kural before, and the folder, the `kural/` code, `KURAL_` settings and Docker names still use the old name. Use Saarathi in anything people see.
+The product is called Saarathi. Never "Sundaram Saarathi": the user asked for just the one word. It was called Kural before, and the folder, the `kural/` code, `KURAL_` settings and Docker names still use the old name. Use Saarathi in anything people see.
 
 Loan assistant for Sundaram Finance, demo version. README.md explains what it does and how to show it.
 

@@ -1,4 +1,4 @@
-# Sundaram Saarathi
+# Saarathi
 
 Saarathi listens to a loan conversation in Tamil, Telugu, Hindi or English, fills the form in English, checks policy as it goes, and lets people decide. It handles fourteen loans, with the most depth in **Sundaram Home Finance**, from the first conversation to the release step. It is a demo: every customer, circular, credit score and past case in it is made up.
 
