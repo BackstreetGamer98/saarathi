@@ -1,8 +1,8 @@
 """Words Kural speaks and listens for, in Tamil, Telugu, Hindi and English.
-The translations need a check by a fluent speaker before real customers hear them."""
+The screens show English only; the other languages are for listening and for reading aloud. The translations need a check by a fluent speaker before real customers hear them."""
 from __future__ import annotations
 
-LANGS = {"ta": "தமிழ்", "te": "తెలుగు", "hi": "हिन्दी", "en": "English"}
+LANGS = {"ta": "Tamil", "te": "Telugu", "hi": "Hindi", "en": "English"}
 SPEECH_TAG = {"ta": "ta-IN", "te": "te-IN", "hi": "hi-IN", "en": "en-IN"}
 
 CONSENT = {

@@ -161,7 +161,7 @@ class Said(BaseModel):
 async def session_said(sid: str, b: Said, user: dict = role("officer")):
     s = sv.mine(user, sid)
     out = await sv.hear(user, s, b.text, state["brain"])
-    return {**out, "text": b.text, "session": await sv.view(s)}
+    return {**out, "session": await sv.view(s)}
 
 
 @app.post("/api/sessions/{sid}/audio")
@@ -178,7 +178,7 @@ async def session_audio(sid: str, audio: UploadFile = File(), user: dict = role(
         raise Problem(f"That recording could not be turned into text ({type(e).__name__}). Try again or type it.", 422) from None
     s = sv.mine(user, sid)  # it may have changed while the audio was being read
     out = await sv.hear(user, s, text, state["brain"])
-    return {**out, "text": text, "session": await sv.view(s)}
+    return {**out, "session": await sv.view(s)}
 
 
 class Value(BaseModel):

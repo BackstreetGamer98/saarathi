@@ -1,10 +1,10 @@
 # Kural
 
-Kural listens to a loan conversation, fills the form, checks policy as it goes, and lets people decide. This version handles **used commercial vehicle loans**, from the first conversation to the release step. It is a demo: every customer, circular, credit score and past case in it is made up.
+Kural listens to a loan conversation in Tamil, Telugu, Hindi or English, fills the form in English, checks policy as it goes, and lets people decide. This version handles **used commercial vehicle loans**, from the first conversation to the release step. It is a demo: every customer, circular, credit score and past case in it is made up.
 
 ## Start it
 
-Double-click **Start Kural.command**, or run `./start.sh` in Terminal and open http://localhost:8600. The first start takes a few minutes. The page works only while that Terminal window is open; stop it with Control-C. To start again with no cases, stop Kural and delete everything inside `data/`.
+In Claude Code, open this folder and say **Run Kural**. Or double-click **Start Kural.command**, or run `./start.sh` in Terminal and open http://localhost:8600. The first start takes a few minutes. The page works only while Kural is running; in Terminal, stop it with Control-C. To start again with no cases, stop Kural and delete everything inside `data/`.
 
 To use the microphone, run `./start.sh --voice` once. It installs speech reading that runs on this Mac; the model (about 1.6 GB) downloads the first time you speak.
 
@@ -31,8 +31,9 @@ An AI model only suggests values for empty fields. Names, phone and ID numbers a
 
 ## Rules the code enforces
 
+- The screen is always in English. Customers may speak Tamil, Telugu or Hindi, or have it typed in English letters. Names are written in English letters, and the officer checks the spelling.
 - No listening before the customer agrees. If they say no, their recording is not kept.
-- The recording and running transcript are encrypted. The transcript is deleted when the case is sent; one short quote per field stays.
+- The recording and running transcript are encrypted. The transcript is deleted when the case is sent; only the form values stay.
 - Kural never approves a loan. A decision outside policy needs the credit manager and the senior head.
 - Money cannot be released until the terms are read, the papers match and the checklist is done, by someone who did not send or approve the loan.
 - The plug-in fills boxes. It never presses Save.
@@ -43,9 +44,5 @@ An AI model only suggests values for empty fields. Names, phone and ID numbers a
 - The payment, loan system, credit bureau and Oracle connections are stand-ins.
 - The suggested decision and similar cases come from computer-made data.
 - Photos of papers can't be read yet; PDFs and text files can.
-- There is no offline mode and no Windows companion for desktop software yet.
-- A fluent speaker must check the Tamil, Telugu and Hindi. Compliance must check the consent wording, and how long recordings are kept.
-
-## For Claude Code
-
-New code is in `kural/` and `web/`; `kural/service.py` holds the loan's rules. Test with `.venv/bin/python -m pytest -q`. Do not serve `tests/engine_app.py`, and never let the pipeline commit a case.
+- There is no offline mode and no Windows companion for desktop software yet. The screens are made for laptops and PCs, not phones.
+- A fluent speaker must check the Tamil, Telugu and Hindi that is read aloud. Compliance must check the consent wording, and how long recordings are kept.

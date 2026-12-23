@@ -13,6 +13,7 @@ from config.db import get_db
 from engine.policy_bridge import get_bridge
 from kural import papers, store
 from kural.brains import BrainError, RedactionError
+from kural.english import INDIC
 from kural.extract import FIELDS, REQUIRED, VEHICLES, Found, clean, extract
 from kural.languages import ASK, CHANGED, CONSENT, LANGS, TERMS
 from registry.app_manifest_engine import evaluate_criteria, get_app
@@ -86,13 +87,15 @@ def consent(user: dict, s: dict, agreed: bool, method: str, clip: bytes = b"") -
 def _apply(s: dict, found: list[Found], source: str) -> list[str]:
     changed = []
     for f in found:
+        if f.raw:
+            s["spoken_name"] = f.raw
         old = s["fields"].get(f.key)
         if old and old["value"] == f.value:
             continue
         if old and old["state"] == "green":  # never overwrite what the officer confirmed; ask instead
             old["heard"] = f.value
         else:
-            s["fields"][f.key] = {"value": f.value, "state": "amber", "source": source, "snippet": f.snippet, "confidence": f.confidence}
+            s["fields"][f.key] = {"value": f.value, "state": "amber", "source": source, "confidence": f.confidence}
         changed.append(f.key)
     return changed
 
@@ -106,20 +109,30 @@ async def hear(user: dict, s: dict, text: str, brain) -> dict:
         raise Problem("The customer has not agreed to listening, so fill in the form by hand.")
     text = " ".join(text.split())[:600]
     if not text:
-        return {"changed": [], "note": ""}
+        return {"changed": [], "note": "", "understood": []}
     store.add_line(s["id"], text)
-    changed, note = _apply(s, extract(text, s["asked"]), "spoken"), ""
+    found = extract(text, s["asked"])
+    changed, note = _apply(s, found, "spoken"), ""
     missing = [k for k in REQUIRED if k not in s["fields"]]
     if missing and brain.name != "offline":
         name = (s["fields"].get("applicant_name") or {}).get("value")
         try:
-            changed += _apply(s, await brain.suggest(text, missing, [name] if name else []), brain.name)
+            spoken = s.get("spoken_name", "")
+            if INDIC.search(text) and not INDIC.search(spoken):
+                raise RedactionError("the customer's name was not heard in this language, so it could not be hidden and nothing was sent")
+            more = await brain.suggest(text, missing, [n for n in (name, spoken) if n])
+            found += more
+            changed += _apply(s, more, brain.name)
         except (BrainError, RedactionError) as e:
             note = f"Extra AI help skipped: {e}."
     _move_on(s)
     store.save(s)
     ledger.append(s["id"], "FIELDS_HEARD", {"fields": changed, "brain": brain.name}, actor="kural")
-    return {"changed": changed, "note": note}
+    return {"changed": changed, "note": note, "understood": [f"{FIELDS[f.key][0]}: {show(f.key, f.value)}" for f in found]}
+
+
+def show(key: str, value) -> str:
+    return inr(value) if FIELDS[key][1] == "money" else str(value)
 
 
 def set_field(user: dict, s: dict, key: str, value) -> dict:
@@ -133,7 +146,7 @@ def set_field(user: dict, s: dict, key: str, value) -> dict:
         raise Problem(str(e), 422) from None
     old = s["fields"].get(key) or {}
     source = old["source"] if old.get("value") == value else "typed"
-    s["fields"][key] = {"value": value, "state": "green", "source": source, "snippet": old.get("snippet", "") if source != "typed" else ""}
+    s["fields"][key] = {"value": value, "state": "green", "source": source}
     _move_on(s)
     store.save(s)
     ledger.append(s["id"], "FIELD_CONFIRMED", {"field": key, "source": source}, actor=user["id"])
@@ -198,7 +211,7 @@ async def view(s: dict) -> dict:
     fields = [{"key": k, "label": FIELDS[k][0], "kind": FIELDS[k][1], **(s["fields"].get(k) or {"value": None, "state": "grey"})} for k in REQUIRED]
     ask = ASK.get(s["asked"] or "", {})
     return {"id": s["id"], "language": s["language"], "status": s["status"], "case_id": s["case_id"], "bureau": s["bureau"], "fields": fields, "vehicles": list(VEHICLES),
-            "next": {"key": s["asked"], "text": ask.get(s["language"], ""), "english": ask.get("en", "")}, "eligibility": await eligibility(s)}
+            "next": {"key": s["asked"], "text": ask.get("en", ""), "say": ask.get(s["language"], "")}, "eligibility": await eligibility(s)}
 
 
 async def send(user: dict, s: dict) -> str:
@@ -210,8 +223,9 @@ async def send(user: dict, s: dict) -> str:
     a = attributes(s)
     c = sm.create_case(APP, "CHN001", a, a["applicant_name"], user_role="employee")
     s["case_id"], s["status"] = c["case_id"], "sent"
+    s.pop("spoken_name", None)
     store.save(s)
-    store.drop_transcript(s["id"])  # the short snippet beside each field is all that stays
+    store.drop_transcript(s["id"])  # only the values stay
     ledger.append(c["case_id"], "SENT_BY_OFFICER", {"session": s["id"]}, actor=user["id"])
     await sm.run_pipeline(c["case_id"])
     sm.submit_case(c["case_id"], actor=user["id"])

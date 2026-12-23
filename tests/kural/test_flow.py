@@ -1,8 +1,11 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
 import engine.policy_bridge as bridge
 from kural import app as kapp
+from kural.english import INDIC
 from kural.languages import SAMPLES
 
 
@@ -29,6 +32,8 @@ def talk(web, lang="te", loan=1400000):
     for line in SAMPLES[lang]:
         s = web.post(u + "/said", json={"text": line}).json()["session"]
     assert all(f["state"] == "amber" for f in s["fields"])
+    seen = json.dumps({k: v for k, v in s.items() if k != "next"} | {"q": s["next"]["text"]}, ensure_ascii=False)
+    assert not INDIC.search(seen)  # the screen is English only
     assert web.post(u + "/send").status_code == 409  # nothing confirmed yet
     for f in s["fields"]:
         s = web.post(u + "/field", json={"key": f["key"], "value": loan if f["key"] == "loan_amount" else f["value"]}).json()
@@ -177,3 +182,34 @@ def test_plugin(web):
     assert {r["key"]: r["value"] for r in web.get(f"/api/plugin/cases/{cid}").json()}["loan_amount"] == "1400000"
     web.post("/api/plugin/map", json={"host": "old", "field": "loan_amount", "selector": "[name=LN_AMT]"})
     assert web.get("/api/plugin/map?host=old").json() == {"loan_amount": "[name=LN_AMT]"}
+
+
+def test_reply_says_in_english_what_was_understood(web):
+    as_(web, "anitha")
+    s = web.post("/api/sessions", json={"language": "te"}).json()
+    u = f"/api/sessions/{s['id']}"
+    web.post(u + "/consent", data={"agreed": "true", "method": "practice"})
+    r = web.post(u + "/said", json={"text": SAMPLES["te"][2]}).json()
+    assert r["understood"] == ["Vehicle price: ₹18,50,000", "Loan needed: ₹14,00,000"]
+    assert not INDIC.search(json.dumps(r["understood"], ensure_ascii=False))
+
+
+def test_name_said_in_telugu_is_hidden_from_the_model(web, monkeypatch):
+    from kural import brains
+    sent = []
+
+    class Spy(brains._ModelBrain):
+        name = "claude"
+
+        async def _ask(self, system, text):
+            sent.append(text)
+            return '{"fields": {}}'
+    monkeypatch.setitem(kapp.state, "brain", Spy())
+    as_(web, "anitha")
+    s = web.post("/api/sessions", json={"language": "te"}).json()
+    u = f"/api/sessions/{s['id']}"
+    web.post(u + "/consent", data={"agreed": "true", "method": "practice"})
+    web.post(u + "/field", json={"key": "applicant_name", "value": "Ramesh Naidu"})
+    assert "skipped" in web.post(u + "/said", json={"text": "రమేష్ మాట్లాడుతున్నాను"}).json()["note"] and not sent  # only the English spelling is known
+    web.post(u + "/said", json={"text": "నా పేరు రమేష్ నాయుడు"})
+    assert sent and "రమేష్" not in sent[0] and "నాయుడు" not in sent[0]

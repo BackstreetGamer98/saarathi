@@ -9,24 +9,25 @@ async function home() {
   s = null; heard = ''; editing = null; history.replaceState(null, '', '/field');
   const mine = await api('/cases');
   const STAGE = { credit: 'With credit manager', senior: 'With senior head', terms: 'Read the terms', final: 'Final check', released: 'Money released', rejected: 'Not approved' };
-  draw(h('h1', {}, 'New used truck loan'), h('p', { className: 'soft', style: 'margin:6px 0 20px' }, 'Which language does the customer speak?'),
-    h('div', { className: 'list' }, Object.entries(setup.languages).map(([k, v]) => h('button', { className: 'row', lang: k, onclick: go(async () => { s = await api('/sessions', { language: k }); keep(); ask(); }) }, v, h('span', { className: 'soft' }, '›')))),
-    mine.length ? [h('h2', { className: 'gap' }, 'Sent cases'), h('div', { className: 'list' }, mine.map(c => h('button', { className: 'row', onclick: go(() => caseScreen(c.case_id)) }, h('span', {}, c.name, h('br'), h('span', { className: 'soft small' }, money(c.amount))), h('span', { className: c.stage === 'terms' ? 'warn small' : 'soft small' }, STAGE[c.stage]))))] : null);
+  draw(h('div', { className: 'half' }, h('section', {}, h('h1', {}, 'New used truck loan'), h('p', { className: 'soft', style: 'margin:6px 0 20px' }, 'Which language does the customer speak?'),
+    h('div', { className: 'list' }, Object.entries(setup.languages).map(([k, v]) => h('button', { className: 'row', onclick: go(async () => { s = await api('/sessions', { language: k }); keep(); ask(); }) }, v, h('span', { className: 'soft' }, '›'))))),
+    h('section', {}, mine.length ? [h('h2', {}, 'Sent cases'), h('div', { className: 'list' }, mine.map(c => h('button', { className: 'row', onclick: go(() => caseScreen(c.case_id)) }, h('span', {}, c.name, h('br'), h('span', { className: 'soft small' }, money(c.amount))), h('span', { className: c.stage === 'terms' ? 'warn small' : 'soft small' }, STAGE[c.stage]))))] : null)));
 }
 const keep = () => history.replaceState(null, '', '#' + s.id);
 
+const inLang = () => s.language === 'en' ? 'aloud' : `aloud in ${setup.languages[s.language]}`;
 function ask() {
-  const q = setup.consent[s.language], tag = setup.speech_tags[s.language];
+  const say = setup.consent[s.language], tag = setup.speech_tags[s.language];
   let rec = null;
   const answer = (agreed, method, clip) => go(async () => {
     const f = new FormData(); f.append('agreed', agreed); f.append('method', method); if (clip) f.append('clip', clip, 'consent');
     s = await api(url('/consent'), f); talk();
   })();
-  const paint = () => draw(h('h1', {}, 'Ask for consent'), h('p', { lang: s.language, style: 'font-size:22px;margin:20px 0 12px' }, q), s.language !== 'en' && h('p', { className: 'soft small' }, setup.consent.en),
-    h('button', { onclick: () => speak(q, tag) }, 'Read it aloud'),
-    h('div', { className: 'stack gap' },
-      rec ? [h('p', { className: 'warn' }, '● Recording the answer, 15 seconds at most'), h('button', { className: 'main', onclick: async () => answer(true, 'voice', await rec.stop()) }, 'Customer said yes'), h('button', { className: 'quiet', onclick: async () => { await rec.stop(); answer(false, 'voice'); } }, 'Customer said no')]
-        : [h('button', { className: 'main', onclick: go(async () => { rec = await record(15000); paint(); }) }, 'Record the answer'), h('button', { className: 'quiet', onclick: () => answer(true, 'practice') }, 'Practise without a customer'), h('button', { onclick: () => answer(false, 'practice') }, 'Customer said no')]));
+  const paint = () => draw(h('div', { className: 'narrow' }, h('h1', {}, 'Ask for consent'), h('p', { style: 'font-size:22px;margin:20px 0 6px' }, setup.consent.en),
+    h('button', { onclick: () => speak(say, tag) }, `Read it ${inLang()}`),
+    h('div', { className: 'bar', style: 'margin-top:20px' },
+      rec ? [h('p', { className: 'warn', style: 'width:100%' }, '● Recording the answer, 15 seconds at most'), h('button', { className: 'main', onclick: async () => answer(true, 'voice', await rec.stop()) }, 'Customer said yes'), h('button', { className: 'quiet', onclick: async () => { await rec.stop(); answer(false, 'voice'); } }, 'Customer said no')]
+        : [h('button', { className: 'main', onclick: go(async () => { rec = await record(15000); paint(); }) }, 'Record the answer'), h('button', { className: 'quiet', onclick: () => answer(true, 'practice') }, 'Practise without a customer'), h('button', { onclick: () => answer(false, 'practice') }, 'Customer said no')])));
   paint();
 }
 
@@ -39,22 +40,24 @@ async function record(max) {
   return { stop: () => { if (r.state === 'recording') r.stop(); return done; } };
 }
 
+const BOX = 'What the customer said';
 function talk(changed = []) {
   const listening = s.status === 'listening', left = s.fields.filter(f => f.state !== 'green' || f.heard != null).length, ready = !left && s.bureau;
-  const box = h('input', { placeholder: 'Type what the customer said', 'aria-label': 'What the customer said', onkeydown: e => e.key === 'Enter' && hear() });
+  const box = h('input', { placeholder: 'Type what the customer said', 'aria-label': BOX, onkeydown: e => e.key === 'Enter' && hear() });
   const hear = go(async () => { const t = box.value.trim(); if (t) said(await api(url('/said'), { text: t })); });
-  const typing = [...app.querySelectorAll('input')].find(i => i === document.activeElement && i.getAttribute('aria-label') === 'What the customer said');
-  draw(h('h1', {}, listening ? 'Conversation' : 'Loan form'),
-    !listening && h('p', { className: 'soft', style: 'margin-top:6px' }, 'Kural is not listening. Tap each line to fill it in.'),
-    listening && s.next.text && h('div', { style: 'margin:18px 0' }, h('p', { className: 'soft small' }, 'Ask next'), h('p', { lang: s.language, style: 'font-size:22px' }, s.next.text), s.language !== 'en' && h('p', { className: 'soft small' }, s.next.english)),
-    listening && h('div', { className: 'stack', style: 'margin:18px 0' }, heard && h('p', { className: 'small', lang: s.language }, `“${heard}”`),
-      h('div', { className: 'bar', style: 'flex-wrap:nowrap' }, box, h('button', { onclick: hear }, 'Add')),
-      h('div', { className: 'bar' }, setup.speech && h('button', { className: 'quiet', onclick: go(listen) }, mic ? '● Listening. Tap to stop' : 'Listen'), !mic && s.next.key && h('button', { className: 'quiet', onclick: go(play) }, playing ? 'Stop' : 'Play a practice conversation'))),
-    h('div', { style: 'margin:20px 0' }, meter(s.eligibility)),
-    h('div', { className: 'list' }, s.fields.map(f => editing === f.key ? editor(f) : line(f, changed.includes(f.key))), bureau()),
-    h('p', { className: 'soft small', style: 'margin-top:12px' }, 'Tap a line to change it.'),
-    h('div', { className: 'dock' }, h('div', {}, s.fields.some(f => f.state === 'amber' && f.heard == null) ? h('button', { className: 'main', onclick: go(confirmAll) }, 'Confirm what I have checked')
-      : h('button', { className: 'main', disabled: !ready, onclick: go(async () => { const r = await api(url('/send'), {}); toast(`Sent. Case ${r.case_id}`); await home(); }) }, ready ? 'Send to credit manager' : left ? `${left} still to fill in` : 'Add the credit score'))));
+  const typing = document.activeElement?.getAttribute('aria-label') === BOX;
+  const unsure = s.fields.some(f => f.state === 'amber' && f.heard == null);
+  const left_ = h('section', { className: 'stack stay' }, h('h1', {}, listening ? 'Conversation' : 'Loan form'),
+    !listening && h('p', { className: 'soft' }, 'Kural is not listening. Click each line to fill it in.'),
+    listening && s.next.text && h('div', {}, h('p', { className: 'soft small' }, 'Ask next'), h('p', { style: 'font-size:22px' }, s.next.text), h('button', { onclick: () => speak(s.next.say, setup.speech_tags[s.language]) }, `Read it ${inLang()}`)),
+    listening && heard && h('p', { className: 'note small', role: 'status' }, heard),
+    listening && h('div', { className: 'bar', style: 'flex-wrap:nowrap' }, box, h('button', { onclick: hear }, 'Add')),
+    listening && h('div', { className: 'bar' }, setup.speech && h('button', { className: 'quiet', onclick: go(listen) }, mic ? '● Listening. Click to stop' : 'Listen'), !mic && s.next.key && h('button', { className: 'quiet', onclick: go(play) }, playing ? 'Stop' : `Play a practice conversation in ${setup.languages[s.language]}`)),
+    meter(s.eligibility));
+  const right = h('section', { className: 'stack' }, h('div', { className: 'list' }, s.fields.map(f => editing === f.key ? editor(f) : line(f, changed.includes(f.key))), bureau()),
+    h('div', { className: 'bar', style: 'justify-content:space-between' }, h('span', { className: 'soft small' }, 'Click a line to change it.'), unsure ? h('button', { className: 'main', onclick: go(confirmAll) }, 'Confirm what I have checked')
+      : h('button', { className: 'main', disabled: !ready, onclick: go(async () => { const r = await api(url('/send'), {}); toast(`Sent. Case ${r.case_id}`); await home(); }) }, ready ? 'Send to credit manager' : left ? `${left} still to fill in` : 'Add the credit score')));
+  draw(h('div', { className: 'half' }, left_, right));
   if (editing) $('[data-edit]')?.focus(); else if (typing) box.focus();
 }
 function line(f, fresh) {
@@ -67,7 +70,7 @@ function editor(f) {
   const i = f.kind === 'vehicle' ? h('select', { 'data-edit': '' }, h('option', { value: '' }, 'Choose'), s.vehicles.map(v => h('option', { selected: v === start }, v))) : h('input', { 'data-edit': '', value: start, inputMode: f.kind === 'text' ? 'text' : 'decimal', 'aria-label': f.label });
   const save = go(async () => { s = await api(url('/field'), { key: f.key, value: i.value }); editing = null; talk([f.key]); });
   i.onkeydown = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { editing = null; talk(); } };
-  return h('div', { className: 'row', style: 'display:block' }, h('label', { className: 'soft small' }, f.label), i, f.snippet && h('p', { className: 'soft small', style: 'margin-top:6px' }, `Heard: “${f.snippet}”`), h('div', { className: 'bar' }, h('button', { onclick: save }, h('strong', {}, 'Confirm')), h('button', { onclick: () => { editing = null; talk(); } }, 'Cancel')));
+  return h('div', { className: 'row', style: 'display:block' }, h('label', { className: 'soft small' }, f.label), i, h('div', { className: 'bar' }, h('button', { onclick: save }, h('strong', {}, 'Confirm')), h('button', { onclick: () => { editing = null; talk(); } }, 'Cancel')));
 }
 function bureau() {
   if (s.bureau && editing !== 'bureau') return h('button', { className: 'row', onclick: () => { editing = 'bureau'; talk(); } }, h('span', {}, 'Credit score', h('br'), h('span', { className: 'soft small' }, 'Practice score')), h('span', { className: 'v' }, String(s.bureau.score), ' ', h('span', { className: 'ok', role: 'img', 'aria-label': 'Confirmed' }, '●')));
@@ -79,7 +82,7 @@ async function confirmAll() {
   for (const f of s.fields.filter(f => f.state === 'amber' && f.heard == null)) s = await api(url('/field'), { key: f.key, value: f.value });
   talk();
 }
-function said(r) { s = r.session; heard = r.text; if (r.note) toast(r.note); talk(r.changed); }
+function said(r) { s = r.session; heard = r.understood.length ? `Understood: ${r.understood.join('; ')}` : 'That was heard, but it had nothing for the form.'; if (r.note) toast(r.note); talk(r.changed); }
 async function play() {
   if (playing) { playing = false; return talk(); }
   playing = true; const id = s.id;
@@ -106,10 +109,10 @@ async function listen() {
 }
 async function caseScreen(id) {
   const c = await api('/cases/' + id), T = c.terms;
-  draw(h('button', { onclick: go(home) }, '‹ Back'), h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, id),
-    c.stage === 'terms' && T ? [h('h2', {}, 'Read this to the customer'), h('p', { lang: T.language, style: 'font-size:21px;line-height:1.6' }, T[T.language]), T.language !== 'en' && h('p', { className: 'soft small', style: 'margin-top:14px' }, T.en),
-      h('div', { className: 'stack gap' }, h('button', { className: 'quiet', onclick: () => speak(T[T.language], setup.speech_tags[T.language]) }, 'Read it aloud'), h('button', { className: 'main', onclick: go(async () => { await api(`/cases/${id}/heard`, {}); toast('Saved. The CPC team can now check the papers.'); await home(); }) }, 'The customer heard and understood'))]
-      : h('p', {}, { credit: 'The credit manager is looking at this case.', senior: 'This case is outside policy, so the senior credit head is looking at it.', final: 'The CPC team is checking the papers.', released: `The money has been released. Reference ${c.release_ref}.`, rejected: `Not approved. ${c.reason || ''}` }[c.stage]));
+  draw(h('div', { className: 'narrow' }, h('button', { onclick: go(home) }, '‹ Back'), h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, id),
+    ...(c.stage === 'terms' && T ? [h('h2', {}, 'Explain this to the customer'), h('p', { style: 'font-size:20px;line-height:1.6' }, T.en),
+      h('div', { className: 'bar gap' }, h('button', { className: 'quiet', onclick: () => speak(T[T.language], setup.speech_tags[T.language]) }, `Read it aloud${T.language === 'en' ? '' : ` in ${setup.languages[T.language]}`}`), h('button', { className: 'main', onclick: go(async () => { await api(`/cases/${id}/heard`, {}); toast('Saved. The CPC team can now check the papers.'); await home(); }) }, 'The customer heard and understood'))]
+      : [h('p', {}, { credit: 'The credit manager is looking at this case.', senior: 'This case is outside policy, so the senior credit head is looking at it.', final: 'The CPC team is checking the papers.', released: `The money has been released. Reference ${c.release_ref}.`, rejected: `Not approved. ${c.reason || ''}` }[c.stage])])));
 }
 speechSynthesis.getVoices();
 await go(async () => {

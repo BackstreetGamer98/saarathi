@@ -29,6 +29,21 @@ def test_short_answers(text, asked, key, value):
     assert {f.key: f.value for f in extract(text, asked)} == {key: value}
 
 
+@pytest.mark.parametrize("lines", [
+    ["naa peru Ramesh Naidu", "bandi dhara 18 lakshala 50 velu, 14 lakshala loan kavali", "nalugu samvatsaralu lo kadathanu", "nelaku aadayam 1 laksha 20 velu"],
+    ["en peyar Ramesh Naidu", "vandi vilai 18 latcham 50 aayiram, 14 latcham kadan vendum", "naalu varushathil kattuven", "maasa varumanam 1 latcham 20 aayiram"],
+    ["mera naam Ramesh Naidu hai", "gaadi ki keemat 18 lakh 50 hazaar hai, mujhe 14 lakh ka loan chahiye", "char saal mein chukaunga", "mahine ki kamai 1 lakh 20 hazaar"],
+])
+def test_other_languages_typed_in_english_letters(lines):
+    got = {f.key: f.value for line in lines for f in extract(line)}
+    assert got == {"applicant_name": "Ramesh Naidu", "asset_value": 1850000, "loan_amount": 1400000, "tenure_months": 48, "monthly_income": 120000}
+
+
+@pytest.mark.parametrize("said,name", [("నా పేరు రమేష్ నాయుడు", "Ramesh Naidu"), ("என் பெயர் முருகன் செல்வம்", "Murugan Selvam"), ("मेरा नाम रमेश कुमार है", "Ramesh Kumar")])
+def test_names_are_written_in_english(said, name):
+    assert extract(said)[0].value == name
+
+
 def test_number_that_makes_no_sense_is_ignored():
     assert extract("call me at 9 tomorrow", "loan_amount") == []
     assert extract("", "loan_amount") == []

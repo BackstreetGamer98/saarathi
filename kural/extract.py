@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass
 
 from kural._detect import normalize
+from kural.english import to_english
 
 L = r"\wऀ-ൿ"  # letters plus the vowel signs that \w leaves out
 
@@ -28,11 +29,11 @@ REQUIRED = list(FIELDS)
 VEHICLES = {"Tipper": "HCV", "Truck": "HCV", "Mini truck": "SCV", "Van": "LCV", "Bus": "Bus"}
 
 _UNITS = {
-    1e7: r"crores?|కోట్ల|కోటి|கோடி|करोड़|करोड़",
-    1e5: r"lakhs?|lacs?|లక్షల|లక్ష|லட்ச|लाख",
-    1e3: r"thousand|వేల|వెయ్యి|ஆயிர|हज़ार|हज़ार|हजार",
-    "year": r"years?|yrs?|సంవత్సర|ఏళ్ల|ఏళ్ళ|ఏళ్|ஆண்டு|வருட|வருஷ|साल|वर्ष",
-    "month": r"months?|నెల|மாத|महीन|माह",
+    1e7: r"crores?|కోట్ల|కోటి|கோடி|करोड़|करोड़|koti|kodi|karod",
+    1e5: r"laksh|latch|lakhs?|lacs?|లక్షల|లక్ష|லட்ச|लाख",
+    1e3: r"thousand|velu|vela|veyyi|aayiram|ayiram|hazaar|hazar|hajar|వేల|వెయ్యి|ஆயிர|हज़ार|हज़ार|हजार",
+    "year": r"years?|yrs?|samvatsar|varush|varud|aandu|andu|saal|సంవత్సర|ఏళ్ల|ఏళ్ళ|ఏళ్|ஆண்டு|வருட|வருஷ|साल|वर्ष",
+    "month": r"months?|nela|maasa|masam|maadham|mahin|నెల|மாத|महीन|माह",
 }
 _NUM_WORDS = {
     "en": "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty",
@@ -45,21 +46,23 @@ WORD_VALUE.update({"ఒక": 1, "ஒரு": 1, "पांच": 5, "छः": 6})
 _TENS = {"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "ముప్పై": 30, "నలభై": 40, "యాభై": 50, "அறுபது": 60, "ముప్ఫై": 30,
          "முப்பது": 30, "நாற்பது": 40, "ஐம்பது": 50, "तीस": 30, "चालीस": 40, "पचास": 50, "साठ": 60, "అరవై": 60}
 WORD_VALUE.update(_TENS)
+WORD_VALUE.update({w: v for v, ws in {1: "okati ondru ek", 2: "rendu irandu", 3: "moodu mudu moondru moonu teen", 4: "nalugu naalugu naangu naalu chaar char", 5: "aidu ainthu anju paanch panch",
+                                          6: "aaru chhe", 7: "yedu edu ezhu saat", 8: "enimidi ettu aath", 9: "tommidi thommidi onbathu onbadhu nau", 10: "padi pathu patthu das"}.items() for w in ws.split()})  # typed in English letters
 
 _KEYS = {
-    "existing_emi": r"\bemis?\b|instal?ments?|ఈఎంఐ|ఇఎంఐ|కిస్తీ|வாயிதா|தவணை|இஎம்ஐ|ईएमआई|किस्त",
-    "asset_value": r"price|cost|worth|value|ధర|విలువ|ఖరీదు|விலை|மதிப்பு|कीमत|क़ीमत|दाम",
-    "loan_amount": r"\bloan\b|లోన్|అప్పు|రుణ|கடன்|லோன்|लोन|कर्ज|ऋण",
-    "monthly_income": r"income|earn|ఆదాయ|సంపాద|வருமான|சம்பாதி|कमाई|कमाता|कमाती|आमदनी",
-    "experience_years": r"experience|in this business|అనుభవ|అనుభవం|அனுபவ|अनुभव",
-    "tenure_months": r"repay|tenure|pay back|కడతా|తిరిగి|కట్టే|கட்டுவே|திருப்பி|चुका|अवधि",
+    "existing_emi": r"\bemis?\b|instal?ments?|kisti|kist\b|ఈఎంఐ|ఇఎంఐ|కిస్తీ|வாயிதா|தவணை|இஎம்ஐ|ईएमआई|किस्त",
+    "asset_value": r"price|cost|worth|value|dhara\b|vilai|keemat|kimat|daam\b|ధర|విలువ|ఖరీదు|விலை|மதிப்பு|कीमत|क़ीमत|दाम",
+    "loan_amount": r"\bloan\b|\bappu\b|kadan\b|karz|లోన్|అప్పు|రుణ|கடன்|லோன்|लोन|कर्ज|ऋण",
+    "monthly_income": r"income|earn|aadaya|adaya|sampad|varumana|sambala|kamai|kamaata|ఆదాయ|సంపాద|வருமான|சம்பாதி|कमाई|कमाता|कमाती|आमदनी",
+    "experience_years": r"experience|in this business|anubha|anubava|అనుభవ|అనుభవం|அனுபவ|अनुभव",
+    "tenure_months": r"repay|tenure|pay back|kadatha|kadtha|kattuv|chuka|కడతా|తిరిగి|కట్టే|கட்டுவே|திருப்பி|चुका|अवधि",
     "vehicle_year": r"model|మోడల్|மாடல்|मॉडल",
 }
-_NONE = r"\bno\b|\bnone\b|\bnothing\b|లేదు|లేవు|இல்லை|नहीं|कोई नहीं"
+_NONE = r"\bno\b|\bnone\b|\bnothing\b|\bledu\b|\billai\b|\bnahi\b|\bnahin\b|లేదు|లేవు|இல்லை|नहीं|कोई नहीं"
 _VEHICLE = {"Tipper": r"tipper|టిప్పర్|டிப்பர்|टिपर", "Mini truck": r"mini truck|మినీ ట్రక్|மினி டிரக்|मिनी ट्रक", "Truck": r"truck|lorry|లారీ|ట్రక్|லாரி|டிரக்|ट्रक|लॉरी",
             "Van": rf"(?<![{L}])(?:van|వ్యాన్|வேன்|वैन)(?![{L}])", "Bus": rf"(?<![{L}])(?:bus|బస్సు?|பஸ்|பேருந்து|बस)(?![{L}])"}
-_NAME = [r"(?:my name is|name is|i am)\s+(.+)", r"(?:నా\s+పేరు)\s+(.+)", r"(?:என்\s+பெயர்)\s+(.+)", r"(?:मेरा\s+नाम)\s+(.+)"]
-_NAME_END = r"[,.;!?।\n]|\s(?:and|i want|i need|है|और|మరియు|மற்றும்)(?=\s|$|[,.;])"
+_NAME = [r"(?:my name is|name is|i am|naa? peru|en peyar|en per|mera naam)\s+(.+)", r"(?:నా\s+పేరు)\s+(.+)", r"(?:என்\s+பெயர்)\s+(.+)", r"(?:मेरा\s+नाम)\s+(.+)"]
+_NAME_END = r"[,.;!?।\n]|\s(?:and|i want|i need|hai|है|और|మరియు|மற்றும்)(?=\s|$|[,.;])"
 
 
 @dataclass
@@ -68,6 +71,7 @@ class Found:
     value: object
     confidence: float
     snippet: str
+    raw: str = ""  # the name as it was said, kept only so it can be hidden from AI models
 
 
 @dataclass
@@ -135,8 +139,10 @@ def extract(text: str, asked: str | None = None) -> list[Found]:
     found: dict[str, Found] = {}
 
     def add(key: str, value, conf: float, snippet: str) -> None:
+        raw = str(value or "") if key == "applicant_name" else ""
+        value = to_english(value) if raw else value
         if value not in (None, "") and (key not in found or conf > found[key].confidence):
-            found[key] = Found(key, value, conf, snippet[:120])
+            found[key] = Found(key, value, conf, snippet[:120], raw)
 
     for rx in _NAME:
         m = re.search(rx, text, re.I)
@@ -174,7 +180,7 @@ def clean(key: str, value) -> object:
     """Checks a value typed by the officer. Raises ValueError with a sentence to show."""
     label, kind, low, high = FIELDS[key]
     if kind == "text":
-        value = " ".join(str(value).split())[:80]
+        value = to_english(value)[:80]
         if len(value) < 2:
             raise ValueError(f"Enter the {label.lower()}.")
         return value

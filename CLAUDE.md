@@ -1,0 +1,24 @@
+# Kural
+
+Loan assistant for Sundaram Finance, demo version. README.md explains what it does and how to show it.
+
+## Run
+- "Run Kural" means: start `./start.sh` in the background from this folder, wait until http://localhost:8600/api/setup answers (the first run installs packages and can take several minutes), then open http://localhost:8600.
+- If port 8600 is in use, check whether Kural is already running before starting another.
+- If it fails, read the output, fix the cause and start it again.
+- Test: `.venv/bin/python -m pytest -q` (use `tests/kural` for Kural's own tests).
+
+## Where things are
+- `kural/service.py` the loan's rules; `kural/extract.py` understanding speech; `kural/english.py` names in English letters; `web/` the screens.
+- `engine/`, `workflow/`, `rl_core/`, `registry/` came from SF Decision Command. Change them only when there is no other way.
+
+## Rules
+- Everything on screen is in English. Tamil, Telugu and Hindi are only listened to and read aloud.
+- Laptop and PC only. No phone layout.
+- Look: plain, white and grey, one blue, lots of space, one main button per screen.
+- Made-up customers and circulars only.
+- Never let software approve a loan, skip consent, or release money without the checks in `service.py`.
+- Text goes to an AI model only through `kural/redaction.py`.
+- Never print `.env` or ask for an API key in chat.
+- Work only in this folder. Don't change SF_Decision_Command, Sf-Intelligence or Free Fall.
+- Don't serve `tests/engine_app.py`; it has no sign-in.

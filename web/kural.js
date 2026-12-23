@@ -41,7 +41,7 @@ export function meter(e) {
 }
 export function speak(text, tag) {
   const voice = speechSynthesis.getVoices().find(v => v.localService && v.lang.replace('_', '-').toLowerCase().startsWith(tag.slice(0, 2)));
-  if (!voice) return toast('This computer has no voice for this language. On a Mac, add one in System Settings under Accessibility, Spoken Content. You can read the text aloud instead.');
+  if (!voice) return toast('This computer has no voice for this language yet. On a Mac, add one in System Settings under Accessibility, Spoken Content. Until then, say it to the customer in your own words.');
   const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = tag; u.rate = .95;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }

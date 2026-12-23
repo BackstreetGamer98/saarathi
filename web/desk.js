@@ -9,13 +9,13 @@ async function list() {
   all.sort((a, b) => MINE.includes(b.stage) - MINE.includes(a.stage));
   $('#list').replaceChildren(...(all.length ? all.map(x => h('button', { className: 'row' + (x.case_id === open ? ' on' : ''), onclick: go(() => pick(x.case_id)) }, h('span', {}, x.name, h('br'), h('span', { className: 'soft small' }, money(x.amount))), h('span', { className: 'small ' + (MINE.includes(x.stage) ? 'warn' : 'soft') }, WAIT[x.stage]))) : [h('p', { className: 'row soft' }, 'No cases yet. A field officer sends the first one.')]));
 }
-async function pick(id) { open = id; history.replaceState(null, '', '#' + id); c = await api('/cases/' + id); await list(); draw(); if (innerWidth < 820) $('#case').scrollIntoView(); }
+async function pick(id) { open = id; history.replaceState(null, '', '#' + id); c = await api('/cases/' + id); await list(); draw(); }
 const act = fn => go(async () => { c = await fn(); await list(); draw(); });
 function draw() {
   const s = c.session, e = s.eligibility;
   $('#case').replaceChildren(h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${c.case_id}, ${WAIT[c.stage].toLowerCase()}`), ...[
     step(), h('div', { className: 'gap' }, h('h2', {}, 'Policy'), meter(e)),
-    h('div', { className: 'gap' }, h('h2', {}, 'What the customer said'), h('div', { className: 'list' }, s.fields.map(f => h('div', { className: 'row' }, h('span', {}, f.label, f.snippet && h('span', { className: 'soft small', lang: s.language }, h('br'), `“${f.snippet}”`)), h('span', { className: 'v' }, show(f)))),
+    h('div', { className: 'gap' }, h('h2', {}, `Customer's details, spoken in ${setup.languages[s.language]}`), h('div', { className: 'list' }, s.fields.map(f => h('div', { className: 'row' }, h('span', {}, f.label, h('span', { className: 'soft small' }, h('br'), f.source === 'typed' ? 'Typed by the officer' : 'Said by the customer, confirmed by the officer')), h('span', { className: 'v' }, show(f)))),
       h('div', { className: 'row' }, 'Credit score (practice)', h('span', { className: 'v' }, String(s.bureau.score))), e.ltv != null && h('div', { className: 'row' }, 'Loan to value', h('span', { className: 'v' }, e.ltv + '%')), e.foir != null && h('div', { className: 'row' }, 'Share of income going to EMIs', h('span', { className: 'v' }, e.foir + '%')))),
     c.similar.length > 0 && h('div', { className: 'gap' }, h('h2', {}, 'Similar past cases'), h('p', { className: 'soft small', style: 'margin:-8px 0 10px' }, 'Computer-made practice history, not real loans.'), h('div', { className: 'list' }, c.similar.map(p => h('div', { className: 'row small' }, h('span', {}, p.action[0].toUpperCase() + p.action.slice(1)), h('span', { className: 'soft v' }, p.outcome))))),
     h('details', { className: 'gap' }, h('summary', { style: 'cursor:pointer' }, 'History'), h('div', { className: 'list', style: 'margin-top:10px' }, c.history.map(x => h('div', { className: 'row small' }, h('span', {}, x.what), h('span', { className: 'soft v' }, `${who(x.who)}, ${new Date(x.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)))))].filter(Boolean));
