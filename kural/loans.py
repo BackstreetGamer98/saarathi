@@ -77,6 +77,21 @@ CHECKS |= {  # limits on requests after the loan, used by servicing.py. A "-" is
     "max_kyc_years_high": ("Years between KYC checks, high risk", "-", " years"),
     "max_kyc_overdue_days": ("Days the KYC is overdue", "kyc_overdue_days", " days"),
 }
+CHECKS |= {  # limits on collecting missed EMIs, used by recovery.py
+    "max_debit_pct_of_emi": ("Amount collected against one EMI", "debit_pct_of_emi", "%"),
+    "max_bounces_6m": ("Failed EMIs in six months", "bounces_6m", ""),
+    "max_broken_promises": ("Broken promises to pay", "broken_ptp", ""),
+    "min_contact_hour": ("Earliest hour to call or visit", "visit_hour", " hours"),
+    "max_contact_hour": ("Latest hour to call or visit", "visit_hour", " hours"),
+    "max_contacts_week": ("Calls and visits in a week", "contacts_week", ""),
+    "max_standard_visit_dpd": ("Days past due for a visit by a standard agent", "visit_dpd", " days"),
+    "min_settlement_pct": ("Settlement against the balance", "offer_pct", "%"),
+    "min_settlement_dpd": ("Days past due for a settlement", "current_dpd", " days"),
+    "max_prior_settlements": ("Earlier settlements", "prior_ots", ""),
+    "min_recovery_dpd": ("Days past due for legal action", "recovery_dpd", " days"),
+    "min_notice_balance_lakh": ("Balance for a legal notice", "balance_lakh", " lakh"),
+    "min_repossession_notice_days": ("Days since the legal notice", "notice_days", " days"),
+}
 ENGINE_CHECKS = ("max_ltv", "max_foir", "min_credit_score", "max_tenure_years")  # the engine enforces these itself
 BASIC = ["max_foir", "min_credit_score", "max_tenure_years"]
 

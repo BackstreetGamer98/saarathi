@@ -86,6 +86,27 @@ These come from Decision Command's five Servicing apps. Every loan gets an accou
 - *Practise: let months go by* moves an account ahead, with payments made or missed. A real version would read the loan system instead.
 - Home finance loans are treated as floating rate and the others as fixed. The figures are for practice: no late fees, and interest is counted in whole months.
 
+## When EMIs are missed
+
+These come from Decision Command's five Collections apps. Open **Loan accounts** as Vikram, the collections officer.
+
+| Step | Who decides |
+|---|---|
+| Call the customer | Collections officer |
+| Try the failed EMI again, or visit | Collections officer |
+| Settle for less than the balance | Collections head (Nalini), then the senior credit head |
+| Legal notice, or taking the property or vehicle | Collections head, then the senior credit head |
+
+Fair treatment is built in, and nobody can sign it away:
+
+- Calls are refused outside the hours a circular allows, or once a customer has been contacted often enough that week. If no circular gives the hours, no call can be made.
+- Every call starts by asking if the customer is in difficulty. If they are, the service officer is asked to look at a lower EMI, and legal steps stop until that is decided.
+- An open complaint or a promise to pay also stops a legal notice or possession, even after two people have signed.
+- What is read to the customer says how they can still stop it. A settlement message says it will show on their credit record.
+- Paying the dues ends a notice, and anything taken goes back.
+
+Selling what was taken is not covered. Real collections also needs a check by Sundaram's legal team.
+
 ## SF Intelligence inside Saarathi
 
 `sf_intelligence/` is all of SF Intelligence: circular search, questions with sources, uploads, expert review and the security checks. `./start.sh` starts and stops it with Saarathi, in Docker, with its own databases. It answers only Saarathi, using keys kept in `data/sf_intelligence.env`. Your original SF Intelligence is separate and unchanged.

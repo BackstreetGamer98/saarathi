@@ -38,5 +38,8 @@
   "enach": {"label": "e-NACH Mandates", "area": "e-NACH Mandates", "prefix": "enach_"},
   "kyc_aml": {"label": "KYC AML", "area": "KYC/AML", "old_areas": ["Compliance"], "prefix": "kyc_aml_"},
   "credit": {"label": "Credit Appraisal", "area": "Credit Appraisal", "old_areas": ["Credit"], "prefix": "credit_appraisal_"},
-  "collections": {"label": "Collections", "area": "Collections", "prefix": "collections_"}
+  "collections": {"label": "Collections", "area": "Collections", "prefix": "collections_", "also": ["contact", "settlement", "recovery"]},
+  "contact": {"label": "Calls and Visits", "area": "Calls and Visits"},
+  "settlement": {"label": "Settlements", "area": "Settlements"},
+  "recovery": {"label": "Legal Notice and Possession", "area": "Legal Notice and Possession"}
 }

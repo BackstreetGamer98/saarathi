@@ -7,4 +7,5 @@
 | `sf_intelligence/`, `tests/intelligence/test_policy_bridge.py`, `tests/intelligence/test_redteam_exploits.py` | SF Intelligence, changed to run inside Saarathi. Its two web pages were replaced by Saarathi's `web/ask` and `web/expert` | Your own project |
 | `kural/property.py` | The five Legal & Tech apps in SF Decision Command: their rules and answers, rewritten for Saarathi's screens | Your own project |
 | `kural/servicing.py` | The five Servicing apps in SF Decision Command: their rules and answers, rewritten for Saarathi's screens | Your own project |
+| `kural/recovery.py` | The five Collections apps in SF Decision Command: their rules and answers, rewritten for Saarathi's screens | Your own project |
 | `kural/_detect.py` | Venus, `src/venus/redact/detect.py`; Venus is built on Freefall | MIT, see `docs/FREEFALL_LICENSE` |

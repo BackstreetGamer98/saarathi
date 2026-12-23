@@ -6,6 +6,7 @@ import math
 from datetime import date, timedelta
 
 from kural.property import HOLD, YN, Check, read_fields
+from kural.recovery import caught_up, months_passed, new_fields
 
 GST = 18  # percent, on charges
 QUOTE_DAYS = 15
@@ -49,14 +50,16 @@ def emi(balance: float, rate: float, months: int) -> int:
 
 def open_account(case_id: str, amount: float, rate: float, months: int, floating: bool) -> dict:
     return {"case_id": case_id, "amount": int(amount), "rate": rate, "floating": floating, "months": months, "left": months, "emi": emi(amount, rate, months), "balance": float(amount), "run": 0, "clean": 0, "overdue": 0,
-            "changes": 0, "kyc_at": 0, "blocked": False, "state": "open", "rev": 1, "papers": {}}
+            "changes": 0, "kyc_at": 0, "blocked": False, "state": "open", "rev": 1, "papers": {}} | new_fields()
 
 
 def advance(acc: dict, paid: int, missed: int) -> None:
     """Practice: the customer catches up and pays for some months, then misses some."""
+    owed = acc["overdue"] * acc["emi"] - acc["part_paid"]
+    months_passed(acc, paid, missed)
     r = acc["rate"] / 1200
     if paid and acc["overdue"]:
-        acc["balance"] -= acc["overdue"] * acc["emi"]
+        acc["balance"] -= owed
         acc["overdue"] = 0
     for _ in range(paid):
         acc["balance"] = acc["balance"] * (1 + r) - acc["emi"]
@@ -73,7 +76,7 @@ def advance(acc: dict, paid: int, missed: int) -> None:
 
 
 # ---------------------------------------------------------------- the requests
-def tidy(kind: Check, data: dict) -> dict:
+def tidy(kind: Check, data: dict, acc: dict | None = None) -> dict:
     """Checks what was typed. Raises ValueError with a sentence to show."""
     fields = [(k, text, "number" if t == "score" else t, given) for k, text, t, given in kind.fields if t != "score"]
     out = read_fields(fields, data)
@@ -89,7 +92,7 @@ def tidy(kind: Check, data: dict) -> dict:
     return out
 
 
-def settle_on(kind: Check, action: str, data: dict, value: float | None) -> dict:
+def settle_on(kind: Check, action: str, data: dict, value: float | None, acc: dict | None = None) -> dict:
     """The details as decided: with the smaller figure, or with nothing extra when that was not granted."""
     field = VALUE.get(kind.key)
     how = next(k for name, _, k in kind.actions if name == action)
@@ -144,7 +147,7 @@ def offer(kind: Check, d: dict, acc: dict, caps: dict) -> dict | None:
     if kind.key == "emi":
         n = left + d["extra"]
         new = emi(acc["balance"], acc["rate"], n)
-        return {"old_emi": acc["emi"], "emi": new, "left": n, "more": max(0, new * n - acc["emi"] * (left + acc["overdue"]))}
+        return {"old_emi": acc["emi"], "emi": new, "left": n, "more": max(0, new * n - acc["emi"] * (left + acc["overdue"]) + acc["part_paid"])}
     if kind.key == "rate":
         rate = round(acc["rate"] - d["cut"], 2)
         if rate <= 0 or not left:
@@ -175,6 +178,7 @@ def apply(kind: Check, acc: dict, d: dict, deal: dict | None) -> None:
             acc["rate"] = deal["rate"]
         else:
             acc["overdue"], acc["clean"], acc["changes"] = 0, 0, acc["changes"] + 1  # what was overdue is now part of the balance
+            caught_up(acc)
     if kind.key == "kyc":
         acc["kyc_at"], acc["blocked"] = acc["run"], False
     acc["rev"] += 1

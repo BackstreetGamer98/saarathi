@@ -11,8 +11,10 @@ from config.settings import settings
 from kural import app as kapp, intelligence as brain
 from kural.loans import CHECKS, LOANS
 from kural.property import CHECKS as CHECKS_ON_PROPERTY
+from kural.recovery import STEPS
 from kural.servicing import KINDS
 from policy_brain import local
+from tests.kural.test_recovery import call, step
 from tests.kural.test_servicing import ask as request, later, paid_out
 from tests.kural.test_flow import EVERY, as_, clear, form, talk
 
@@ -39,7 +41,7 @@ def ask(web, user, q):
     raise AssertionError("still rate limited")
 
 
-@pytest.mark.parametrize("domain", ["credit", *(v.domain for x in LOANS.values() for v in x.variants.values()), *dict.fromkeys(c.domain for c in [*CHECKS_ON_PROPERTY.values(), *KINDS.values()])])
+@pytest.mark.parametrize("domain", ["credit", *(v.domain for x in LOANS.values() for v in x.variants.values()), *dict.fromkeys(c.domain for c in [*CHECKS_ON_PROPERTY.values(), *KINDS.values(), *STEPS.values()])])
 def test_same_limits_as_the_practice_circulars(domain):
     async def live():
         async with httpx.AsyncClient(base_url=brain.base_url(), transport=brain.Transport()) as c:
@@ -74,6 +76,18 @@ def test_requests_after_the_loan_use_the_real_circulars(web):
         web.post(u + "/withdraw", json={"rev": q["rev"]})
     r = ask(web, "kavya", "How many days late can the KYC be?")
     assert "90 days" in r["answer"], r
+
+
+def test_collections_use_the_real_circulars(web):
+    cid = paid_out(web, "home")
+    later(web, cid, 6, 3)
+    r = call(web, cid, hour=21)
+    assert r.status_code == 409 and "PRACTICE/COL/2026/01" in r.json()["detail"]
+    assert call(web, cid).status_code == 200
+    u, q = step(web, cid, "notice")
+    assert q["result"]["status"] == "pass" and q["result"]["policy_source"] == "circulars", q["result"]
+    r = ask(web, "vikram", "How many times a week can a customer be contacted?")
+    assert "3 times a week" in r["answer"].replace("*", "") and "PRACTICE/COL/2026/05" in r["circulars"], r
 
 
 def test_loan_check_passes_and_flags(web):

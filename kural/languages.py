@@ -159,7 +159,33 @@ def sample(loan: str, lang: str) -> list[str]:
     return out
 
 # After the loan: read to the customer before anything they pay changes.
+CONTACT = {  # a call about missed EMIs. It asks about difficulty before anything else, and never threatens
+    "en": "{name}, this is a call about your loan. {due} is due now. Is everything all right? If you are having difficulty, tell us, and we can look at a lower EMI. When would you be able to pay?",
+    "ta": "{name}, இது உங்கள் கடன் பற்றிய அழைப்பு. இப்போது {due} செலுத்த வேண்டியுள்ளது. எல்லாம் நலமா? உங்களுக்குச் சிரமம் இருந்தால் சொல்லுங்கள், EMI-ஐக் குறைக்க முடியுமா என்று பார்க்கலாம். எப்போது செலுத்த முடியும்?",
+    "te": "{name}, ఇది మీ లోన్ గురించిన కాల్. ఇప్పుడు {due} కట్టాల్సి ఉంది. అంతా బాగానే ఉందా? మీకు ఇబ్బంది ఉంటే చెప్పండి, EMI తగ్గించే వీలుందేమో చూస్తాము. ఎప్పుడు కట్టగలరు?",
+    "hi": "{name}, यह कॉल आपके लोन के बारे में है। अभी {due} बकाया है। क्या सब ठीक है? अगर कोई परेशानी है तो बताइए, हम EMI कम करने पर विचार कर सकते हैं। आप कब तक चुका पाएँगे?",
+}
 SERVICE_TERMS = {
+    "debit": {
+        "en": "{name}, we will collect {amount} from your bank account on {on}. Please keep the money ready. If you can't, tell us before that day.",
+        "ta": "{name}, {on} அன்று உங்கள் வங்கிக் கணக்கிலிருந்து {amount} எடுக்கப்படும். பணத்தைத் தயாராக வைத்திருங்கள். முடியாவிட்டால், அந்த நாளுக்கு முன் எங்களிடம் சொல்லுங்கள்.",
+        "te": "{name}, {on} న మీ బ్యాంకు ఖాతా నుండి {amount} తీసుకుంటాము. దయచేసి డబ్బు సిద్ధంగా ఉంచండి. వీలు కాకపోతే, ఆ రోజుకు ముందే మాకు చెప్పండి.",
+        "hi": "{name}, {on} को आपके बैंक खाते से {amount} लिए जाएँगे। कृपया पैसे तैयार रखें। अगर न हो सके, तो उस दिन से पहले हमें बताएँ।"},
+    "settle": {
+        "en": "{name}, your balance is {balance}. If you pay {total} by {until}, we will close the loan and not ask for the remaining {less}. Your credit record will show the loan as settled, not fully paid, and that can make new loans harder to get. Do you agree?",
+        "ta": "{name}, உங்கள் பாக்கி {balance}. {until} தேதிக்குள் {total} செலுத்தினால், கடனை முடித்து, மீதி {less} கேட்க மாட்டோம். உங்கள் கடன் பதிவில் இது முழுமையாகச் செலுத்தப்படாமல் சமரசமாக முடிந்தது என்று காட்டும்; புதிய கடன் பெறுவது கடினமாகலாம். சம்மதமா?",
+        "te": "{name}, మీ బాకీ {balance}. {until} లోపు {total} కడితే, లోన్‌ను ముగించి, మిగిలిన {less} అడగము. మీ క్రెడిట్ రికార్డులో ఇది పూర్తిగా కట్టినట్టు కాకుండా సెటిల్ అయినట్టు కనిపిస్తుంది; దాని వల్ల కొత్త లోన్‌లు దొరకడం కష్టం కావచ్చు. మీకు సమ్మతమేనా?",
+        "hi": "{name}, आपका बकाया {balance} है। अगर आप {until} तक {total} चुका दें, तो हम लोन बंद कर देंगे और बाकी {less} नहीं माँगेंगे। आपके क्रेडिट रिकॉर्ड में यह पूरा चुकाया हुआ नहीं, बल्कि सेटल किया हुआ दिखेगा, जिससे नया लोन मिलना मुश्किल हो सकता है। क्या आप सहमत हैं?"},
+    "notice": {
+        "en": "{name}, this is a legal notice about your loan. {due} is overdue. You can stop this by paying the overdue amount, or by asking us for a lower EMI or a settlement. You can also reply in writing if you think this is wrong, and you may take legal advice.",
+        "ta": "{name}, இது உங்கள் கடன் பற்றிய சட்ட அறிவிப்பு. {due} நிலுவையில் உள்ளது. நிலுவையைச் செலுத்தியோ, குறைந்த EMI அல்லது சமரசம் கேட்டோ இதை நிறுத்தலாம். இது தவறு என்று நினைத்தால் எழுத்து மூலம் பதிலளிக்கலாம்; சட்ட ஆலோசனையும் பெறலாம்.",
+        "te": "{name}, ఇది మీ లోన్ గురించిన చట్టపరమైన నోటీసు. {due} బకాయి ఉంది. బకాయి కట్టడం ద్వారా, లేదా తక్కువ EMI లేదా సెటిల్‌మెంట్ అడగడం ద్వారా దీన్ని ఆపవచ్చు. ఇది తప్పు అనుకుంటే రాతపూర్వకంగా జవాబు ఇవ్వవచ్చు; న్యాయ సలహా కూడా తీసుకోవచ్చు.",
+        "hi": "{name}, यह आपके लोन के बारे में कानूनी नोटिस है। {due} बकाया है। आप बकाया चुकाकर, या कम EMI या समझौते के लिए कहकर इसे रोक सकते हैं। अगर आपको यह गलत लगे तो लिखकर जवाब दे सकते हैं, और कानूनी सलाह भी ले सकते हैं।"},
+    "possession": {
+        "en": "{name}, because {due} is still overdue after our notice, we have approved taking back what the loan was given on. You can still stop this by paying the overdue amount. Nobody may threaten you or use force. If they do, tell us or the police.",
+        "ta": "{name}, எங்கள் அறிவிப்புக்குப் பிறகும் {due} நிலுவையில் இருப்பதால், கடனுக்கு அடமானமாக உள்ளதை எடுத்துக்கொள்ள ஒப்புதல் அளித்துள்ளோம். நிலுவையைச் செலுத்தி இதை இன்னும் நிறுத்தலாம். யாரும் உங்களை மிரட்டவோ பலத்தைப் பயன்படுத்தவோ கூடாது. அப்படிச் செய்தால் எங்களிடமோ காவல்துறையிடமோ சொல்லுங்கள்.",
+        "te": "{name}, మా నోటీసు తర్వాత కూడా {due} బకాయి ఉన్నందున, లోన్‌కు హామీగా ఉన్నదాన్ని స్వాధీనం చేసుకోవడానికి ఆమోదించాము. బకాయి కట్టి దీన్ని ఇప్పటికీ ఆపవచ్చు. ఎవరూ మిమ్మల్ని బెదిరించకూడదు, బలప్రయోగం చేయకూడదు. అలా చేస్తే మాకు లేదా పోలీసులకు చెప్పండి.",
+        "hi": "{name}, हमारे नोटिस के बाद भी {due} बकाया है, इसलिए जिस चीज़ पर लोन दिया गया था उसे वापस लेने की मंज़ूरी दी गई है। आप बकाया चुकाकर इसे अब भी रोक सकते हैं। कोई आपको धमका नहीं सकता और न ज़बरदस्ती कर सकता है। अगर कोई करे, तो हमें या पुलिस को बताएँ।"},
     "close": {
         "en": "{name}, to close your loan now you need to pay {total}. This includes {charge} in charges and tax. This amount is valid until {until}. After you pay, your original papers will be returned to you. Do you want to close the loan?",
         "ta": "{name}, உங்கள் கடனை இப்போது முடிக்க {total} செலுத்த வேண்டும். இதில் கட்டணமும் வரியும் {charge}. இந்தத் தொகை {until} வரை செல்லும். பணம் செலுத்திய பிறகு உங்கள் அசல் ஆவணங்கள் திருப்பித் தரப்படும். கடனை முடிக்க விரும்புகிறீர்களா?",

@@ -690,6 +690,26 @@
    "id": "PRACTICE/NACH/2026/03",
    "title": "Mandate cancellation",
    "text": "A mandate cancellation request must be actioned within 5 working days of receipt."
+  },
+  {
+   "id": "PRACTICE/NACH/2026/04",
+   "title": "e-NACH amount collected again",
+   "text": "The e-NACH debit limit must not exceed 110% of the EMI. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/NACH/2026/05",
+   "title": "Failed EMIs",
+   "text": "A failed EMI may be collected again only if there were at most 2 failed EMIs in six months. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/NACH/2026/06",
+   "title": "Late loans and e-NACH",
+   "text": "An EMI may be collected again by e-NACH only if the loan is not more than 60 days past due."
+  },
+  {
+   "id": "PRACTICE/NACH/2026/07",
+   "title": "Broken promises",
+   "text": "An EMI may be collected again by e-NACH with at most 0 broken promises to pay."
   }
  ],
  "kyc_aml": [
@@ -738,9 +758,17 @@
  ],
  "collections": [
   {
+   "id": "PRACTICE/COL/2026/04",
+   "title": "Settlement limits",
+   "text": "A settlement waiver of up to 10% of the overdue interest may be offered by the Zonal Credit Manager (ZCM). A higher waiver requires approval from the credit committee.",
+   "tier": "manager"
+  }
+ ],
+ "contact": [
+  {
    "id": "PRACTICE/COL/2026/01",
-   "title": "Field visits",
-   "text": "Field collection visits are permitted only between 8:00 AM and 7:00 PM."
+   "title": "Hours for calls and visits",
+   "text": "Calls and field collection visits are permitted only between 8:00 AM and 7:00 PM, so they must start from hour 8 to hour 18 of the day."
   },
   {
    "id": "PRACTICE/COL/2026/02",
@@ -748,15 +776,58 @@
    "text": "Relatives and employers must not be contacted about the customer's dues."
   },
   {
+   "id": "PRACTICE/COL/2026/05",
+   "title": "How often customers are contacted",
+   "text": "A customer may be contacted at most 3 times a week about missed EMIs."
+  },
+  {
+   "id": "PRACTICE/COL/2026/06",
+   "title": "Who visits",
+   "text": "A standard agent may visit only if the loan is not more than 90 days past due. A senior agent visits after that."
+  }
+ ],
+ "settlement": [
+  {
+   "id": "PRACTICE/ST/2026/01",
+   "title": "Settlement amount",
+   "text": "A settlement must recover at least 70% of the balance. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/ST/2026/02",
+   "title": "When a loan can be settled",
+   "text": "A settlement is allowed only when the loan is at least 180 days past due. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/ST/2026/03",
+   "title": "One settlement only",
+   "text": "A customer may have at most 0 earlier settlements. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  }
+ ],
+ "recovery": [
+  {
    "id": "PRACTICE/COL/2026/03",
    "title": "Repossession notice",
    "text": "Repossession is allowed only after a 60 day notice has been served."
   },
   {
-   "id": "PRACTICE/COL/2026/04",
-   "title": "Settlement limits",
-   "text": "A settlement waiver of up to 10% of the overdue interest may be offered by the Zonal Credit Manager (ZCM). A higher waiver requires approval from the credit committee.",
-   "tier": "manager"
+   "id": "PRACTICE/COL/2026/07",
+   "title": "When a legal notice can be sent",
+   "text": "A legal notice is allowed only when the loan is at least 90 days past due. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/COL/2026/08",
+   "title": "When possession can be taken",
+   "text": "Taking possession is allowed only when the loan is at least 90 days past due. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/COL/2026/09",
+   "title": "Balance for a legal notice",
+   "text": "A legal notice needs a balance of at least 1 lakh rupees. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/COL/2026/10",
+   "title": "Difficulty comes first",
+   "text": "Legal action is not permitted while a customer's request for help or complaint is open."
   }
  ]
 }

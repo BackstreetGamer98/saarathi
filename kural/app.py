@@ -18,7 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import engine.policy_bridge as bridge
 from config.db import get_db
 from config.settings import ROOT, settings
-from kural import intelligence as brain, papers, property as pr, property_desk, service as sv, service_desk, servicing as se, speech, store
+from kural import intelligence as brain, papers, property as pr, property_desk, service as sv, service_desk, speech, store
 from kural.brains import get_brain
 from kural.languages import CONSENT, LANGS, SPEECH_TAG, sample
 from kural.loans import LOANS, manifests
@@ -37,6 +37,8 @@ USERS = {  # practice people. There are no passwords: this is a demo sign-in, no
     "divya": {"id": "divya", "name": "Divya", "role": "legal", "title": "Legal officer"},
     "arjun": {"id": "arjun", "name": "Arjun", "role": "technical", "title": "Technical officer"},
     "kavya": {"id": "kavya", "name": "Kavya", "role": "service", "title": "Customer service officer"},
+    "vikram": {"id": "vikram", "name": "Vikram", "role": "collector", "title": "Collections officer"},
+    "nalini": {"id": "nalini", "name": "Nalini", "role": "collhead", "title": "Collections head"},
 }
 MAX_UPLOAD = 15 * 1024 * 1024
 state: dict = {}
@@ -296,7 +298,7 @@ async def case_release(cid: str, part: int | None = None, user: dict = role("cpc
 
 
 # ---------------------------------------------------------------- after the loan
-desk_ = ("service", "credit", "senior", "cpc")
+desk_ = ("service", "credit", "senior", "cpc", "collector", "collhead")
 
 
 @app.get("/api/accounts")
@@ -315,18 +317,18 @@ class Months(BaseModel):
 
 
 @app.post("/api/accounts/{cid}/months")
-async def account_months(cid: str, b: Months, user: dict = role("service")):
+async def account_months(cid: str, b: Months, user: dict = role("service", "collector")):
     await service_desk.move_on(user, cid, b.paid, b.missed)
     return service_desk.view(cid)
 
 
 @app.get("/api/accounts/{cid}/requests/{kind}/practice")
-async def request_practice(cid: str, kind: str, good: bool = True, user: dict = role("service")):
-    return se.practice(service_desk._kind(kind), service_desk._account(cid)[0], good)
+async def request_practice(cid: str, kind: str, good: bool = True, user: dict = role("service", "collector")):
+    return service_desk._does(kind).practice(service_desk._kind(kind), service_desk._account(cid)[0], good)
 
 
 @app.post("/api/accounts/{cid}/requests/{kind}")
-async def request_ask(cid: str, kind: str, b: dict, user: dict = role("service")):
+async def request_ask(cid: str, kind: str, b: dict, user: dict = role("service", "collector")):
     await service_desk.ask(user, cid, kind, b)
     return service_desk.view(cid)
 
@@ -339,7 +341,7 @@ class RequestDecision(BaseModel):
 
 
 @app.post("/api/accounts/{cid}/requests/{kind}/decide")
-async def request_decide(cid: str, kind: str, b: RequestDecision, user: dict = role("service", "credit", "senior")):
+async def request_decide(cid: str, kind: str, b: RequestDecision, user: dict = role("service", "credit", "senior", "collector", "collhead")):
     await service_desk.decide(user, cid, kind, b.action, b.rev, b.reason, b.value)
     return service_desk.view(cid)
 
@@ -350,25 +352,37 @@ class CustomerAnswer(BaseModel):
 
 
 @app.post("/api/accounts/{cid}/requests/{kind}/answer")
-async def request_answer(cid: str, kind: str, b: CustomerAnswer, user: dict = role("service")):
-    service_desk.answered(user, cid, kind, b.rev, b.agreed)
+async def request_answer(cid: str, kind: str, b: CustomerAnswer, user: dict = role("service", "collector")):
+    await service_desk.answered(user, cid, kind, b.rev, b.agreed)
     return service_desk.view(cid)
 
 
 @app.post("/api/accounts/{cid}/requests/{kind}/withdraw")
-async def request_withdraw(cid: str, kind: str, b: CustomerAnswer, user: dict = role("service")):
+async def request_withdraw(cid: str, kind: str, b: CustomerAnswer, user: dict = role("service", "collector")):
     service_desk.withdraw(user, cid, kind, b.rev)
     return service_desk.view(cid)
 
 
 class Closing(BaseModel):
+    kind: str = Field("close", pattern="^(close|settle)$")
     rev: int
     amount: int
 
 
 @app.post("/api/accounts/{cid}/close")
 async def account_close(cid: str, b: Closing, user: dict = role("cpc")):
-    await service_desk.settle(user, cid, b.rev, b.amount)
+    await service_desk.settle(user, cid, b.rev, b.amount, b.kind)
+    return service_desk.view(cid)
+
+
+class Call(BaseModel):
+    hour: int
+    outcome: str
+
+
+@app.post("/api/accounts/{cid}/call")
+async def account_call(cid: str, b: Call, user: dict = role("collector")):
+    await service_desk.contact(user, cid, b.hour, b.outcome)
     return service_desk.view(cid)
 
 
