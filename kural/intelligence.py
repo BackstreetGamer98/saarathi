@@ -2,16 +2,20 @@
 blocked attempts. It answers only Saarathi, with keys made on this computer. Saarathi decides who may do what before calling it."""
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import secrets
+import time
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 
 import engine.policy_bridge as bridge
 from config.settings import ROOT, settings
-from policy_brain.local import DOMAINS
+from policy_brain.classifier import _split_sentences
+from policy_brain.local import DOMAINS, PACK
 from workflow import ledger
 
 KEYS = ROOT / "data" / "sf_intelligence.env"
@@ -130,6 +134,36 @@ def changed(user: dict, what: str, detail: dict) -> None:
     """The rules may be different now: record who did it and forget remembered policy answers."""
     ledger.append(None, what, detail, actor=user["id"])
     bridge.get_bridge().cache.clear()
+    _RULES.clear()
+
+
+_RULES: dict[str, tuple[float, list[dict]]] = {}
+KEEP = 300  # seconds. A change made in Saarathi clears it at once
+_READER = {"id": "saarathi", "role": "officer"}  # reads only what every member of staff may read
+_WORDS = "encumbrance certificate search report plan income papers bank statements mandatory covering years"
+
+
+async def rules(domain: str) -> list[dict]:
+    """Every sentence of every circular in force in one area, word for word. The policy check returns only its best eight rules for an area;
+    this is for finding a rule that must not be missed, and for proving that a quoted rule is really in its circular."""
+    kept = _RULES.get(domain)
+    if kept and time.monotonic() - kept[0] < KEEP:
+        return kept[1]
+    parts = [domain, *DOMAINS.get(domain, {}).get("also", [])]
+    if mode() == "practice":
+        texts = [(c["id"], c["title"], "", c["text"]) for d in parts for c in PACK.get(d, []) if c.get("tier") != "manager"]
+    else:
+        areas = {a for d in parts for a in (DOMAINS.get(d, {}).get("area"), *DOMAINS.get(d, {}).get("old_areas", [])) if a}
+        ids = [c["circular_number"] for c in (await call(_READER, "GET", "/circulars")).json()["circulars"] if c["department"] in areas and c["status"] == "ACTIVE" and c["access_tier"] == "general"]
+        gate = asyncio.Semaphore(6)
+
+        async def one(cid: str) -> dict:
+            async with gate:
+                return (await call(_READER, "GET", "/circulars/" + quote(cid, safe="/"), params={"q": _WORDS})).json()
+        texts = [(c["circular_id"], c["title"], x["clause"] if c["total_chunks"] > 1 else "", x["text"]) for c in await asyncio.gather(*map(one, ids)) for x in c["clauses"]]
+    out = [{"circular": cid, "title": title, "clause": clause, "rule": sent, "sentence": n} for cid, title, clause, text in texts for n, sent in enumerate(_split_sentences(text), 1)]
+    _RULES[domain] = (time.monotonic(), out)
+    return out
 
 
 if __name__ == "__main__":

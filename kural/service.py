@@ -340,7 +340,7 @@ async def view(s: dict) -> dict:
     fields = [{"key": k, "label": loan.label_of(k), "kind": loan.spec(k)[1], "options": loan.options(k), **(s["fields"].get(k) or {"value": None, "state": "grey"})} for k in wanted(s)]
     question = ask(loan.key, s["asked"])
     return {"id": s["id"], "loan": loan.label, "language": s["language"], "mixes": [LANGS[k] for k in dict.fromkeys(s.get("heard") or [])], "status": s["status"], "case_id": s["case_id"], "bureau": s["bureau"], "fields": fields,
-            "evidence": evidence().compare(s), "next": {"key": s["asked"], "text": question.get("en", ""), "say": question.get(s["language"], "")}, "eligibility": await eligibility(s)}
+            "evidence": evidence().compare(s), "match": await evidence().match.match(s), "next": {"key": s["asked"], "text": question.get("en", ""), "say": question.get(s["language"], "")}, "eligibility": await eligibility(s)}
 
 
 async def send(user: dict, s: dict) -> str:
@@ -432,7 +432,7 @@ async def case_view(case_id: str) -> dict:
            "history": [{"at": e["ts"], "who": e["actor"], "what": e["event_type"].replace("_", " ").capitalize()} for e in ledger.entries(case_id, 60)]}
     out |= {"checks": desk().view(c, s), "checks_left": [k.label for k in desk().left(c, s)], "conditions": desk().conditions(c, s), "parts": desk().parts(c, s), "valued": s.get("valued"),
             "project": desk().pd().load(c["stage_meta"]["project"])["name"] if c["stage_meta"].get("project") else None, "project_problem": desk().project_problem(c), "can_link": desk().can_link(c, s),
-            "evidence": evidence().compare(s), "visit_note": c["stage_meta"].get("visit_note"), "queue": queue(c, s), "reasons": REASONS, "asked": {"amount": values(s)["loan_amount"], "months": values(s)["tenure_months"]}}
+            "evidence": out["session"]["evidence"], "match": out["session"]["match"], "visit_note": c["stage_meta"].get("visit_note"), "queue": queue(c, s), "reasons": REASONS, "asked": {"amount": values(s)["loan_amount"], "months": values(s)["tenure_months"]}}
     if c["committed"]:
         d = c["committed"]["downstream"]
         out |= {"sanction": d["sanction_letter_summary"], "checklist": checklist(c, s), "decided_by": c["committed"]["reviewer"], "reason": c["committed"]["reason_text"], "release_ref": d.get("disbursement_ref")}

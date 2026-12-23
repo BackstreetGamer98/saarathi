@@ -30,7 +30,7 @@ ASKS = {  # what the question is about; the first match wins
 CHECKS = {"kyc": r"identity|\bkyc\b", "title": r"\btitle\b|\bowner", "opinion": r"opinion|lawyer", "rera": r"\brera\b", "valuation": r"valuation|valuer|\bworth\b|value of", "mortgage": r"mortgage|cersai", "file": r"file check|\bthe file\b"}
 FIGURES = {"ltv": r"loan to value|\bltv\b|share of the price", "foir": r"\bfoir\b|share of (?:the )?income|income going", "cibil_score": r"\bscore\b|cibil", "tenure_years": r"how (?:long|many (?:years|months))|loan period|tenure", "age_at_maturity": r"\bage\b.*\bend|\bold\b.*\bend"}
 STATE = {"todo": "has not been started", "checked": "is filled in but not decided", "waiting": "is waiting for more", "first": "needs the senior credit head's signature", "cleared": "is cleared", "rejected": "was not acceptable"}
-TRY = {"case": ["Why is it waiting?", "What happens next?", "Is it inside policy?", "How much is the EMI?"], "account": ["What happens next?", "Is anything overdue?", "How much is left to pay?"], "project": ["Why is it waiting?", "What happens next?"], "dealer": ["Why is it waiting?", "How much is owed?"], "request": ["Why is it waiting?", "What happens next?"]}
+TRY = {"case": ["Do the documents match the policy?", "Why is it waiting?", "What happens next?", "Is it inside policy?", "How much is the EMI?"], "account": ["What happens next?", "Is anything overdue?", "How much is left to pay?"], "project": ["Why is it waiting?", "What happens next?"], "dealer": ["Why is it waiting?", "How much is owed?"], "request": ["Why is it waiting?", "What happens next?"]}
 
 
 def _waiting(v: dict, user: dict, people: dict) -> str:
@@ -48,6 +48,13 @@ def sv_low(title: str) -> str:
 def _me(v: dict, user: dict, people: dict) -> str:
     mine = [t["do"] for t in v["story"]["turn"] if t["role"] == user["role"]]
     return "Now you: " + "; ".join(x[0].lower() + x[1:] for x in mine) + "." if mine else "Nothing for you to do now. " + _waiting(v, user, people)
+
+
+def _proof(r: dict) -> str:
+    """Where a line comes from: the document, and the circular."""
+    at = "; ".join(f"{p['file']}, page {p['page']}, line {p['line']}" if p.get("page") and p.get("line") else p["file"] for p in r["proof"])
+    said = ", ".join(filter(None, [at, r["cite"] and r["cite"]["circular"]]))
+    return f" [{said}]" if said else ""
 
 
 def _policy(v: dict) -> str:
@@ -93,7 +100,9 @@ def _case(topic: str | None, q: str, v: dict, user: dict, people: dict) -> tuple
         elif not check["before_approval"]:
             told += " It is done after the loan is approved."
         return told + (f" Reason given: {check['reason']}" if check["reason"] else ""), "Checks"
-    figure = next((n for n in v["numbers"] if re.search(FIGURES.get(n["key"], "$^"), q, re.I)), None)
+    if topic == "policy" and re.search(ASKS["papers"], q, re.I):
+        topic = "papers"
+    figure = None if topic == "papers" else next((n for n in v["numbers"] if re.search(FIGURES.get(n["key"], "$^"), q, re.I)), None)
     if figure and topic not in ("act", "most"):
         return f"{figure['says']} {figure['rule']} {'That is fine.' if figure['ok'] else 'That is outside the limit.'}", "This loan in numbers"
     if topic == "most":
@@ -122,8 +131,10 @@ def _case(topic: str | None, q: str, v: dict, user: dict, people: dict) -> tuple
         odd = [f"{r['what']}: the note says {r['note']}, the form says {r['form']}" for r in n["rows"] if not r["ok"]] + [f["text"] for f in n["flags"] if not f["good"]]
         return "To look at: " + "; ".join(odd) + "." if odd else "The visit note agrees with the form.", "Visit note"
     if topic == "papers":
-        odd = [f"{r['what']}: the paper says {r['paper']}, the form says {r['form']}" for r in v["evidence"]["rows"] if not r["ok"]] + [f"{f['what']}: {f['value']}" for f in v["evidence"]["facts"] if not f["ok"]]
-        return ("No customer papers were read for this loan." if not v["evidence"]["files"] else "To look at: " + "; ".join(odd) + "." if odd else "The customer's papers agree with the form."), "Customer's papers"
+        m = v["match"]
+        odd = [r["says"] + _proof(r) for r in m["rows"] if r["state"] == "bad"] + [f"{o['file']} is in another name: {o['name']}." for o in m["others"]] + [f"{f['what']}: {f['value']}." for f in v["evidence"]["facts"] if not f["ok"]]
+        open_ = [r["what"].lower() for r in m["rows"] if r["state"] in ("ask", "nocover")]
+        return ("No documents were added for this loan." if not v["evidence"]["files"] else "To look at: " + " ".join(odd) if odd else "Nothing in the documents goes against the form or the circulars." if open_ else "The documents agree with the form and the circulars.") + (f" Not proved yet: {', '.join(open_)}." if v["evidence"]["files"] and open_ else ""), "Documents against policy"
     if topic == "checks":
         if not v["checks"]:
             return "This loan has no checks.", "Checks"

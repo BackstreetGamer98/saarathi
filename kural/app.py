@@ -331,14 +331,53 @@ async def session_paper(sid: str, paper: UploadFile = File(), user: dict = role(
     data = await _file(paper)
     s = sv.mine(user, sid)
     out = await evidence.read_paper(user, s, paper.filename or "", data)
-    return out | {"session": await sv.view(s)}
+    return out | {"session": await sv.view(sv.mine(user, sid))}
 
 
 @app.post("/api/sessions/{sid}/practice-paper")
 async def session_practice_paper(sid: str, good: bool = True, user: dict = role("officer")):
     s = sv.mine(user, sid)
     out = await evidence.read_paper(user, s, *evidence.practice_paper(s, good))
-    return out | {"session": await sv.view(s)}
+    return out | {"session": await sv.view(sv.mine(user, sid))}
+
+
+async def _practice_set(user: dict, load, good: bool) -> None:
+    for name, data in evidence.practice_set(load(), good):
+        await evidence.read_paper(user, load(), name, data)
+
+
+@app.post("/api/sessions/{sid}/practice-set")
+async def session_practice_set(sid: str, good: bool = True, user: dict = role("officer")):
+    await _practice_set(user, lambda: sv.mine(user, sid), good)
+    return await sv.view(sv.mine(user, sid))
+
+
+@app.delete("/api/sessions/{sid}/paper/{sha}")
+async def session_paper_out(sid: str, sha: str, user: dict = role("officer")):
+    evidence.remove_paper(user, sv.mine(user, sid), sha)
+    return await sv.view(sv.mine(user, sid))
+
+
+ADDS = ("officer", "credit", "cpc", "legal", "technical")  # who may add a document to a loan that was sent
+
+
+@app.post("/api/cases/{cid}/documents")
+async def case_document(cid: str, paper: UploadFile = File(), user: dict = role(*ADDS)):
+    data = await _file(paper)
+    out = await evidence.read_paper(user, evidence.for_case(user, cid), paper.filename or "", data)
+    return out | {"case": await sv.case_view(cid)}
+
+
+@app.post("/api/cases/{cid}/practice-documents")
+async def case_practice_set(cid: str, good: bool = True, user: dict = role(*ADDS)):
+    await _practice_set(user, lambda: evidence.for_case(user, cid), good)
+    return await sv.case_view(cid)
+
+
+@app.delete("/api/cases/{cid}/documents/{sha}")
+async def case_document_out(cid: str, sha: str, user: dict = role(*ADDS)):
+    evidence.remove_paper(user, evidence.for_case(user, cid), sha)
+    return await sv.case_view(cid)
 
 
 class Note(BaseModel):

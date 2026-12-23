@@ -11,3 +11,5 @@ pypdf>=4.0
 pytest>=8.0
 pytest-asyncio>=0.23
 cryptography>=43
+pypdfium2>=4.30
+pillow>=10
