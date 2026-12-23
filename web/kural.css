@@ -139,13 +139,17 @@ p.cols{background:var(--bg);border-bottom:1px solid var(--line);padding:10px 18p
 @media print{.head,.topbar,.no-print,#toast,#dot,#tip,#remind{display:none!important}body{background:#fff}.note,.list{box-shadow:none}}
 
 /* today: the figures, and two lists side by side */
-.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}.card{display:block;color:inherit}a.card:hover{text-decoration:none;border-color:var(--edge)}.figure{font-size:27px;line-height:1.3;font-weight:600;letter-spacing:-.022em;margin:3px 0 4px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}.cards.three{grid-template-columns:repeat(3,1fr);margin-bottom:28px}.card{display:block;color:inherit}a.card:hover{text-decoration:none;border-color:var(--edge)}.figure{font-size:27px;line-height:1.3;font-weight:600;letter-spacing:-.022em;margin:3px 0 4px}
 .today-two{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}.today-two .table td,.today-two .table th{padding-left:12px;padding-right:12px}
 
-/* the panel beside another system: the same parts, one under the other */
-.panel body{min-width:0;background:var(--bg)}#panel{padding:14px 16px 40px;display:grid;gap:14px}#panel>*{min-width:0}.panel-me{display:flex;align-items:center;gap:10px}.panel-me button{white-space:nowrap}
-.panel .tabs{padding:3px}.panel .tabs .go{flex:1;padding:6px 8px;font-size:13px}.panel h1{font-size:20px}
-.panel .road{display:grid;gap:9px;padding:14px 16px}.panel .road li,.panel .road li+li{grid-template-columns:28px minmax(0,1fr);padding:0}.panel .road li+li::before{content:none}
-.panel .proof,.panel .nums{grid-template-columns:1fr}.panel .cols{grid-template-columns:minmax(0,1fr) auto 21px!important}.panel .cols>:nth-child(2),.panel .cols>:nth-child(3),.panel .cols>:nth-child(4){display:none}
-.panel .turn{flex-wrap:wrap}.panel .turn button{margin-left:45px}.panel .say,.panel .turn,.panel .ask{padding-left:16px!important;padding-right:16px!important}.panel #documents{margin:0!important}
-.panel .facts td{display:block;width:auto!important;padding:2px 0;border:0}.panel .facts tr{display:block;padding:8px 0;border-top:1px solid var(--line)}
+/* inside the sidebar of another application: the same pages, folded to fit */
+.beside body{min-width:0}.beside .head>div{padding:0 12px;gap:8px}.beside .tabs{min-width:0}.beside .tabs .go{padding:6px 12px;font-size:13px}.beside .me{display:flex;align-items:center;gap:6px}.beside .topbar{padding:16px 16px 0}.beside .topbar h1,.beside h1{font-size:20px}.beside .menu{width:220px}
+.beside .wrap{padding:16px 16px 48px}.beside .two,.beside .half,.beside .today-two,.beside .door{grid-template-columns:minmax(0,1fr);gap:20px}.beside .stay,.beside .door .lead{position:static}.beside .side-list{position:static;max-height:none}.beside .to-list{display:none;margin:8px 0 -8px 12px}
+.beside .opened .to-list{display:block}.beside .opened .two>section:first-child:has(#list),.beside .opened .topbar{display:none}
+.beside .cards{grid-template-columns:1fr 1fr;gap:12px}.beside .proof{grid-template-columns:1fr}.beside .cols{grid-template-columns:minmax(0,1fr) auto 21px!important}.beside .cols>:nth-child(2),.beside .cols>:nth-child(3),.beside .cols>:nth-child(4){display:none}
+.beside .road{flex-wrap:wrap;gap:12px 8px}.beside .road li,.beside .road li+li{flex:1 1 21%;grid-template-columns:28px minmax(0,1fr);padding:0}.beside .road:has(li:nth-child(5)) li{flex-basis:30%}.beside .road li+li::before{content:none}
+.beside .table{overflow-x:auto}.beside .table td,.beside .table th{padding-left:10px;padding-right:10px}.beside .level{grid-template-columns:minmax(0,1fr);gap:6px}.beside .level>h3{text-align:left;margin:6px 0 0}.beside .facts td{overflow-wrap:break-word}.beside #toast{left:16px;right:16px;width:auto}
+@media(max-width:470px){.beside [style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}.beside .cards,.beside .nums{grid-template-columns:minmax(0,1fr)}.beside .turn{flex-wrap:wrap}.beside .bar{flex-wrap:wrap!important}.beside .me .small{display:none}.beside .tabs .go{padding:6px 9px}}
+/* the guide for the page beside */
+.step{background:#fff;border:1px solid var(--line);border-left:4px solid #d97706;border-radius:12px;box-shadow:var(--shade);padding:16px 18px;display:grid;gap:7px}.step .big{font-size:18px;line-height:1.35;font-weight:600;letter-spacing:-.012em;text-wrap:pretty}.step .value{font-size:18px;font-weight:600;background:var(--tint);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}.step .bar{margin-top:4px}
+.progress{height:6px;border-radius:3px;background:#e2e8f0;margin-bottom:12px}.progress span{display:block;height:6px;border-radius:3px;background:#059669;transition:width .25s}

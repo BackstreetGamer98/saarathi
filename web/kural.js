@@ -93,7 +93,7 @@ export function talkButton(label, use) {
 const KIND = { '/field': 'case', '/desk': 'case', '/checks': 'case', '/accounts': 'account', '/projects': 'project', '/dealers': 'dealer', '/requests': 'request' };
 const TRY = { case: ['Why is it waiting?', 'What happens next?', 'Is it inside policy?', 'How much can we lend?'], account: ['Is anything overdue?', 'How much is left to pay?', 'What happens next?'], project: ['Why is it waiting?', 'What happens next?'], dealer: ['Why is it waiting?', 'What happens next?'], request: ['Why is it waiting?', 'What happens next?'] };
 function asker(id) {
-  const kind = location.pathname === '/panel' ? 'case' : KIND[location.pathname]; if (!kind) return null;
+  const kind = KIND[location.pathname]; if (!kind) return null;
   const q = h('input', { placeholder: 'Ask about this, in your own words', 'aria-label': 'Ask about this', maxLength: 300 }), out = h('div', { 'aria-live': 'polite' });
   const ask = async text => { const r = await api('/questions', { kind, id, question: text });
     out.replaceChildren(h('div', { className: 'answer' }, h('p', {}, r.answer), h('div', { className: 'bar' }, r.known ? h('span', { className: 'soft small' }, `From: ${r.source}`) : h('a', { href: '/ask', className: 'small' }, 'Ask about policy'), h('button', { className: 'small', onclick: () => speak(r.answer, 'en-IN') }, 'Read it aloud')))); };
@@ -113,6 +113,14 @@ export function visitNote(c, may, act) {
 }
 const DESK = ['credit', 'senior', 'cpc'], ALL = null;
 const I = (...d) => d.map(x => `<path d="${x}"/>`).join('');
+// Inside the sidebar of another application the same pages are shown, folded to fit. plugin.js names the frame, and only listed applications can show it.
+export const BESIDE = window !== parent && window.name.startsWith('saarathi|');
+export const tellPage = m => BESIDE && parent.postMessage({ saarathi: true, ...m }, window.name.split('|')[1]);
+if (BESIDE) {
+  document.documentElement.classList.add('beside');
+  let was = '', t; const now = () => { const to = location.pathname + location.search + location.hash; if (to !== was) tellPage({ do: 'at', to: was = to }); document.body.classList.toggle('opened', !!$('.wrap.two #case h1')); };
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(now, 60); }).observe(document, { childList: true, subtree: true });
+}
 const PAGES = [  // address, name, who may open it, icon, one plain sentence
   ['/today', 'Today', ALL, I('M12 7a5 5 0 100 10 5 5 0 000-10z', 'M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5')],
   ['/overview', 'Overview', DESK, I('M4 20V10', 'M10 20V4', 'M16 20v-7', 'M21 20H3'), 'What needs attention first: long waits, large loans and anything outside policy.'],
@@ -134,8 +142,8 @@ export let crew = [], me = null, speech = false, LANG = {}, TAG = {};
 export const holder = role => crew.find(u => u.role === role) || { name: 'Someone', title: '' };
 const low = s => s.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
 export const job = role => low(holder(role).title);
-export const visit = to => { if (location.pathname === '/panel') return parent.postMessage({ saarathi: true, do: 'wide', to }, new URLSearchParams(location.search).get('site') || location.origin); const next = new URL(to, location.href), here = next.pathname === location.pathname; location.href = next; if (here) location.reload(); };
-export async function become(u, to) { await api('/login', { user: u.id }); visit(to || '/today'); }
+export const visit = to => { const next = new URL(to, location.href), here = next.pathname === location.pathname; location.href = next; if (here) location.reload(); };
+export async function become(u, to) { await api('/login', { user: u.id }); visit(to || (BESIDE ? '/panel' : '/today')); }
 export async function load() {  // who is signed in, and the words and people every page needs
   const user = await api('/me').catch(() => null); if (!user) return null;
   const s = await api('/setup'); crew = s.users; WORDS = s.words; speech = s.speech; LANG = s.languages; TAG = s.speech_tags;
@@ -146,10 +154,16 @@ export async function header(allowed) {
   if (!user || (allowed && !allowed.includes(user.role))) { location.href = '/'; return new Promise(() => {}); }
   const here = PAGES.find(p => p[0] === location.pathname), icon = d => { const s = h('span', { style: 'display:contents' }); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`; return s; };
   const mine = PAGES.filter(p => !p[2] || p[2].includes(user.role)).sort((a, b) => 2 * ((b[0] === '/today') - (a[0] === '/today')) + (b[0] === (HOME[user.role] || '/desk')) - (a[0] === (HOME[user.role] || '/desk')));
-  const first = mine.length > (innerWidth < 1300 ? 4 : 6) ? mine.slice(0, 4) : mine, rest = mine.slice(first.length), tucked = rest.find(p => p[0] === location.pathname);  // the pages used most stay in sight, the others are under More
+  const first = BESIDE ? mine.slice(0, 2) : mine.length > (innerWidth < 1300 ? 4 : 6) ? mine.slice(0, 4) : mine, rest = mine.slice(first.length), tucked = rest.find(p => p[0] === location.pathname);  // the pages used most stay in sight, the others are under More
   const link = ([href, text, , d], withIcon) => h('a', { className: 'go' + (location.pathname === href ? ' on' : ''), href, 'aria-current': location.pathname === href && 'page' }, withIcon && icon(d), text);
-  const more = rest.length > 0 && h('details', { className: 'more' }, h('summary', { className: 'go' + (tucked ? ' on' : '') }, tucked ? tucked[1] : 'More'), h('div', { className: 'menu' }, rest.map(p => link(p, true))));
+  const more = rest.length > 0 && h('details', { className: 'more' }, h('summary', { className: 'go' + (tucked ? ' on' : '') }, tucked && !BESIDE ? tucked[1] : 'More'), h('div', { className: 'menu' }, rest.map(p => link(p, true))));
   if (more) { addEventListener('click', e => more.contains(e.target) || (more.open = false)); more.addEventListener('keydown', e => { if (e.key === 'Escape') { more.open = false; more.firstChild.focus(); } }); }
+  if (BESIDE) {
+    const here_ = location.pathname === '/panel', chosen = () => { const id = location.hash.slice(1).split('/')[0]; if (/^(CASE|S)-/.test(id)) sessionStorage.who = id; };
+    document.body.prepend(h('header', { className: 'head' }, h('div', {}, h('nav', { className: 'tabs', 'aria-label': 'Pages' }, h('a', { className: 'go' + (here_ ? ' on' : ''), href: '/panel', 'aria-current': here_ && 'page', onclick: chosen }, 'This page'), first.map(p => link(p)), more),
+      h('a', { href: '/', className: 'me', title: `${user.name}, ${user.title}. Choose another person` }, face(user.name), h('span', { className: 'small' }, 'Switch')))), h('button', { className: 'to-list', onclick: () => { history.replaceState(null, '', location.pathname); location.reload(); } }, '‹ Back to the list'), here && here[4] ? h('header', { className: 'topbar', id: 'topbar' }, h('h1', {}, here[1]), h('p', {}, here[4])) : '');
+    return user;
+  }
   const light = h('i'), online = h('span', {}, 'Connecting');
   const bar = h('header', { className: 'head' }, h('div', {}, h('a', { className: 'brand', href: '/' }, h('img', { src: '/web/icon.svg', alt: '' }), h('span', {}, 'Sundaram Saarathi', h('small', {}, light, online))),
     h('nav', { className: 'tabs', 'aria-label': 'Pages' }, first.map(p => link(p)), more),
@@ -165,7 +179,7 @@ export async function header(allowed) {
 const CAN = (role, page) => { const p = PAGES.find(p => p[0] === page); return !p || !p[2] || p[2].includes(role); };
 function goto(t, id) {  // where this person does this step
   const page = location.pathname;
-  if (['/field', '/desk', '/checks', '/letter', '/panel'].includes(page)) return t.role === 'officer' ? t.check ? `/checks#${id}/${t.check}` : `/field#${id}` : ['legal', 'technical'].includes(t.role) ? `/checks#${id}${t.check ? '/' + t.check : ''}` : `/desk#${id}`;
+  if (['/field', '/desk', '/checks', '/letter'].includes(page)) return t.role === 'officer' ? t.check ? `/checks#${id}/${t.check}` : `/field#${id}` : ['legal', 'technical'].includes(t.role) ? `/checks#${id}${t.check ? '/' + t.check : ''}` : `/desk#${id}`;
   return CAN(t.role, page) ? `${page}#${id}${t.check && !['/requests'].includes(page) ? '/' + t.check : ''}` : null;
 }
 const TICK = '✓';

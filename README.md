@@ -19,7 +19,11 @@ To use the microphone, run `./start.sh --voice` once. It installs speech reading
 7. **Policy map:** open it from the top of any screen after signing in. Choose *Loan to value* to see its rule, who approves more, and what it is worked out from. Each case also has *Why these rules apply*.
 8. **Ask about policy:** also at the top. Ask *What is the highest loan to value for a used truck?*, then the same for a gold loan. No circular covers gold loans, so the second goes to the policy expert.
 9. **Policy expert:** answer that question, add a circular, or see blocked attempts.
-10. **Plug-in:** from the first page, open the new and old loan systems and click *Saarathi* at the right edge. The panel has the whole case, the documents against policy, questions, and *Fill this page*, which also points out boxes that say something else than the case. *Open full screen* shows every Saarathi page over the other system; *Back to the page* returns to it unchanged.
+10. **Inside another system:** from the first page, open the new or the old practice loan system and click *Saarathi* at the right edge. Everything opens in one sidebar; drag its left edge to make it wider.
+    - *This page* is the guide. It reads the screen beside it, says what the screen is for, points at the next box or button, and explains it. *Fill this box* or *Fill all I know* types the values. It follows you from screen to screen and explains the other system's error messages.
+    - **A new customer:** as Anitha, click *New customer*, take the details by talking, documents or typing, confirm them, then *Use them on the page*. Details already typed in the other system can be taken into Saarathi instead.
+    - The other tabs are all of Saarathi's own pages: cases, checks, documents against policy, decisions, questions.
+    - It never clicks, never saves in the other system, never sees passwords, and types only values that somebody confirmed.
 
     To use it on another system: add `<script src="http://localhost:8600/web/plugin.js" defer></script>` to its pages and its address to `KURAL_PLUGIN_SITES` in `.env`, then restart. It works on web pages only, not on desktop programs, and in a real company both systems must be under the same web domain, such as `loans.example.com` and `saarathi.example.com`, or the browser will not keep the person signed in.
 
@@ -208,6 +212,7 @@ Test it with `tests/intelligence/run.sh`, which uses a throwaway copy.
 - Saarathi never approves a loan. A decision outside policy needs the credit manager and the senior head.
 - Money cannot be released until the terms are read, the papers match and the checklist is done, by someone who did not send or approve the loan.
 - The plug-in fills boxes. It never presses Save on the other system.
+- The guide understands other systems by their labels, with rules and no AI model. A label it has never seen is shown as it is, and can be taught once by clicking its box.
 
 ## Not ready for real customers
 

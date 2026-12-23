@@ -1048,9 +1048,30 @@ class Teach(BaseModel):
     selector: str = Field(max_length=300)
 
 
+@app.get("/api/plugin/people")
+async def plugin_people(user: dict = Depends(me)):
+    return sv.plugin_people(user)
+
+
 @app.get("/api/plugin/cases/{cid}")
 async def plugin_case(cid: str, user: dict = Depends(me)):
-    return await sv.plugin_fields(cid)
+    c, s = sv._case(cid)
+    return {"id": cid, "name": c["applicant_name"], "loan": sv.loan_of(s).label, "rows": sv.plugin_rows(s)}
+
+
+@app.get("/api/plugin/sessions/{sid}")
+async def plugin_session(sid: str, user: dict = role("officer")):
+    s = sv.mine(user, sid, editing=False)
+    return {"id": s["case_id"] or sid, "name": sv.values(s).get("applicant_name") or "New customer", "loan": sv.loan_of(s).label, "rows": sv.plugin_rows(s)}
+
+
+class FromPage(BaseModel):
+    values: dict[str, str] = Field(max_length=60)
+
+
+@app.post("/api/sessions/{sid}/from-page")
+async def session_from_page(sid: str, b: FromPage, user: dict = role("officer")):
+    return {"filled": sv.from_page(user, sv.mine(user, sid), b.values)}
 
 
 @app.get("/api/plugin/map")

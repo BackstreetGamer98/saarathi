@@ -638,8 +638,39 @@ def release(user: dict, case_id: str, part: int | None = None) -> None:
 
 
 # ---------------------------------------------------------------- the plug-in
-async def plugin_fields(case_id: str) -> list[dict]:
-    c, s = _case(case_id)
+def plugin_rows(s: dict) -> list[dict]:
+    """What Saarathi knows about one customer, for typing into another system. A value nobody has confirmed yet is marked, and is not typed."""
     v, a, loan = values(s), attributes(s), loan_of(s)
-    rows = [("Loan", "loan", loan.label)] + [(loan.label_of(k), k, v.get(k)) for k in wanted(s)] + [("Credit score", "credit_score", s["bureau"]["score"]), ("Loan to value %", "ltv", a.get("ltv")), ("Case number", "case_id", case_id)]
-    return [{"label": label, "key": k, "value": "" if value is None else str(value)} for label, k, value in rows]
+    rows = [("Loan", "loan", loan.label)] + [(loan.label_of(k), k, v.get(k)) for k in wanted(s)] + [("Credit score", "credit_score", (s["bureau"] or {}).get("score")), ("Loan to value %", "ltv", a.get("ltv")), ("Case number", "case_id", s["case_id"])]
+    sure = lambda k: (s["fields"].get(k) or {"state": "green"})["state"] == "green" and "heard" not in (s["fields"].get(k) or {})
+    return [{"label": label, "key": k, "value": "" if value is None else str(value), "sure": sure(k)} for label, k, value in rows]
+
+
+def plugin_people(user: dict) -> list[dict]:
+    """Everyone the guide can help with: loans that were sent, and this officer's forms that are not finished."""
+    out = []
+    if user["role"] == "officer":
+        for r in get_db().execute("SELECT id FROM kural_sessions WHERE officer=? AND case_id IS NULL ORDER BY updated_at DESC LIMIT 15", (user["id"],)):
+            s = store.load(r["id"])
+            if s["status"] != "new":
+                out.append({"id": s["id"], "name": values(s).get("applicant_name") or "New customer", "loan": loan_of(s).label, "open": True})
+    return out + [{"id": x["case_id"], "name": x["name"], "loan": x["loan"], "open": False} for x in cases()]
+
+
+def from_page(user: dict, s: dict, given: dict) -> list[str]:
+    """Details the officer already typed into the other system. They fill empty lines only, and wait to be confirmed."""
+    if s["status"] == "new":
+        raise Problem("Ask the customer for consent first.")
+    loan, filled = loan_of(s), []
+    for k in wanted(s):
+        if k in given and k not in s["fields"]:
+            try:
+                value = clean(k, str(given[k])[:80], loan)
+            except ValueError:
+                continue
+            s["fields"][k] = {"value": value, "state": "amber", "source": "page"}
+            filled.append(loan.label_of(k))
+    _move_on(s)
+    store.save(s)
+    ledger.append(s["id"], "TAKEN_FROM_OTHER_SYSTEM", {"fields": filled}, actor=user["id"])
+    return filled

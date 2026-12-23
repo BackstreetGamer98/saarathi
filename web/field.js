@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, show, meter, speak, header, MARK, money, story, numbers, road, sec, words, record, pickLanguage, visitNote } from '/web/kural.js';
+import { $, h, api, toast, BESIDE, go, show, meter, speak, header, MARK, money, story, numbers, road, sec, words, record, pickLanguage, visitNote } from '/web/kural.js';
 import { documents, documentPart, policyMatch, matchTitle } from '/web/documents.js';
 const user = await header(['officer']);
 const setup = await api('/setup'), app = $('#app');
@@ -57,10 +57,12 @@ function talk(changed = []) {
     listening && heard && h('p', { className: 'note small', role: 'status' }, heard),
     listening && h('div', { className: 'bar', style: 'flex-wrap:nowrap' }, box, h('button', { onclick: hear }, 'Add')),
     listening && h('div', { className: 'bar' }, setup.speech && h('button', { className: 'quiet', onclick: go(listen) }, mic ? '● Listening. Click to stop' : 'Listen'), !mic && s.next.key && h('button', { className: 'quiet', onclick: go(play) }, playing ? 'Stop' : `Play a practice conversation in ${setup.languages[s.language]}`)),
-    papers(), meter(s.eligibility));
+    ...(BESIDE ? [] : [papers(), meter(s.eligibility)]));
   const right = h('section', { className: 'stack' }, h('div', { className: 'list' }, s.fields.map(f => editing === f.key ? editor(f) : line(f, changed.includes(f.key))), bureau()),
     h('div', { className: 'bar', style: 'justify-content:space-between' }, h('span', { className: 'soft small', style: 'max-width:200px' }, unsure ? 'Orange lines need your check. Click a line to change it.' : 'Click a line to change it.'), unsure ? h('button', { className: 'main', onclick: go(confirmAll) }, 'Confirm what I have checked')
       : h('button', { className: 'main', disabled: !ready, onclick: go(async () => { const r = await api(url('/send'), {}); toast(`Sent. Case ${r.case_id}. Now check the customer's identity.`); await caseScreen(r.case_id); }) }, ready ? 'Send to credit manager' : left ? `${left} still to fill in` : 'Add the credit score')));
+  if (BESIDE && s.fields.some(f => f.value != null)) right.append(beside(s.id, unsure ? 'Confirm the orange lines first. Only confirmed values are typed into the other page.' : 'The guide shows each box on the other page and fills it for you.'));
+  if (BESIDE) right.append(papers(), meter(s.eligibility));  // one column: the form comes before the documents
   const at = scrollY, first = app.dataset.on !== s.id; app.dataset.on = s.id;
   draw(h('div', { style: 'margin-bottom:22px' }, way(ready && !unsure ? 3 : 2)), h('div', { className: 'half' }, left_, right)); if (!first) scrollTo(0, at);
   if (editing) $('[data-edit]')?.focus(); else if (typing) box.focus();
@@ -71,6 +73,8 @@ function papers() {
   return h('div', { className: 'stack' }, sec("Customer's documents", n ? String(n) : 'Fills the form for you', true, documents(s.evidence, user, { base: url('/paper'), set: url('/practice-set'), done: show })),
     n > 0 && sec('Documents against policy', matchTitle(s.match), s.match.bad > 0, policyMatch(s.match)));
 }
+// In the sidebar of another application: carry on with this customer on the page beside it.
+const beside = (id, say) => h('div', { className: 'note' }, h('p', {}, h('strong', {}, 'Put these details into the page beside')), h('p', { className: 'soft small', style: 'margin:3px 0 10px' }, say), h('button', { className: 'quiet', onclick: () => { sessionStorage.who = id; location.href = '/panel'; } }, 'Use them on the page'));
 function line(f, fresh) {
   const [m, c, t] = MARK[f.heard != null ? 'red' : f.state];
   return h('button', { className: 'row' + (fresh ? ' fresh' : ''), onclick: () => { editing = f.key; talk(); } }, h('span', {}, f.label, f.heard != null && h('span', { className: 'bad small' }, h('br'), `Now heard: ${show(f, f.heard)}`)),
@@ -127,6 +131,7 @@ async function caseScreen(id) {
     ...(c.stage === 'terms' && T ? [h('h2', {}, 'Explain this to the customer'), h('p', { style: 'font-size:17px;line-height:1.6' }, T.en),
       h('div', { className: 'bar gap' }, h('button', { className: 'quiet', onclick: () => speak(T[lang], setup.speech_tags[lang]) }, 'Read it aloud in'), pickLanguage(lang, v => lang = v, 'Read aloud in'), h('button', { className: 'main', onclick: go(async () => { await api(`/cases/${id}/heard`, { language: lang }); toast('Saved. The CPC team can now check the papers.'); await home(); }) }, 'The customer heard and understood'))]
       : [])), h('div', { style: 'max-width:820px;margin-top:32px' }, c.numbers.length > 0 && [h('h2', {}, c.sanction ? 'The approved loan in numbers' : 'This loan in numbers'), numbers(c.numbers), h('p', { className: 'soft small', style: 'margin:10px 4px 0' }, 'The black mark is the limit from the circulars.')], c.stage !== 'rejected' && c.sanction && h('p', { className: 'gap' }, h('a', { href: '/letter#' + id }, 'See the sanction letter'))));
+  if (BESIDE) app.append(h('div', { style: 'margin-top:20px' }, beside(id, 'The guide shows each box on the other page and fills it for you.')));
   app.append(h('div', { style: 'max-width:820px;margin-top:32px' }, documentPart(c, user, () => go(caseScreen)(id))));
   const note = visitNote(c, ['credit', 'senior'].includes(c.stage), fn => go(async () => { await fn(); await caseScreen(id); toast('Saved.'); })); if (note) app.append(h('div', { style: 'max-width:820px;margin-top:32px' }, note));
   words(app);

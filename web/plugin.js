@@ -1,44 +1,96 @@
-// Saarathi's side panel for any other web page. Add <script src="…/web/plugin.js" defer></script> to it, and its address to KURAL_PLUGIN_SITES in Saarathi's .env.
-// The panel is Saarathi's own page, so it has everything Saarathi has. This file only opens it, and reads and fills boxes on the page. It never presses Save or Submit.
+// Saarathi's sidebar for any other web application. Add <script src="…/web/plugin.js" defer></script> to its pages, and its address to KURAL_PLUGIN_SITES in Saarathi's .env.
+// The sidebar shows Saarathi's own pages. This file is Saarathi's eyes and hands on the other page: it tells the sidebar what is on the screen, points at things,
+// and types a value into a box when the person asks for it in the sidebar. It never clicks anything, never presses Save, and never reads a password.
 (() => {
-  if (window.__kural) return; window.__kural = true;
-  const base = new URL(document.currentScript.src).origin, host = location.host + location.pathname;
-  const WORDS = { applicant_name: /name of (applicant|customer|borrower)|(applicant|customer|borrower).{0,3}name|\b(appl|cust|borr) (nm|name)\b/, vehicle: /vehicle (type|category)|^vehicle$|asset type|\bast typ\b/, loan: /loan type|product/, condition: /new or used|condition/, property_kind: /property type/, business_kind: /(business|industry) type/, yearly_sales: /turnover|yearly sales/, purpose: /purpose/, land_acres: /acres|land/, age_years: /\bage\b/, work: /occupation|employment/, owns_home: /other home|owns.{0,9}home/, vehicle_year: /model|\byear\b|\bmfg yr\b/, asset_value: /(asset|vehicle|property|machine).{0,3}(value|price|cost)|valuation|\bast val\b/, loan_amount: /loan.{0,3}amount|amount (requested|needed)|loan needed|\bln amt\b/, tenure_months: /tenure|months|loan period/, monthly_income: /income|\bmth inc\b/, existing_emi: /emi|obligation/, experience_years: /experience|years in business/, credit_score: /cibil|bureau|credit score/, ltv: /ltv|loan to value/, case_id: /reference|case (no|number|id)/ };
+  if (window.__kural || window !== top) return; window.__kural = true;
+  const base = new URL(document.currentScript.src).origin, KEY = 'saarathi', keep = (k, v) => { try { if (v === undefined) return sessionStorage[KEY + k]; sessionStorage[KEY + k] = v; } catch {} };
   const el = document.createElement('div'); el.style.cssText = 'all:initial'; document.documentElement.append(el);
   const root = el.attachShadow({ mode: 'closed' });
-  root.innerHTML = `<style>*{box-sizing:border-box;font:600 14px/1.4 Inter,system-ui,sans-serif}[hidden]{display:none!important}.tab{position:fixed;right:0;top:40%;z-index:2147483647;background:#0f294a;color:#fff;border:0;border-radius:10px 0 0 10px;padding:12px 14px;cursor:pointer}aside{position:fixed;inset:0 0 0 auto;width:460px;max-width:100vw;z-index:2147483647;background:#f8fafc;border-left:1px solid #cbd5e1;box-shadow:-8px 0 30px rgba(15,23,42,.14);display:flex;flex-direction:column}aside.wide{width:100vw;border:0}header{display:flex;align-items:center;gap:8px;background:#0f294a;color:#fff;padding:8px 14px;min-height:46px}header span{flex:1}header button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 12px;cursor:pointer}header button:hover{background:rgba(255,255,255,.12)}p{margin:0;padding:18px;color:#0f172a;font-weight:400}iframe{flex:1;width:100%;border:0;background:#f8fafc}button:focus-visible{outline:3px solid #93b4d9;outline-offset:2px}</style>
-  <button class="tab">Saarathi</button><aside hidden aria-label="Saarathi"><header><span>Saarathi</span><button class="back" hidden>Back to the page</button><button class="x">Close</button></header><p hidden></p></aside>`;
-  const $ = s => root.querySelector(s), frame = document.createElement('iframe'), home = base + '/panel?site=' + encodeURIComponent(location.origin); frame.title = 'Saarathi'; frame.allow = 'microphone';
+  root.innerHTML = `<style>*{box-sizing:border-box;font:600 14px/1.4 Inter,system-ui,sans-serif}[hidden]{display:none!important}.tab{position:fixed;right:0;top:40%;z-index:2147483647;background:#0f294a;color:#fff;border:0;border-radius:10px 0 0 10px;padding:12px 14px;cursor:pointer}
+aside{position:fixed;inset:0 0 0 auto;z-index:2147483647;background:#f8fafc;border-left:1px solid #cbd5e1;box-shadow:-8px 0 30px rgba(15,23,42,.12);display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;background:#0f294a;color:#fff;padding:6px 12px 6px 16px;min-height:42px}header span{flex:1}header button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:4px 11px;cursor:pointer}header button:hover{background:rgba(255,255,255,.12)}
+.grip{position:absolute;left:-5px;top:0;bottom:0;width:10px;cursor:ew-resize;touch-action:none}.grip:hover,.grip:focus-visible{background:rgba(217,119,6,.45)}p{margin:0;padding:18px;color:#0f172a;font-weight:400}iframe{flex:1;width:100%;border:0;background:#f8fafc}button:focus-visible,.grip:focus-visible{outline:3px solid #93b4d9;outline-offset:2px}
+.ring{position:fixed;z-index:2147483645;pointer-events:none;border:3px solid #d97706;border-radius:7px;box-shadow:0 0 0 5px rgba(217,119,6,.2)}.dot{position:fixed;z-index:2147483646;pointer-events:none;width:28px;height:28px;left:0;top:0;transition:transform .4s cubic-bezier(.3,.8,.3,1);filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}@media(prefers-reduced-motion:reduce){.dot{transition:none}}</style>
+  <div class="ring" hidden></div><div class="dot" hidden><svg viewBox="0 0 24 24" width="28" height="28"><path d="M4 2l16 10.5-7.2 1.4L9.2 21z" fill="#d97706" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+  <button class="tab">Saarathi</button><aside hidden aria-label="Saarathi"><div class="grip" role="separator" aria-orientation="vertical" aria-label="Width of the sidebar" tabindex="0"></div><header><span>Saarathi</span><button class="x">Close</button></header><p hidden></p></aside>`;
+  const $ = s => root.querySelector(s), aside = $('aside'), frame = document.createElement('iframe');
+  frame.title = 'Saarathi'; frame.allow = 'microphone'; frame.name = 'saarathi|' + location.origin;
   const tell = m => frame.contentWindow?.postMessage({ saarathi: true, ...m }, base);
-  const labelOf = i => (i.labels?.[0]?.innerText || i.getAttribute('aria-label') || i.closest('tr')?.cells?.[0]?.innerText || i.placeholder || i.name || '').toLowerCase().replace(/[_*:]/g, ' ').trim();
-  const path = i => i.id ? '#' + CSS.escape(i.id) : i.name ? `[name="${CSS.escape(i.name)}"]` : null;
-  const boxes = () => [...document.querySelectorAll('input:not([type=hidden]):not([type=password]):not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]),select,textarea')].filter(i => !i.disabled && !i.readOnly);
-  function target(key, map = {}) { if (map[key]) try { const t = document.querySelector(map[key]); if (t) return t; } catch {} const hit = boxes().filter(i => WORDS[key]?.test(labelOf(i))); return hit.length === 1 ? hit[0] : null; }
-  const text = i => i.tagName === 'SELECT' ? i.selectedOptions[0]?.value && i.selectedOptions[0].text : i.value;
-  function put(r, i) {
-    if (i.tagName === 'SELECT') { const o = [...i.options].find(o => o.text.toLowerCase() === r.value.toLowerCase()); if (!o) return false; i.value = o.value; }
-    else Object.getOwnPropertyDescriptor(i.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set.call(i, i.maxLength > 0 ? r.value.slice(0, i.maxLength) : r.value);
-    if (i.tagName !== 'SELECT' && i.value !== r.value) return false;  // the box changed or cut the value: show it as not filled
-    for (const e of ['input', 'change']) i.dispatchEvent(new Event(e, { bubbles: true }));
-    i.style.outline = '2px solid #047857'; return true;
+
+  // ---- the screen beside the sidebar, including old pages made of frames
+  const docs = (d = document) => [d, ...[...d.querySelectorAll('frame,iframe')].flatMap(f => { try { return f.contentDocument?.body ? docs(f.contentDocument) : []; } catch { return []; } })];
+  const every = s => docs().flatMap(d => [...d.querySelectorAll(s)]);
+  const seen = e => e.getClientRects().length > 0 && e.ownerDocument.defaultView.getComputedStyle(e).visibility !== 'hidden';
+  const ids = new WeakMap(), things = new Map(); let n = 0;
+  const idOf = e => { if (!ids.has(e)) { ids.set(e, 'b' + ++n); } things.set(ids.get(e), new WeakRef(e)); return ids.get(e); }, thing = id => { const e = things.get(id)?.deref(); return e?.isConnected ? e : null; };
+  const clean = (t, max = 90) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const path = i => i.id ? '#' + CSS.escape(i.id) : i.name ? `[name="${CSS.escape(i.name)}"]` : '';
+  function labelOf(i) {
+    const by = i.getAttribute('aria-labelledby')?.split(' ').map(x => i.ownerDocument.getElementById(x)?.innerText).join(' ');
+    const wrap = i.closest('label'), own = l => { const c = l.cloneNode(true); c.querySelectorAll('input,select,textarea,button,[role=alert]').forEach(x => x.remove()); return c.textContent; };
+    const cell = i.closest('td,th')?.previousElementSibling, before = i.previousElementSibling;
+    return clean(by || i.getAttribute('aria-label') || (i.labels?.[0] && own(i.labels[0])) || (wrap && own(wrap)) || (cell && !cell.querySelector('input,select') && cell.innerText) || (before && !before.matches('input,select,textarea,button') && before.innerText) || i.placeholder || i.title || i.name);
   }
-  let teach = null, seen = null, slow;
-  const read = () => seen && tell({ values: Object.fromEntries(seen.rows.map(r => [r.key, target(r.key, seen.map)]).filter(([, i]) => i && text(i)).map(([k, i]) => [k, text(i)])) });
+  const SKIP = ['hidden', 'password', 'submit', 'button', 'image', 'reset', 'file', 'checkbox', 'radio'];
+  function boxes() {
+    const plain = every('input,select,textarea').filter(i => !SKIP.includes(i.type) && !i.disabled && !i.readOnly && seen(i)), groups = new Map();
+    for (const r of every('input[type=radio]')) if (r.name && !r.disabled && seen(r)) { const k = idOf(r.form || r.ownerDocument.body) + r.name; groups.set(k, [...(groups.get(k) || []), r]); }
+    return [...plain.map(i => ({ e: i, all: null })), ...[...groups.values()].map(all => ({ e: all[0], all }))].sort((a, b) => a.e.compareDocumentPosition(b.e) & 4 ? -1 : 1).slice(0, 120);
+  }
+  const text = (i, all) => all ? clean(labelOf(all.find(r => r.checked) || {}) || '') : i.tagName === 'SELECT' ? (i.value ? clean(i.selectedOptions[0]?.text) : '') : i.value.slice(0, 200);
+  function screen() {
+    const radio = all => { const f = all[0].closest('fieldset'); return clean(f?.querySelector('legend')?.innerText || all[0].closest('td')?.previousElementSibling?.innerText || all[0].name); };
+    const fields = boxes().map(({ e, all }) => ({ id: idOf(e), label: all ? radio(all) : labelOf(e), kind: all ? 'radio' : e.tagName === 'SELECT' ? 'choice' : e.type === 'date' ? 'date' : e.type === 'search' ? 'search' : 'text', required: e.required || e.getAttribute('aria-required') === 'true' || /\*\s*$/.test(e.labels?.[0]?.innerText || ''),
+      bad: e.getAttribute('aria-invalid') === 'true', value: all ? (all.some(r => r.checked) ? clean(labelOf(all.find(r => r.checked))) : '') : text(e), max: e.maxLength > 0 ? e.maxLength : 0, path: path(e), options: all ? all.map(labelOf) : e.tagName === 'SELECT' ? [...e.options].filter(o => o.value).slice(0, 80).map(o => clean(o.text)) : [] }));
+    const press = every('button,input[type=submit],input[type=button],input[type=image],a[href],[role=button],[role=tab],[role=menuitem]').filter(seen).map(e => ({ id: idOf(e), text: clean(e.innerText || e.value || e.getAttribute('aria-label') || e.title || e.alt, 60), link: e.tagName === 'A', off: !!e.disabled || e.getAttribute('aria-disabled') === 'true' })).filter(b => b.text).slice(0, 100);
+    const wrong = [...new Set(every('[role=alert],[class*=error i],[class*=invalid i],[id*=error i],.err').filter(e => seen(e) && !e.querySelector('input,select,textarea')).map(e => clean(e.innerText, 200)))].filter(Boolean).slice(0, 5);
+    const said = every('[role=status],output,[class*=success i],[class*=message i],#st').filter(seen).map(e => clean(e.innerText, 200)).filter(Boolean).slice(0, 3);
+    return { host: location.host + location.pathname, title: clean(document.title), heads: every('h1,h2,h3,legend,caption,.bar,[role=heading]').filter(seen).map(e => clean(e.innerText)).filter(Boolean).slice(0, 6), fields, press, wrong, said, password: every('input[type=password]').some(seen), rows: Math.max(0, ...every('table').map(t => t.rows.length)) };
+  }
+  let last = '', timer;
+  const look = force => { if (aside.hidden) return; const s = screen(), j = JSON.stringify(s); if (force || j !== last) { last = j; tell({ screen: s }); } place(); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(look, 200); };
+  const watch = new MutationObserver(later), watched = new WeakSet();
+  const follow = () => { for (const d of docs()) if (!watched.has(d)) { watched.add(d); watch.observe(d.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'style', 'disabled', 'aria-invalid', 'open', 'value'] }); for (const t of ['input', 'change', 'load']) d.addEventListener(t, later, true); d.addEventListener('click', taught, true); d.addEventListener('scroll', place, true); } };
+
+  // ---- pointing and typing
+  let at = null, teach = null;
+  function place() {
+    const e = at && thing(at), on = !!e && !aside.hidden && seen(e); $('.ring').hidden = $('.dot').hidden = !on; if (!on) return;
+    let r = e.getBoundingClientRect(), x = r.left, y = r.top; for (let w = e.ownerDocument.defaultView; w !== window && w.frameElement; w = w.parent) { const f = w.frameElement.getBoundingClientRect(); x += f.left; y += f.top; }
+    Object.assign($('.ring').style, { left: x - 5 + 'px', top: y - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' }); $('.dot').style.transform = `translate(${x + Math.min(r.width * .6, 200)}px,${y + Math.min(r.height * .6, 40)}px)`;
+  }
+  function put(id, value) {
+    const i = thing(id); if (!i || SKIP.includes(i.type) && i.type !== 'radio') return false;
+    if (i.type === 'radio') { const r = [...i.ownerDocument.querySelectorAll('input[type=radio]')].find(r => r.name === i.name && labelOf(r) === value); if (!r) return false; r.checked = true; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); return true; }
+    const W = i.ownerDocument.defaultView;
+    if (i.tagName === 'SELECT') { const o = [...i.options].find(o => clean(o.text) === value); if (!o) return false; i.value = o.value; }
+    else Object.getOwnPropertyDescriptor(i.tagName === 'TEXTAREA' ? W.HTMLTextAreaElement.prototype : W.HTMLInputElement.prototype, 'value').set.call(i, value);
+    for (const t of ['input', 'change']) i.dispatchEvent(new W.Event(t, { bubbles: true }));
+    return i.tagName === 'SELECT' || i.value === value;
+  }
+  function taught(e) { const i = teach && e.composedPath()[0], b = i && boxes().find(b => b.e === i); if (!b) return; tell({ taught: { key: teach, id: idOf(i), path: path(i) } }); teach = null; }
   const ACTS = {
-    hello: () => { clearTimeout(slow); $('p').hidden = true; tell({ page: { host, name: (i => i ? text(i) : '')(target('applicant_name')) } }); },
-    read: m => { seen = m; read(); },  // only the boxes that belong to this case are read, and only for the panel
-    fill: m => { seen = m; const ok = []; for (const r of m.rows) { const t = r.value && target(r.key, m.map); if (t && put(r, t)) ok.push(r.key); } read(); tell({ filled: ok }); },
-    teach: m => teach = m.row,
-    wide: m => { const u = new URL(m.to, base); if (u.origin !== base) return; $('aside').className = 'wide'; $('.back').hidden = false; clearTimeout(slow); frame.src = u; },
+    hello: () => { clearTimeout(slow); $('p').hidden = true; look(true); },
+    point: m => { const moved = at !== m.id; at = m.id; const e = at && thing(at); if (e && moved) e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); place(); },
+    put: m => { const done = [], not = []; for (const x of m.items) (put(x.id, x.value) ? done : not).push(x.id); tell({ put: { done, not } }); later(); },
+    teach: m => teach = m.key,
+    at: m => { clearTimeout(slow); $('p').hidden = true; if (/^\/(?!\/)/.test(m.to)) keep('At', m.to); if (!m.to.startsWith('/panel')) { at = null; place(); } },
   };
   addEventListener('message', e => { if (e.origin === base && e.source === frame.contentWindow && e.data?.saarathi) ACTS[e.data.do]?.(e.data); });
-  document.addEventListener('click', e => {
-    const i = teach && e.composedPath()[0]; if (!i || !boxes().includes(i)) return;
-    const r = teach; teach = null; tell({ taught: { key: r.key, ok: put(r, i), selector: path(i) } });
-  }, true);
-  document.addEventListener('change', () => read(), true);
-  const narrow = () => { $('aside').className = ''; $('.back').hidden = true; frame.src = home; clearTimeout(slow); slow = setTimeout(() => { $('p').hidden = false; $('p').textContent = `Saarathi did not open here. Check that it is running, that you are signed in, and that this address (${location.origin}) is on its list: KURAL_PLUGIN_SITES in Saarathi's .env file.`; }, 6000); };
-  $('.back').onclick = narrow;
-  $('.x').onclick = () => { $('aside').hidden = true; $('.tab').hidden = false; teach = null; };
-  $('.tab').onclick = () => { if (!frame.src) { $('aside').append(frame); narrow(); } $('aside').hidden = false; $('.tab').hidden = true; };
+
+  // ---- the sidebar: as wide as the person likes, and the page moves over for it
+  let slow, width = +localStorage[KEY + 'Width'] || 620; const was = document.documentElement.style.marginRight;
+  const size = w => { width = w; const real = Math.round(Math.min(Math.max(w, 340), Math.max(340, innerWidth * .66))); aside.style.width = real + 'px'; document.documentElement.style.marginRight = aside.hidden ? was : real + 'px'; place(); };
+  const grip = $('.grip'), save = () => { try { localStorage[KEY + 'Width'] = Math.round(width); } catch {} };
+  grip.onpointerdown = e => { grip.setPointerCapture(e.pointerId); frame.style.pointerEvents = 'none'; grip.onpointermove = m => size(innerWidth - m.clientX); };
+  grip.onpointerup = grip.onpointercancel = () => { grip.onpointermove = null; frame.style.pointerEvents = ''; save(); };
+  grip.onkeydown = e => { const d = { ArrowLeft: 40, ArrowRight: -40 }[e.key]; if (d) { e.preventDefault(); size(width + d); save(); } };
+  function open() {
+    aside.hidden = false; $('.tab').hidden = true; keep('Open', '1'); size(width); follow();
+    if (!frame.src) { frame.src = base + (keep('At') || '/panel'); aside.append(frame); slow = setTimeout(() => { $('p').hidden = false; $('p').textContent = `Saarathi did not open here. Check that it is running, and that this address (${location.origin}) is on its list: KURAL_PLUGIN_SITES in Saarathi's .env file.`; }, 6000); } else look(true);
+  }
+  $('.x').onclick = () => { aside.hidden = true; $('.tab').hidden = false; keep('Open', '0'); teach = null; size(width); };
+  $('.tab').onclick = open; addEventListener('resize', () => size(width)); addEventListener('popstate', later); setInterval(() => { if (!aside.hidden) { follow(); place(); } }, 700);
+  if (keep('Open') === '1') open();  // the person moved to another page of the same application: carry on
 })();

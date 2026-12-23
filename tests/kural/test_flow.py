@@ -183,7 +183,7 @@ def test_paper_reading():
 
 def test_plugin(web):
     cid, _ = sent(web)
-    assert {r["key"]: r["value"] for r in web.get(f"/api/plugin/cases/{cid}").json()}["loan_amount"] == "1400000"
+    assert {r["key"]: r["value"] for r in web.get(f"/api/plugin/cases/{cid}").json()["rows"]}["loan_amount"] == "1400000"
     web.post("/api/plugin/map", json={"host": "old", "field": "loan_amount", "selector": "[name=LN_AMT]"})
     assert web.get("/api/plugin/map?host=old").json() == {"loan_amount": "[name=LN_AMT]"}
 
