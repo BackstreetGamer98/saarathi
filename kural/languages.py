@@ -166,6 +166,11 @@ CONTACT = {  # a call about missed EMIs. It asks about difficulty before anythin
     "hi": "{name}, यह कॉल आपके लोन के बारे में है। अभी {due} बकाया है। क्या सब ठीक है? अगर कोई परेशानी है तो बताइए, हम EMI कम करने पर विचार कर सकते हैं। आप कब तक चुका पाएँगे?",
 }
 SERVICE_TERMS = {
+    "increase": {
+        "en": "{name}, we can lend you {extra} more. Your balance will become {balance}, and your EMI will go up from {old_emi} to {emi} a month, for {left} more months. Do you agree?",
+        "ta": "{name}, உங்களுக்கு மேலும் {extra} கடன் தர முடியும். உங்கள் பாக்கி {balance} ஆகும்; EMI மாதம் {old_emi} லிருந்து {emi} ஆக உயரும், இன்னும் {left} மாதங்களுக்கு. சம்மதமா?",
+        "te": "{name}, మీకు ఇంకా {extra} లోన్ ఇవ్వగలము. మీ బాకీ {balance} అవుతుంది, EMI నెలకు {old_emi} నుండి {emi} కి పెరుగుతుంది, ఇంకా {left} నెలలు. మీకు సమ్మతమేనా?",
+        "hi": "{name}, हम आपको {extra} और दे सकते हैं। आपका बकाया {balance} हो जाएगा, और आपकी EMI {old_emi} से बढ़कर {emi} महीना हो जाएगी, {left} महीने और। क्या आप सहमत हैं?"},
     "debit": {
         "en": "{name}, we will collect {amount} from your bank account on {on}. Please keep the money ready. If you can't, tell us before that day.",
         "ta": "{name}, {on} அன்று உங்கள் வங்கிக் கணக்கிலிருந்து {amount} எடுக்கப்படும். பணத்தைத் தயாராக வைத்திருங்கள். முடியாவிட்டால், அந்த நாளுக்கு முன் எங்களிடம் சொல்லுங்கள்.",

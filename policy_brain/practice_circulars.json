@@ -459,6 +459,94 @@
    "text": "A complaint from a regulator or the ombudsman must be escalated to senior management."
   }
  ],
+ "line_review": [
+  {
+   "id": "PRACTICE/YR/2026/01",
+   "title": "When to review",
+   "text": "A working capital loan must be reviewed not more than 12 months after the last review."
+  },
+  {
+   "id": "PRACTICE/YR/2026/02",
+   "title": "Debt service cover of the business",
+   "text": "The debt service coverage ratio of the business must be at least 1.25 times. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/YR/2026/03",
+   "title": "Debts of the business",
+   "text": "Everything the business owes must not be more than 3.5 times the owners' own money. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/YR/2026/04",
+   "title": "Short-term money",
+   "text": "Short-term assets must be at least 1.1 times the short-term debts. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  }
+ ],
+ "line_increase": [
+  {
+   "id": "PRACTICE/LI/2026/01",
+   "title": "Payment record before lending more",
+   "text": "Lending more needs at least 12 months of payments on time. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/LI/2026/02",
+   "title": "Credit score before lending more",
+   "text": "The minimum credit bureau score for lending more is 720."
+  },
+  {
+   "id": "PRACTICE/LI/2026/03",
+   "title": "Room for a higher EMI",
+   "text": "The FOIR after lending more must not exceed 50% of net monthly income."
+  }
+ ],
+ "score_recheck": [
+  {
+   "id": "PRACTICE/SR/2026/01",
+   "title": "Drop in the credit score",
+   "text": "A customer's credit score must not have dropped by more than 40 points. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/SR/2026/02",
+   "title": "Loans asked for elsewhere",
+   "text": "A customer must not have more than 4 new enquiries in three months."
+  },
+  {
+   "id": "PRACTICE/SR/2026/03",
+   "title": "Overdue elsewhere",
+   "text": "A customer may have at most 0 loans overdue with other lenders. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  }
+ ],
+ "dealer": [
+  {
+   "id": "PRACTICE/DL/2026/01",
+   "title": "Size of a dealer limit",
+   "text": "A dealer limit must not exceed 10% of the dealer's sales in a year. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/DL/2026/02",
+   "title": "Dealer credit score",
+   "text": "The minimum credit bureau score for dealers is 700."
+  },
+  {
+   "id": "PRACTICE/DL/2026/03",
+   "title": "Use of the limit",
+   "text": "A dealer must not use more than 90% of the limit. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/DL/2026/04",
+   "title": "Old stock",
+   "text": "Old stock must not be more than 15% of the dealer's stock. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/DL/2026/05",
+   "title": "Advances against stock",
+   "text": "Advances to a dealer must not exceed 70% of the value of the stock. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/DL/2026/06",
+   "title": "Time to pay back",
+   "text": "An advance must be paid back not more than 90 days after it is given."
+  }
+ ],
  "commercial_vehicle": [
   {
    "id": "PRACTICE/CV/2026/02",

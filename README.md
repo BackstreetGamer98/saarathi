@@ -97,6 +97,19 @@ This comes from Decision Command's APF project finance app. Open **Builder proje
 - Legal, technical, project, credit and senior staff can stop a project at once. That blocks payments already signed. Only the senior credit head can restart it, and not if they stopped it themself.
 - For a home loan on a new flat, the legal officer can use the project's checks. They are checked again for that loan. The loan is then paid in the same four stages, as the building goes up, and stops if the project stops.
 
+## Dealers
+
+This comes from Decision Command's dealer trade advance app. Open **Dealers** as Rohan, who looks after builder projects and dealers.
+
+- The credit manager decides a dealer's limit, then each advance against the stock in the yard. The CPC team pays it and records what is paid back.
+- Overdue advances and uncounted stock block a new advance. The part of the limit in use, old stock, the stock's value, the credit score and the days to pay back are checked against circulars.
+- A dealer can be stopped at once, even after an advance is signed. Only the senior credit head can restart it.
+- Interest on advances is not worked out yet.
+
+## Decision Command's 32 apps
+
+All 32 are covered. `tests/kural/test_last_four.py` checks this against the catalog. Two parts were left out on purpose: queues for the CPC team, because there is one desk, and taking fees off the payment.
+
 ## After the loan
 
 These come from Decision Command's five Servicing apps. Every loan gets an account when its money has been released. Open **Loan accounts** as Kavya, the customer service officer.
@@ -106,12 +119,16 @@ These come from Decision Command's five Servicing apps. Every loan gets an accou
 | Close the loan early | Service officer. The CPC team records the payment and the return of the papers |
 | Lower the EMI for a customer in difficulty | Credit manager |
 | Lower the interest rate | Credit manager |
+| Lend more on a business loan | Credit manager. The CPC team releases the extra money after the customer agrees to the new EMI |
+| Yearly review of a working capital loan | Credit manager |
+| Check the credit score again | Credit manager. The customer must have agreed to checks during the loan |
 | Complaint | Service officer. The senior head must also agree to turn one down, or if it came through a regulator |
 | Update the KYC | Service officer. The senior head must also agree to block an account or accept a high-risk customer |
 
 - A broken limit, or one no circular covers, also needs the senior credit head. A longer loan must still fit the loan's own limits on period and age.
 - A closing amount, a new EMI or a new rate is read to the customer in their language, and nothing changes until they agree. For an EMI change they hear how much more they will pay in all.
 - If no circular gives the closing charge, Saarathi doesn't guess an amount.
+- A weak yearly review or a falling credit score stops new money. It never changes the loan the customer already has.
 - *Practise: let months go by* moves an account ahead, with payments made or missed. A real version would read the loan system instead.
 - Home finance loans are treated as floating rate and the others as fixed. The figures are for practice: no late fees, and interest is counted in whole months.
 

@@ -107,6 +107,20 @@ CHECKS |= {  # limits on identity, the file and papers after the money is paid
     "max_rc_days": ("Days for the RC to show our name", "-", " days"),
     "max_after_papers_days": ("Days for papers after the money is paid", "-", " days"),
 }
+CHECKS |= {  # limits on reviews, line increases, score checks and dealers
+    "min_dscr": ("Cash earned against loan payments", "dscr", " times"),
+    "max_debt_times": ("Debts against the owners' own money", "debt_times", " times"),
+    "min_current_ratio": ("Short-term assets against short-term debts", "current_ratio", " times"),
+    "max_review_months": ("Months since the last review", "review_months", " months"),
+    "max_score_drop": ("Drop in the credit score", "score_drop", " points"),
+    "max_new_enquiries": ("Loans asked for elsewhere in three months", "enquiries_3m", ""),
+    "max_external_overdue": ("Loans overdue with other lenders", "external_overdue", ""),
+    "max_dealer_limit_pct": ("Dealer limit against yearly sales", "dealer_limit_pct", "%"),
+    "max_limit_used_pct": ("Part of the limit in use", "limit_utilisation_pct", "%"),
+    "max_old_stock_pct": ("Stock older than 90 days", "aged_stock_pct", "%"),
+    "max_stock_advance_pct": ("Advances against the stock", "stock_advance_pct", "%"),
+    "max_advance_days": ("Days until the advance is paid back", "advance_days", " days"),
+}
 ENGINE_CHECKS = ("max_ltv", "max_foir", "min_credit_score", "max_tenure_years")  # the engine enforces these itself
 BASIC = ["max_foir", "min_credit_score", "max_tenure_years"]
 

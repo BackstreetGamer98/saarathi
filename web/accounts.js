@@ -1,7 +1,7 @@
 import { $, h, api, toast, go, money, meter, speak, header } from '/web/kural.js';
 const user = await header(['service', 'credit', 'senior', 'cpc', 'collector', 'collhead']), setup = await api('/setup');
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;
-const STATE = { checked: ['Not decided', 'warn'], waiting: ['Waiting for more', 'warn'], first: ['Needs the senior head', 'warn'], approved: ['Signed, now to do', 'warn'], agreed: ['Waiting for the payment', 'warn'], done: ['● Done', 'ok'], declined: ['▲ Declined', 'bad'], refused: ['▲ Did not happen', 'soft'], withdrawn: ['Withdrawn', 'soft'] };
+const STATE = { checked: ['Not decided', 'warn'], waiting: ['Waiting for more', 'warn'], first: ['Needs the senior head', 'warn'], approved: ['Signed, now to do', 'warn'], agreed: ['Waiting for the CPC team', 'warn'], done: ['● Done', 'ok'], declined: ['▲ Declined', 'bad'], refused: ['▲ Did not happen', 'soft'], withdrawn: ['Withdrawn', 'soft'] };
 const OPEN = ['checked', 'waiting', 'first', 'approved', 'agreed'];
 let [open, key] = location.hash.slice(1).split('/'), c = null;
 const collects = ['collector', 'collhead'].includes(user.role), TEAM = { service: 'service officer', collector: 'collections officer', collhead: 'collections head', credit: 'credit manager', senior: 'senior credit head', cpc: 'CPC team' };
@@ -27,6 +27,7 @@ function draw() {
       h('h2', { style: 'margin:0' }, 'Papers to return'), h('p', { className: a.return_by ? 'soft' : 'warn' }, a.return_by ? `By ${day(a.return_by)}` : 'No circular says by when. Ask the policy expert.'),
       h('div', { className: 'list' }, c.closing.map(i => h('label', { className: 'row', style: 'justify-content:flex-start' }, h('input', { type: 'checkbox', checked: i.done, disabled: user.role !== 'cpc', style: 'width:20px;min-height:20px', onchange: e => act(() => api(`/accounts/${open}/papers`, { item: i.item, done: e.target.checked }))() }), i.label)))),
     rows([['Balance', money(a.balance)], a.state === 'open' && ['EMI', money(a.emi)], ['Interest rate', `${a.rate}% a year, ${a.floating ? 'floating' : 'fixed'}`], a.state === 'open' && ['Months left', `${a.left} of ${a.months}`], a.state === 'open' && ['Overdue', a.overdue ? `${money(a.due)}, ${a.dpd} days` : 'Nothing', a.overdue ? 'warn' : ''], a.state === 'open' && ['Paid on time, in a row', `${a.clean} months`], a.promise != null && ['Promise to pay', 'By next month'], a.broken > 0 && ['Broken promises', String(a.broken), 'warn'], a.hardship && ['The customer asked for help', 'Legal steps are stopped', 'warn'], a.notice_at != null && ['Legal notice', `Delivered ${30 * (a.run - a.notice_at)} days ago`, 'warn'], a.possession && ['Property or vehicle', 'Taken. Goes back if the dues are paid', 'bad'],
+      a.reviewed && a.state === 'open' && ['Yearly review', a.review_due ? 'Due now' : a.reviewed_at ? a.run === a.reviewed_at ? 'Done this month' : `Done ${a.run - a.reviewed_at} months ago` : 'Not due yet', a.review_due ? 'warn' : ''], a.frozen.length > 0 && ['New money', `Stopped after the ${a.frozen.includes('review') ? 'yearly review' : 'credit score check'}`, 'warn'],
       a.blocked && ['Changes', 'Blocked until the KYC is updated', 'bad']]),
     a.state === 'open' && a.after.length > 0 && after(a),
     ...(collects ? [missed(), steps('service', 'Requests')] : [steps('service', 'Requests'), missed()]),
@@ -67,6 +68,7 @@ function deal(q) {
   if (q.kind === 'settle') return rows([['Balance', money(o.balance)], ['The customer pays', h('strong', {}, money(o.total))], ['Not asked for', money(o.less), 'warn'], ['Valid until', day(o.until)]]);
   if (q.kind === 'notice' || q.kind === 'possession') return rows([['Overdue', money(o.due), 'warn'], ['Balance', money(o.balance)]]);
   return rows(q.kind === 'close' ? [['Balance', money(o.balance)], [`Closing charge (${o.charge_pct}%)`, money(o.charge)], ['GST on the charge', money(o.tax)], ['To pay', h('strong', {}, money(o.total))], ['Valid until', day(o.until)]]
+    : q.kind === 'increase' ? [['Extra money', h('strong', {}, money(o.extra))], ['Balance', `${money(c.account.balance)} → ${money(o.balance)}`], ['EMI', `${money(o.old_emi)} → ${money(o.emi)}`, 'warn'], ['Months left', String(o.left)]]
     : [q.kind === 'rate' && ['Interest rate', `${o.old_rate}% → ${o.rate}%`], ['EMI', o.emi === o.old_emi ? `${money(o.emi)}, no change` : `${money(o.old_emi)} → ${money(o.emi)}`], ['Months left', `${c.account.left} → ${o.left}`], q.kind === 'emi' ? ['Extra the customer pays in all', money(o.more), 'warn'] : ['Saved in all', money(o.less), 'ok']]);
 }
 const details = (k, q) => rows(k.fields.map(f => [f.label, ['money', 'money0'].includes(f.kind) ? money(q.data[f.key]) : f.kind === 'date' ? day(q.data[f.key]) : String(q.data[f.key])]));
@@ -82,7 +84,8 @@ function request(k) {
     if (turn && q.state === 'checked') decide(k, q, s);
     if (turn && q.state === 'first') sign(q, s);
     if (turn && q.state === 'approved') tell(k, q, s);
-    if (turn && q.state === 'agreed') s.append(h('div', {}, h('button', { className: 'main', onclick: () => confirm(`Has ${money(q.offer.total)} arrived in full?`) && act(async () => { const r = await api(`/accounts/${open}/close`, { kind: q.kind, rev: q.rev, amount: q.offer.total }); key = null; toast(q.kind === 'settle' ? 'The loan is settled.' : 'The loan is closed.'); return r; })() }, `${money(q.offer.total)} received, close the loan`)));
+    if (turn && q.state === 'agreed' && q.kind === 'increase') s.append(h('div', {}, h('button', { className: 'main', onclick: () => confirm(`Release ${money(q.offer.extra)} to ${c.name}?`) && act(async () => { const r = await api(`/accounts/${open}/pay-more`, { rev: q.rev }); key = null; toast('Release recorded. The existing payment system still sends the money.'); return r; })() }, `Release ${money(q.offer.extra)}`)));
+    else if (turn && q.state === 'agreed') s.append(h('div', {}, h('button', { className: 'main', onclick: () => confirm(`Has ${money(q.offer.total)} arrived in full?`) && act(async () => { const r = await api(`/accounts/${open}/close`, { kind: q.kind, rev: q.rev, amount: q.offer.total }); key = null; toast(q.kind === 'settle' ? 'The loan is settled.' : 'The loan is closed.'); return r; })() }, `${money(q.offer.total)} received, close the loan`)));
   }
   if (q && user.role === k.asker && q.state !== 'first') s.append(h('div', {}, h('button', { style: 'padding-left:0', onclick: act(async () => { const r = await api(`/accounts/${open}/requests/${k.key}/withdraw`, { rev: q.rev }); key = null; return r; }) }, 'Withdraw this request')));
   $('#case').replaceChildren(...head, s);
@@ -113,7 +116,7 @@ function sign(q, into) {
   into.append(why, h('div', { className: 'bar' }, h('button', { className: 'main', onclick: say('AGREE') }, 'Agree and sign'), h('button', { className: 'quiet', onclick: say('SEND_BACK') }, 'Send it back')));
 }
 function tell(k, q, into) {
-  const W = q.words, say = agreed => act(async () => { const r = await api(`/accounts/${open}/requests/${q.kind}/answer`, { rev: q.rev, agreed }); key = null; toast(!agreed ? 'Saved.' : ['close', 'settle'].includes(q.kind) ? 'Saved. The CPC team records the payment.' : 'Saved. The account is up to date.'); return r; });
+  const W = q.words, say = agreed => act(async () => { const r = await api(`/accounts/${open}/requests/${q.kind}/answer`, { rev: q.rev, agreed }); key = null; toast(!agreed ? 'Saved.' : ['close', 'settle', 'increase'].includes(q.kind) ? 'Saved. The CPC team records the payment.' : 'Saved. The account is up to date.'); return r; });
   into.append(h('h2', { style: 'margin:0' }, 'Explain this to the customer'), h('p', { style: 'font-size:20px;line-height:1.6' }, W.en), h('div', { className: 'bar' }, h('button', { className: 'quiet', onclick: () => speak(W[W.language], setup.speech_tags[W.language]) }, `Read it aloud${W.language === 'en' ? '' : ` in ${setup.languages[W.language]}`}`), h('button', { className: 'main', onclick: say(true) }, k.answers[0]), h('button', { className: 'quiet', onclick: say(false) }, k.answers[1])));
 }
 speechSynthesis.getVoices();

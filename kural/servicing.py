@@ -24,6 +24,19 @@ KINDS = {k.key: k for k in [
           (("cut", "Cut asked for (percentage points)", "decimal", ()), ("score", "Credit score now (practice)", "score", ()), ("wants", "The customer would like", "choice", ("A lower EMI", "To finish sooner"))),
           ("min_credit_score", "min_clean_months", "max_rate_cut"), (("The customer's KYC is not blocked", "kyc_ok"), ("No paper is late", "papers_ok")), (),
           (("APPROVE_ROI_RESET", "Approve the cut asked for", "approve"), ("APPROVE_PARTIAL_RESET", "Approve a smaller cut", "value"), ("REJECT", "Decline", "reject"))),
+    Check("review", "Yearly review", "credit", "WORKING_CAPITAL_REVIEW", "line_review",
+          (("sales", "Sales in the last year", "money", ()), ("cash", "Cash earned in the year, before loan payments", "money", ()), ("payments", "All loan payments due in the year", "money", ()), ("debts", "Everything the business owes", "money0", ()), ("own", "Owners' own money in the business", "money", ()),
+           ("assets", "Cash, stock and bills due within a year", "money", ()), ("soon", "Debts due within a year", "money", ())),
+          ("min_dscr", "max_debt_times", "min_current_ratio", "max_review_months"), (), (),
+          (("APPROVE_AS_APPLIED", "Keep the loan as it is", "approve"), ("REJECT", "No more money until the next review", "reject"))),
+    Check("increase", "Lend more on this loan", "credit", "CREDIT_LINE_ENHANCEMENT", "line_increase",
+          (("extra", "Extra money asked for", "money", ()), ("sales", "Yearly sales now", "money", ()), ("profit", "Monthly profit now", "money", ()), ("other", "Other EMIs paid each month", "money0", ()), ("score", "Credit score now (practice)", "score", ())),
+          ("min_clean_months", "min_credit_score", "max_foir"), (("Nothing is overdue", "no_overdue"), ("New money is not stopped on this account", "not_frozen"), ("The customer's KYC is not blocked", "kyc_ok"), ("No paper is late", "papers_ok")), (),
+          (("APPROVE_AS_APPLIED", "Approve the amount asked for", "approve"), ("APPROVE_WITH_CONDITIONS", "Approve a smaller amount", "value"), ("REJECT", "Decline", "reject"))),
+    Check("recheck", "Check the credit score again", "credit", "BUREAU_REFRESH_REVIEW", "score_recheck",
+          (("consent", "The customer agreed to credit checks during the loan", "choice", YN), ("score", "Credit score now (practice)", "score", ()), ("enquiries", "Loans asked for elsewhere in three months", "number", ()), ("overdue", "Loans overdue with other lenders", "number", ())),
+          ("max_score_drop", "max_new_enquiries", "max_external_overdue"), (("The customer agreed to credit checks during the loan", "consent_ok"),), (),
+          (("MAINTAIN_LIMIT", "Nothing changes", "approve"), ("BLOCK_NEW_DISBURSAL", "No new money until the next check", "reject"))),
     Check("complaint", "Complaint", "service", "GRIEVANCE_RESOLUTION", "grievance",
           (("about", "What it is about", "choice", ("Charges", "EMI or balance", "Staff behaviour", "Papers", "Something else")), ("what", "What the customer said", "note", ()), ("since", "Date it was received", "date", ()),
            ("regulator", "It came through a regulator or the ombudsman", "choice", YN), ("asked", "Payment asked for (₹)", "money0", ())),
@@ -34,9 +47,11 @@ KINDS = {k.key: k for k in [
           ("max_kyc_years_low", "max_kyc_years_medium", "max_kyc_years_high", "max_kyc_overdue_days"), (("The paper is valid and matches the customer", "ovd_valid"),), (),
           (("ACCEPT_REFRESH", "The KYC is up to date", "approve"), ("REQUEST_DOCUMENTS", "Ask for another paper", HOLD), ("BLOCK_ACCOUNT", "Block changes to this account", "reject"))),
 ]}
-TALKS = ("close", "emi", "rate")  # these change what the customer pays, so they are read out and need a yes
-VALUE = {"close": "waiver", "emi": "extra", "rate": "cut", "complaint": "asked"}  # the field a different figure replaces
-VALUE_LABEL = {"close": "Waiver (% of the charge)", "emi": "Extra months", "rate": "Cut (percentage points)", "complaint": "Goodwill payment (₹)"}
+ONLY_FOR = {"review": ("wc",), "increase": ("wc", "business")}  # the other requests are for every loan
+REVIEW_NEEDS = ("max_review_months",)
+TALKS = ("close", "emi", "rate", "increase")  # these change what the customer pays, so they are read out and need a yes
+VALUE = {"increase": "extra", "close": "waiver", "emi": "extra", "rate": "cut", "complaint": "asked"}  # the field a different figure replaces
+VALUE_LABEL = {"increase": "Extra money (₹)", "close": "Waiver (% of the charge)", "emi": "Extra months", "rate": "Cut (percentage points)", "complaint": "Goodwill payment (₹)"}
 CLOSING = {"Sundaram Home Finance": ("Original title deeds returned", "Mortgage released and CERSAI updated", "NOC given to the customer"),
            "Vehicles and equipment": ("NOC given to the customer", "Loan removed from the RC or machine papers", "Insurance no longer names Sundaram Finance"),
            "Business": ("NOC given to the customer", "Guarantor released", "e-NACH mandate cancelled")}
@@ -79,6 +94,14 @@ def papers_late(acc: dict) -> bool:
 
 
 # ---------------------------------------------------------------- the account
+WATCH = {"reviewed_at": 0, "frozen": [], "score": None}  # for reviews and score checks
+
+
+def review_due(acc: dict, loan: str) -> bool:
+    limit = (acc.get("after_limits") or {}).get("max_review_months")
+    return loan in ONLY_FOR["review"] and acc["state"] == "open" and limit is not None and acc["run"] - acc["reviewed_at"] >= limit
+
+
 def emi(balance: float, rate: float, months: int) -> int:
     r = rate / 1200
     return math.ceil(balance * r / (1 - (1 + r) ** -months) if r else balance / months)
@@ -86,7 +109,7 @@ def emi(balance: float, rate: float, months: int) -> int:
 
 def open_account(case_id: str, amount: float, rate: float, months: int, floating: bool) -> dict:
     return {"case_id": case_id, "amount": int(amount), "rate": rate, "floating": floating, "months": months, "left": months, "emi": emi(amount, rate, months), "balance": float(amount), "run": 0, "clean": 0, "overdue": 0,
-            "changes": 0, "kyc_at": 0, "blocked": False, "state": "open", "rev": 1, "papers": {}} | new_fields()
+            "changes": 0, "kyc_at": 0, "blocked": False, "state": "open", "rev": 1, "papers": {}} | WATCH | new_fields()
 
 
 def advance(acc: dict, paid: int, missed: int) -> None:
@@ -116,11 +139,12 @@ def tidy(kind: Check, data: dict, acc: dict | None = None) -> dict:
     """Checks what was typed. Raises ValueError with a sentence to show."""
     fields = [(k, text, "number" if t == "score" else t, given) for k, text, t, given in kind.fields if t != "score"]
     out = read_fields(fields, data)
-    if kind.key == "rate":
+    if any(t == "score" for _, _, t, _ in kind.fields):
         score = str(data.get("score") or "").strip()
         if not score.isdigit() or not 300 <= int(score) <= 900:
             raise ValueError("A credit score is between 300 and 900.")
         out["score"] = int(score)
+    if kind.key == "rate":
         if not 0 < out["cut"] <= 5:
             raise ValueError("The cut must be more than 0 and at most 5 percentage points.")
     if kind.key == "emi" and not out["extra"]:
@@ -133,9 +157,9 @@ def settle_on(kind: Check, action: str, data: dict, value: float | None, acc: di
     field = VALUE.get(kind.key)
     how = next(k for name, _, k in kind.actions if name == action)
     if how == "value":
-        if value is None or not 0 < value <= data[field] or value == data[field] and kind.key in ("emi", "rate") or kind.key in ("emi", "complaint") and value != int(value):
-            raise ValueError(f"{VALUE_LABEL[kind.key]}: enter a figure above 0 and {'below' if kind.key in ('emi', 'rate') else 'up to'} the {data[field]:g} asked for.")
-        return data | {field: int(value) if kind.key in ("emi", "complaint") else round(value, 2)}
+        if value is None or not 0 < value <= data[field] or value == data[field] and kind.key in ("emi", "rate", "increase") or kind.key in ("emi", "complaint", "increase") and value != int(value):
+            raise ValueError(f"{VALUE_LABEL[kind.key]}: enter a figure above 0 and {'below' if kind.key in ('emi', 'rate', 'increase') else 'up to'} the {data[field]:g} asked for.")
+        return data | {field: int(value) if kind.key in ("emi", "complaint", "increase") else round(value, 2)}
     return data | {field: 0} if kind.key in ("close", "complaint") else data
 
 
@@ -147,6 +171,13 @@ def figures(kind: Check, d: dict, acc: dict):
         return {"current_dpd": 30 * acc["overdue"], "prior_reschedules": acc["changes"], "hardship_documented": d["proof"] == "Yes", "lower": emi(acc["balance"], acc["rate"], acc["left"] + d["extra"]) < acc["emi"], "kyc_ok": not acc["blocked"]}
     if kind.key == "rate":
         return {"cibil_score": d["score"], "clean_track_months": acc["clean"], "rate_cut": d["cut"], "kyc_ok": not acc["blocked"], "papers_ok": not papers_late(acc)}
+    if kind.key == "review":
+        return {"dscr": round(d["cash"] / d["payments"], 2), "debt_times": round(d["debts"] / d["own"], 2), "current_ratio": round(d["assets"] / d["soon"], 2), "review_months": acc["run"] - acc["reviewed_at"]}
+    if kind.key == "increase":
+        new = emi(acc["balance"] + d["extra"], acc["rate"], acc["left"])
+        return {"clean_track_months": acc["clean"], "cibil_score": d["score"], "foir": round(100 * (new + d["other"]) / d["profit"], 1), "no_overdue": not acc["overdue"], "not_frozen": not acc["frozen"], "kyc_ok": not acc["blocked"], "papers_ok": not papers_late(acc)}
+    if kind.key == "recheck":
+        return {"score_drop": max(0, (acc["score"] or d["score"]) - d["score"]), "enquiries_3m": d["enquiries"], "external_overdue": d["overdue"], "consent_ok": d["consent"] == "Yes"}
     if kind.key == "complaint":
         return {"open_days": (date.today() - date.fromisoformat(d["since"])).days, "goodwill": d["asked"]}
 
@@ -184,6 +215,9 @@ def offer(kind: Check, d: dict, acc: dict, caps: dict) -> dict | None:
         n = left + d["extra"]
         new = emi(acc["balance"], acc["rate"], n)
         return {"old_emi": acc["emi"], "emi": new, "left": n, "more": max(0, new * n - acc["emi"] * (left + acc["overdue"]) + acc["part_paid"])}
+    if kind.key == "increase":
+        new = emi(acc["balance"] + d["extra"], acc["rate"], left)
+        return {"extra": d["extra"], "balance": round(acc["balance"]) + d["extra"], "old_emi": acc["emi"], "emi": new, "left": left}
     if kind.key == "rate":
         rate = round(acc["rate"] - d["cut"], 2)
         if rate <= 0 or not left:
@@ -215,6 +249,15 @@ def apply(kind: Check, acc: dict, d: dict, deal: dict | None) -> None:
         else:
             acc["overdue"], acc["clean"], acc["changes"] = 0, 0, acc["changes"] + 1  # what was overdue is now part of the balance
             caught_up(acc)
+    if kind.key == "increase":
+        acc["balance"] += d["extra"]
+        acc["amount"], acc["emi"], acc["score"] = acc["amount"] + d["extra"], deal["emi"], d["score"]
+    if kind.key in ("review", "recheck"):  # a good result lifts the stop that the same kind of check put on
+        acc["frozen"] = [x for x in acc["frozen"] if x != kind.key]
+        if kind.key == "review":
+            acc["reviewed_at"] = acc["run"]
+        else:
+            acc["score"] = d["score"]
     if kind.key == "kyc":
         acc["kyc_at"], acc["blocked"] = acc["run"], False
     acc["rev"] += 1
@@ -222,6 +265,14 @@ def apply(kind: Check, acc: dict, d: dict, deal: dict | None) -> None:
 
 def practice(kind: Check, acc: dict, good: bool) -> dict:
     ago = lambda n: (date.today() - timedelta(days=n)).isoformat()
+    year = max(100_000, round(acc["balance"]) * 8)
+    if kind.key == "review":
+        return {"sales": year, "cash": 14 * acc["emi"] * (2 if good else 1), "payments": 12 * acc["emi"] * (1 if good else 2), "debts": round(acc["balance"]) * 2, "own": round(acc["balance"]) * (2 if good else 1) // (1 if good else 3), "assets": year // 3, "soon": year // 5}
+    if kind.key == "increase":
+        extra = max(10_000, round(acc["balance"]) // 4)
+        return {"extra": extra, "sales": year, "profit": acc["emi"] * (5 if good else 2), "other": acc["emi"] // 5, "score": 780 if good else 690}
+    if kind.key == "recheck":
+        return {"consent": "Yes", "score": (acc["score"] or 760) - (5 if good else 70), "enquiries": 1 if good else 6, "overdue": 0}
     return {"close": {"why": "Own money", "waiver": 0 if good else 40},
             "emi": {"why": "Illness", "proof": "Yes" if good else "No", "extra": 12},
             "rate": {"cut": 0.5 if good else 1.5, "score": 785 if good else 720, "wants": "A lower EMI"},

@@ -47,10 +47,10 @@ def _account(case_id: str) -> tuple[dict, dict, dict]:
         raise sv.Problem("This loan has not been paid out yet, so it has no account.", 404)
     r = get_db().execute("SELECT body FROM kural_accounts WHERE case_id=?", (case_id,)).fetchone()
     if r:
-        return re_.new_fields() | {"after": [], "opened": date.today().isoformat()} | json.loads(r["body"]), c, s
+        return re_.new_fields() | se.WATCH | {"score": s["bureau"]["score"], "after": [], "opened": date.today().isoformat()} | json.loads(r["body"]), c, s
     d = c["committed"]["downstream"]["sanction_letter_summary"]
     acc = se.open_account(case_id, d["sanctioned_amount"], d["rate_pct"], d["tenure_months"], sv.loan_of(s).group == PROPERTY)
-    acc |= {"opened": date.today().isoformat(), "after": [{"key": k, "label": label, "limit": limit, "got": None, "reminded": 0} for k, label, limit in se.after_papers(s["loan"], sv.values(s).get("home_use", ""))]}
+    acc |= {"score": s["bureau"]["score"], "opened": date.today().isoformat(), "after": [{"key": k, "label": label, "limit": limit, "got": None, "reminded": 0} for k, label, limit in se.after_papers(s["loan"], sv.values(s).get("home_use", ""))]}
     _save(acc)
     return acc, c, s
 
@@ -94,7 +94,9 @@ def _turn(q: dict) -> str:
 def waiting_for(case_id: str) -> list[str]:
     out = {_turn(q) for q in _requests(case_id) if q["state"] in OPEN}
     r = get_db().execute("SELECT body FROM kural_accounts WHERE case_id=?", (case_id,)).fetchone()
-    acc = re_.new_fields() | json.loads(r["body"]) if r else None
+    acc = re_.new_fields() | se.WATCH | json.loads(r["body"]) if r else None
+    if acc and se.review_due(acc, _case_loan(case_id)) and not _open(case_id, "review"):
+        out.add("service")
     if acc and _papers_left(acc, sv._case(case_id)[1]):
         out.add("cpc")
     if acc and any(not p["got"] for p in acc.get("after", [])) and acc["state"] == "open":
@@ -109,19 +111,27 @@ def _papers_left(acc: dict, s: dict) -> bool:
 
 
 # ---------------------------------------------------------------- the rules
+def _add(out: dict, more: dict) -> None:
+    for k in ("issues", "not_covered"):
+        out[k] += more[k]
+    if more["policy_source"] == "fallback":
+        out["policy_source"] = "fallback"
+    out["status"] = "blocked" if out["hard"] else "approval" if out["issues"] else "uncovered" if out["not_covered"] else "pass"
+
+
 async def _judge(kind: se.Check, action: str, data: dict, acc: dict, s: dict) -> dict:
     out = await sv.judge(kind.app, kind.label, kind.domain, kind.needs, _does(kind.key).figures(kind, data, _seen(acc, s)), kind.basics, kind.look)
+    if kind.key in ("review", "increase"):  # the loan must still fit the size of the business
+        v = sv.variant_of(s)
+        now = {"turnover_pct": round(100 * (acc["balance"] + (data["extra"] if kind.key == "increase" else 0)) / data["sales"], 1)}
+        _add(out, await sv.judge(kind.app, sv.loan_of(s).label, v.domain, ("max_turnover_pct",), now))
     if kind.key == "emi":  # a longer loan must still fit the loan's own limits on period and age
         v = sv.variant_of(s)
         longer = {**s, "fields": {**s["fields"], "tenure_months": {"value": acc["months"] + data["extra"]}}}
         needs = tuple(n for n in v.needs if n in ("max_tenure_years", "max_age_at_maturity", "max_asset_age_at_end"))
         a = {k: x for k, x in sv.attributes(longer).items() if k in [sv.CHECKS[n][1] for n in needs]}
         more = await sv.judge(kind.app, sv.loan_of(s).label, v.domain, needs, a)
-        for k in ("issues", "not_covered"):
-            out[k] += more[k]
-        if more["policy_source"] == "fallback":
-            out["policy_source"] = "fallback"
-        out["status"] = "blocked" if out["hard"] else "approval" if out["issues"] else "uncovered" if out["not_covered"] else "pass"
+        _add(out, more)
     out["two"] = _does(kind.key).always_two(kind, action, data)
     if out["two"]:
         out["look"].append(out["two"])
@@ -149,6 +159,8 @@ async def ask(user: dict, case_id: str, key: str, data: dict) -> None:
 
 
 def _may_ask(kind: se.Check, acc: dict, case_id: str) -> None:
+    if sv._case(case_id)[1]["loan"] not in se.ONLY_FOR.get(kind.key, tuple(sv.LOANS)):
+        raise sv.Problem("That is not for this kind of loan.", 404)
     if acc["state"] != "open" and kind.key != "complaint":
         raise sv.Problem("This loan is closed.")
     if kind.key in re_.STEPS and not acc["overdue"]:
@@ -232,6 +244,14 @@ def _finish(user: dict, case_id: str, kind: se.Check, q: dict, how: str, acc: di
         if kind.key == "emi":  # the request for help has had its answer
             acc["hardship"] = False
             _save(acc)
+        if kind.key in ("review", "recheck"):
+            acc["frozen"] = sorted({*acc["frozen"], kind.key})
+            if kind.key == "review":
+                acc["reviewed_at"] = acc["run"]
+            else:
+                acc["score"] = q["final"]["score"]
+            acc["rev"] += 1
+            _save(acc)
         if kind.key == "kyc":
             acc["blocked"] = True
             acc["rev"] += 1
@@ -240,7 +260,7 @@ def _finish(user: dict, case_id: str, kind: se.Check, q: dict, how: str, acc: di
         _put(case_id, q | {"state": "approved", "account_rev": acc["rev"]})
     else:
         _put(case_id, q | {"state": "done"})
-        if kind.key == "kyc":
+        if kind.key in ("kyc", "review", "recheck"):
             se.apply(kind, acc, q["final"], None)
             _save(acc)
         if kind.key == "visit":
@@ -272,7 +292,7 @@ async def answered(user: dict, case_id: str, key: str, rev: int, agreed: bool) -
         if key == "emi":
             acc["hardship"] = False
             _save(acc)
-    elif key in ("close", "settle"):
+    elif key in ("close", "settle", "increase"):
         _put(case_id, q | {"state": "agreed", "rev": rev + 1})
     else:
         se.apply(kind, acc, q["final"], q["offer"])
@@ -328,6 +348,20 @@ async def settle(user: dict, case_id: str, rev: int, amount: int, key: str = "cl
     ledger.append(case_id, "LOAN_CLOSED" if key == "close" else "LOAN_SETTLED", {"amount": amount}, actor=user["id"])
 
 
+def pay_more(user: dict, case_id: str, rev: int) -> None:
+    """The extra money on a line increase goes out. The existing payment system sends it; this records it."""
+    acc, _, _ = _account(case_id)
+    q = _mine(case_id, "increase", rev, "agreed")
+    if q["account_rev"] != acc["rev"]:
+        raise sv.Problem("The account changed after this was approved. Withdraw it and ask again.")
+    if acc["frozen"] or acc["blocked"] or acc["overdue"]:
+        raise sv.Problem("New money is stopped on this account.")
+    se.apply(se.KINDS["increase"], acc, q["final"], q["offer"])
+    _save(acc)
+    _put(case_id, q | {"state": "done", "rev": rev + 1})
+    ledger.append(case_id, "EXTRA_MONEY_RELEASED", {"amount": q["offer"]["extra"]}, actor=user["id"])
+
+
 async def _papers_by() -> str:
     k = se.KINDS["close"]
     days = (await sv.judge(k.app, k.label, k.domain, k.needs, {}))["caps"].get("max_return_papers_days")
@@ -361,12 +395,20 @@ async def move_on(user: dict, case_id: str, paid: int, missed: int) -> None:
 
 
 # ---------------------------------------------------------------- papers still due after the money is paid
+def _case_loan(case_id: str) -> str:
+    return sv._case(case_id)[1]["loan"]
+
+
 async def limits(case_id: str) -> None:
     """Keeps the due dates in step with the circulars."""
     acc, _, _ = _account(case_id)
-    if all(p["got"] for p in acc["after"]):
+    review = _case_loan(case_id) in se.ONLY_FOR["review"]
+    if all(p["got"] for p in acc["after"]) and not review:
         return
     caps = (await sv.judge("PDD_TRACKING", "Papers after payout", "after_payout", se.AFTER_NEEDS, {}))["caps"]
+    if review:
+        k = se.KINDS["review"]
+        caps |= (await sv.judge(k.app, k.label, k.domain, se.REVIEW_NEEDS, {}))["caps"]
     acc, _, _ = _account(case_id)
     if acc.get("after_limits") != caps:
         acc["after_limits"] = caps
@@ -392,7 +434,7 @@ def _words(q: dict, name: str, s: dict) -> dict | None:
     if q["state"] != "approved" or q["kind"] not in SERVICE_TERMS:
         return None
     o, day = q["offer"], lambda x: date.fromisoformat(x).strftime("%d-%m-%Y")
-    v = {k: sv.inr(o[k]) for k in ("total", "charge", "old_emi", "emi", "more", "less", "amount", "due", "balance") if k in o} | {k: o[k] for k in ("left", "old_rate", "rate") if k in o} | {"name": name}
+    v = {k: sv.inr(o[k]) for k in ("total", "charge", "old_emi", "emi", "more", "less", "amount", "due", "balance", "extra") if k in o} | {k: o[k] for k in ("left", "old_rate", "rate") if k in o} | {"name": name}
     v |= {k: day(o[k]) for k in ("until", "on") if k in o}
     if "tax" in o:
         v["charge"] = sv.inr(o["charge"] + o["tax"])
@@ -403,11 +445,11 @@ def view(case_id: str) -> dict:
     acc, c, s = _account(case_id)
     loan, all_ = sv.loan_of(s), _requests(case_id)
     kinds = [{"key": k.key, "label": k.label, "role": k.role, "fields": [{"key": f, "label": text, "kind": t, "options": list(given)} for f, text, t, given in k.fields],
-              "actions": [{"name": n, "label": text, "kind": how} for n, text, how in k.actions], "value_label": (se.VALUE_LABEL | re_.VALUE_LABEL).get(k.key, ""), "asker": _asker(k.key), "answers": re_.ANSWERS.get(k.key, ("The customer agreed", "The customer said no"))} for k in ALL.values()]
+              "actions": [{"name": n, "label": text, "kind": how} for n, text, how in k.actions], "value_label": (se.VALUE_LABEL | re_.VALUE_LABEL).get(k.key, ""), "asker": _asker(k.key), "answers": re_.ANSWERS.get(k.key, ("The customer agreed", "The customer said no"))} for k in ALL.values() if s["loan"] in se.ONLY_FOR.get(k.key, (s["loan"],))]
     reqs = [{k: q.get(k) for k in ("id", "kind", "state", "rev", "data", "result", "offer", "reason", "decided_by", "second", "by", "at")}
             | {"turn": _turn(q) if q["state"] in OPEN else None, "action": next((t for n, t, _ in ALL[q["kind"]].actions if n == q.get("action")), ""), "final": q.get("final"), "why_two": (q.get("final_result") or {}).get("two", ""),
                "outside": (q.get("final_result") or q["result"]) if q["state"] == "first" else q["result"], "words": _words(q, c["applicant_name"], s)} for q in all_]
-    return {"case_id": case_id, "name": c["applicant_name"], "loan": loan.label, "language": s["language"], "account": acc | {"balance": round(acc["balance"]), "due": re_.due(acc), "dpd": 30 * acc["overdue"], "after": se.papers_due(acc), "secured": loan.group != "Business"},
+    return {"case_id": case_id, "name": c["applicant_name"], "loan": loan.label, "language": s["language"], "account": acc | {"balance": round(acc["balance"]), "due": re_.due(acc), "dpd": 30 * acc["overdue"], "after": se.papers_due(acc), "review_due": se.review_due(acc, s["loan"]), "reviewed": s["loan"] in se.ONLY_FOR["review"], "secured": loan.group != "Business"},
             "call": {k: CONTACT[k].format(name=c["applicant_name"], due=sv.inr(re_.due(acc))) for k in dict.fromkeys((s["language"], "en"))} | {"language": s["language"]} if acc["overdue"] else None, "outcomes": list(re_.OUTCOMES), "kinds": kinds, "requests": reqs, "waiting_for": waiting_for(case_id),
             "closing": [{"item": i, "label": x, "done": bool(acc["papers"].get(str(i)))} for i, x in enumerate(se.CLOSING[loan.group])] if acc["state"] != "open" else []}
 

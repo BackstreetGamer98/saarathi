@@ -10,10 +10,11 @@ import engine.policy_bridge as bridge
 from config.settings import settings
 from kural import app as kapp, intelligence as brain
 from kural.loans import CHECKS, LOANS
+from kural.dealers import KINDS as DEALERS
 from kural.projects import KINDS as PROJECTS
 from kural.property import CHECKS as CHECKS_ON_PROPERTY
 from kural.recovery import STEPS
-from kural.servicing import KINDS
+from kural.servicing import KINDS, ONLY_FOR
 from policy_brain import local
 from tests.kural.test_recovery import call, step
 from tests.kural.test_servicing import ask as request, later, paid_out
@@ -42,7 +43,7 @@ def ask(web, user, q):
     raise AssertionError("still rate limited")
 
 
-@pytest.mark.parametrize("domain", ["credit", *(v.domain for x in LOANS.values() for v in x.variants.values()), *dict.fromkeys(c.domain for c in [*PROJECTS.values(), *CHECKS_ON_PROPERTY.values(), *KINDS.values(), *STEPS.values()]), "after_payout"])
+@pytest.mark.parametrize("domain", ["credit", *(v.domain for x in LOANS.values() for v in x.variants.values()), *dict.fromkeys(c.domain for c in [*DEALERS.values(), *PROJECTS.values(), *CHECKS_ON_PROPERTY.values(), *KINDS.values(), *STEPS.values()]), "after_payout"])
 def test_same_limits_as_the_practice_circulars(domain):
     async def live():
         async with httpx.AsyncClient(base_url=brain.base_url(), transport=brain.Transport()) as c:
@@ -71,7 +72,7 @@ def test_property_checks_use_the_real_circulars(web):
 def test_requests_after_the_loan_use_the_real_circulars(web):
     cid = paid_out(web, "home")
     later(web, cid, 30)
-    for kind in KINDS:
+    for kind in (k for k in KINDS if k not in ONLY_FOR):
         u, q = request(web, cid, kind)
         assert q["result"]["status"] == "pass" and q["result"]["policy_source"] == "circulars", q["result"]
         web.post(u + "/withdraw", json={"rev": q["rev"]})

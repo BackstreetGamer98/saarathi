@@ -97,7 +97,7 @@ def test_offers_add_up():
 # ---------------------------------------------------------------- where it comes from
 def test_requests_come_from_decision_command():
     for k in se.KINDS.values():
-        assert {n for n, _, _ in k.actions} <= {a.name for a in get_app(k.app).candidate_actions} and get_app(k.app).cluster == "Servicing"
+        assert {n for n, _, _ in k.actions} <= {a.name for a in get_app(k.app).candidate_actions} and get_app(k.app).cluster in ("Servicing", "Credit")
         assert set(k.needs) <= set(CHECKS)
 
 

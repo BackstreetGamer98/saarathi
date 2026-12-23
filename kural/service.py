@@ -307,7 +307,7 @@ async def eligibility(s: dict) -> dict:
 
 async def policy_map() -> dict:
     apps = [get_app(v.app) for x in LOANS.values() for v in x.variants.values()]
-    apps += [apps[0].model_copy(update={"sf_intel_domain": d}) for d in dict.fromkeys(("credit", *(k.domain for k in pr.CHECKS.values()), *(k.domain for k in KINDS.values()), *(k.domain for k in STEPS.values()), "builder_project", "after_payout"))]
+    apps += [apps[0].model_copy(update={"sf_intel_domain": d}) for d in dict.fromkeys(("credit", *(k.domain for k in pr.CHECKS.values()), *(k.domain for k in KINDS.values()), *(k.domain for k in STEPS.values()), "builder_project", "after_payout", "dealer"))]
     found = await asyncio.gather(*(bridge.get_bridge().evaluate(m, "Loan", {}, "employee") for m in apps))
     return ONTOLOGY.map(found) | {"policy_source": "fallback" if any(p.get("source") == "fallback" for p in found) else "circulars"}
 
