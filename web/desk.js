@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, show, money, meter, header } from '/web/kural.js';
+import { $, h, api, toast, go, show, money, meter, why, header } from '/web/kural.js';
 const user = await header(['credit', 'senior', 'cpc']), setup = await api('/setup');
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;
 const WAIT = { credit: 'Credit decision', senior: 'Senior approval', terms: 'Terms to be read', final: 'Final check', released: 'Released', rejected: 'Not approved' };
@@ -14,7 +14,7 @@ const act = fn => go(async () => { c = await fn(); await list(); draw(); });
 function draw() {
   const s = c.session, e = s.eligibility;
   $('#case').replaceChildren(h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${c.case_id}, ${WAIT[c.stage].toLowerCase()}`), ...[
-    step(), h('div', { className: 'gap' }, h('h2', {}, 'Policy'), meter(e)),
+    step(), h('div', { className: 'gap' }, h('h2', {}, 'Policy'), meter(e)), why(e.why),
     h('div', { className: 'gap' }, h('h2', {}, `Customer's details, spoken in ${setup.languages[s.language]}`), h('div', { className: 'list' }, s.fields.map(f => h('div', { className: 'row' }, h('span', {}, f.label, h('span', { className: 'soft small' }, h('br'), f.source === 'typed' ? 'Typed by the officer' : 'Said by the customer, confirmed by the officer')), h('span', { className: 'v' }, show(f)))),
       h('div', { className: 'row' }, 'Credit score (practice)', h('span', { className: 'v' }, String(s.bureau.score))), e.ltv != null && h('div', { className: 'row' }, 'Loan to value', h('span', { className: 'v' }, e.ltv + '%')), e.foir != null && h('div', { className: 'row' }, 'Share of income going to EMIs', h('span', { className: 'v' }, e.foir + '%')))),
     c.similar.length > 0 && h('div', { className: 'gap' }, h('h2', {}, 'Similar past cases'), h('p', { className: 'soft small', style: 'margin:-8px 0 10px' }, 'Computer-made practice history, not real loans.'), h('div', { className: 'list' }, c.similar.map(p => h('div', { className: 'row small' }, h('span', {}, p.action[0].toUpperCase() + p.action.slice(1)), h('span', { className: 'soft v' }, p.outcome))))),

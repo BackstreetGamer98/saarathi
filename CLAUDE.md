@@ -10,6 +10,7 @@ Loan assistant for Sundaram Finance, demo version. README.md explains what it do
 
 ## Where things are
 - `kural/service.py` the loan's rules; `kural/extract.py` understanding speech; `kural/english.py` names in English letters; `web/` the screens.
+- `policy_brain/taxonomy.json` policy categories and their names; `policy_brain/ontology.py` connects rules to them. It explains only: no limit, decision or signature may depend on it.
 - `engine/`, `workflow/`, `rl_core/`, `registry/` came from SF Decision Command. Change them only when there is no other way.
 
 ## Rules

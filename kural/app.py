@@ -267,6 +267,11 @@ async def case_release(cid: str, user: dict = role("cpc")):
     return await sv.case_view(cid)
 
 
+@app.get("/api/policy-map")
+async def policy_map(user: dict = Depends(me)):
+    return await sv.policy_map()
+
+
 @app.get("/api/audit")
 async def audit(user: dict = Depends(me)):
     return ledger.verify()
@@ -297,6 +302,6 @@ async def plugin_teach(b: Teach, user: dict = Depends(me)):
     return {"ok": True}
 
 
-for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
+for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
     app.add_api_route(path, (lambda p: (lambda: FileResponse(WEB / f"{p}.html", headers={"Cache-Control": "no-cache"})))(page), include_in_schema=False)
 app.mount("/web", StaticFiles(directory=WEB), name="web")

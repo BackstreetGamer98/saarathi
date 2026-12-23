@@ -16,7 +16,8 @@ To use the microphone, run `./start.sh --voice` once. It installs speech reading
 4. **Credit manager:** approve. Leave the loan at 14,00,000 instead to show that two people must sign.
 5. **Field officer:** open the case and read the terms aloud.
 6. **CPC head:** try *Practice papers with a mistake*. The chassis number differs by two swapped digits, and the release stays locked.
-7. **Plug-in:** from the first page, open the new and old loan systems. On the old one, click a line in the panel and then its box; Kural remembers it.
+7. **Policy map:** open it from the top of any screen after signing in. Choose *Loan to value* to see its rule, who approves more, and what it is worked out from. Each case also has *Why these rules apply*.
+8. **Plug-in:** from the first page, open the new and old loan systems. On the old one, click a line in the panel and then its box; Kural remembers it.
 
 ## Settings
 
@@ -28,6 +29,10 @@ They are in `.env`. Restart after changing one.
 | `POLICY_MODE` | `practice` (made-up circulars) or `sf_intelligence` (your running SF Intelligence) |
 
 An AI model only suggests values for empty fields. Names, phone and ID numbers are hidden first. It cannot spot the name of someone other than the customer, so use made-up customers with Claude.
+
+## Policy categories and connections
+
+`policy_brain/taxonomy.json` holds the categories (loans, vehicles, borrowers, rule topics, papers, approvers), their other names, and the fixed connections. `policy_brain/ontology.py` connects each circular rule to them. To teach Kural a new word, add it to `names` and restart; a wrong edit stops the start and says what to fix. Rules it can't place are shown as *Not sorted yet*. This part only explains: it never changes a limit, a decision or who must sign.
 
 ## Rules the code enforces
 

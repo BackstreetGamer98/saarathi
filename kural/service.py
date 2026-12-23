@@ -16,6 +16,7 @@ from kural.brains import BrainError, RedactionError
 from kural.english import INDIC
 from kural.extract import FIELDS, REQUIRED, VEHICLES, Found, clean, extract
 from kural.languages import ASK, CHANGED, CONSENT, LANGS, TERMS
+from policy_brain.ontology import ONTOLOGY
 from registry.app_manifest_engine import evaluate_criteria, get_app
 from rl_core.policy_mask import PolicyLimits, violations
 from workflow import ledger
@@ -204,7 +205,14 @@ async def eligibility(s: dict) -> dict:
     missing = [FIELDS[k][0] for k in REQUIRED if k not in s["fields"]] + ([] if s["bureau"] else ["Credit score"])
     status = "blocked" if hard else "approval" if issues else "incomplete" if missing else "pass"
     return {"status": status, "issues": issues, "hard": hard, "look": look, "missing": missing, "ltv": a.get("ltv"), "foir": a.get("foir"),
-            "policy_source": "fallback" if policy.get("source") == "fallback" else "circulars"}
+            "policy_source": "fallback" if policy.get("source") == "fallback" else "circulars",
+            "why": ONTOLOGY.explain(policy, a, (s["fields"].get("vehicle") or {}).get("value"))}  # explains only; status above never reads it
+
+
+async def policy_map() -> dict:
+    m = get_app(APP)
+    found = [await get_bridge().evaluate(x, "Used commercial vehicle loan", {}, "employee") for x in (m, m.model_copy(update={"sf_intel_domain": "credit"}))]
+    return ONTOLOGY.map(found) | {"policy_source": "fallback" if any(p.get("source") == "fallback" for p in found) else "circulars"}
 
 
 async def view(s: dict) -> dict:

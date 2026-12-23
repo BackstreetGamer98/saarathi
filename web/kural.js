@@ -39,6 +39,17 @@ export function meter(e) {
     e.look.map(x => h('p', { className: 'small', style: 'margin-top:6px' }, 'The manager will look at: ' + x)),
     e.policy_source === 'fallback' && h('p', { className: 'bad small', style: 'margin-top:8px' }, 'The policy service is not answering. Backup limits are in use.'));
 }
+export function why(w) {
+  const rule = r => h('div', { className: 'row', style: 'display:block' },
+    r.path.length > 0 && h('p', {}, r.path.flatMap((p, i) => [i > 0 && h('span', { className: 'soft' }, ' → '), h('a', { href: '/map#' + p.id }, p.label)])),
+    r.checks.map(c => h('p', { className: 'small ' + (c.ok ? 'ok' : 'warn') }, `${c.ok ? '●' : '▲'} This loan: ${c.actual}`)),
+    h('p', { className: 'soft small' }, `${r.text} ${r.circular}`), r.replaced_by && h('p', { className: 'small' }, `Replaced by ${r.replaced_by}.`));
+  const more = (title, note, rows, counted) => rows.length > 0 && h('details', { style: 'margin-top:14px' }, h('summary', { style: 'cursor:pointer' }, `${title} (${rows.length})`), h('p', { className: 'soft small', style: 'margin:6px 0 10px' }, note),
+    h('div', { className: 'list' }, rows.map(r => { const e = rule(r); if (counted && r.counted) e.append(h('p', { className: 'small warn' }, 'Its limit still counts in the policy check above.')); return e; })));
+  return h('div', { className: 'gap' }, h('h2', {}, 'Why these rules apply'), w.apply.length ? h('div', { className: 'list' }, w.apply.map(rule)) : h('p', { className: 'note soft' }, 'No sorted rule applies to this loan.'),
+    more('May apply', 'These depend on a detail that is not known.', w.unsure, true), more('Not for this loan', 'These are about something else, or were replaced.', w.other, true),
+    more('Not sorted yet', 'Kural could not tell what these rules are about. Read them yourself.', w.unsorted, true));
+}
 export function speak(text, tag) {
   const voice = speechSynthesis.getVoices().find(v => v.localService && v.lang.replace('_', '-').toLowerCase().startsWith(tag.slice(0, 2)));
   if (!voice) return toast('This computer has no voice for this language yet. On a Mac, add one in System Settings under Accessibility, Spoken Content. Until then, say it to the customer in your own words.');
@@ -48,6 +59,6 @@ export function speak(text, tag) {
 export async function header(allowed) {
   const user = await api('/me').catch(() => null);
   if (!user || (allowed && !allowed.includes(user.role))) { location.href = '/'; return new Promise(() => {}); }
-  document.body.prepend(h('header', { className: 'top' }, h('a', { className: 'brand', href: '/' }, 'Kural'), h('span', { className: 'soft small' }, `${user.name}, ${user.title.toLowerCase()} `, h('a', { href: '/' }, 'Switch'))));
+  document.body.prepend(h('header', { className: 'top' }, h('a', { className: 'brand', href: '/' }, 'Kural'), h('span', { className: 'soft small' }, h('a', { href: '/map', style: 'margin-right:20px' }, 'Policy map'), `${user.name}, ${user.title.toLowerCase()} `, h('a', { href: '/' }, 'Switch'))));
   return user;
 }
