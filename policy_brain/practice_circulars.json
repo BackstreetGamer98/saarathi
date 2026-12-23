@@ -1,0 +1,10 @@
+{
+  "note": "MADE-UP circulars for demos. None of this is Sundaram policy.",
+  "commercial_vehicle": [
+    {"id": "PRACTICE/CV/2026/01", "title": "Used commercial vehicle loan to value", "text": "The maximum loan-to-value (LTV) ratio for used commercial vehicles is 75% of the valuation. A higher amount needs approval from the Zonal Credit Manager (ZCM)."},
+    {"id": "PRACTICE/CV/2026/02", "title": "Repayment capacity of vehicle operators", "text": "The FOIR for commercial vehicle operators must not exceed 55% of net monthly income."},
+    {"id": "PRACTICE/CV/2026/03", "title": "Used commercial vehicle loan period", "text": "The loan tenure must not exceed 5 years for used commercial vehicles."},
+    {"id": "PRACTICE/CV/2026/04", "title": "Credit bureau cut-off", "text": "The minimum credit bureau score for used commercial vehicle loans is 700."},
+    {"id": "PRACTICE/CV/2026/05", "title": "Repeat operators", "text": "Operators with two or more years in the business are eligible for used vehicle finance."}
+  ]
+}

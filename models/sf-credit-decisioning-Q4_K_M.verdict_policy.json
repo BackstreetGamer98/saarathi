@@ -1,0 +1,28 @@
+{
+  "mode": "hybrid-extract-then-rule",
+  "applies_to": "pass1",
+  "caps": {
+    "ltv": {
+      "max": 75
+    },
+    "foir": {
+      "max": 55
+    },
+    "cibil": {
+      "min": 700
+    }
+  },
+  "required_figures": [
+    "applicant",
+    "loan_amount",
+    "ltv",
+    "foir",
+    "cibil"
+  ],
+  "rule": [
+    "figure null/absent/not in input -> insufficient_data",
+    "any cap breached -> reject",
+    "otherwise -> approve"
+  ],
+  "note": "The model extracts figures; the decision field must be recomputed from them with this rule (see Caliber backend/hybrid.py)."
+}

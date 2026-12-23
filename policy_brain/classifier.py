@@ -1,0 +1,186 @@
+"""Rule classifier copied unchanged from SF Intelligence (core/policy_bridge.py, core/rag_engine.py): the parts that need no database."""
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+MAX_RULES_PER_LIST = 8
+MAX_VARIANTS = 3
+
+
+_CONF_STOP = set(
+    "the is at which on and a an for to of in with as by this that are was be or from what how when where who can i we our "
+    "policy do does did should would could may it its their there any if than then them they you your about under over per "
+    "must show tell give please".split()
+)
+
+
+def _stems(text: str) -> set:
+    """Content-word stems (first 6 chars) so charge/charges/charged and refresh/refreshed match."""
+    return {t[:6] for t in re.findall(r"[a-z0-9]+", text.lower()) if len(t) > 2 and t not in _CONF_STOP}
+
+
+def _clean_chunk_text(raw: str) -> str:
+    return re.sub(r"^\.\.\.[^\n]*\n", "", raw).strip()
+
+
+_RESTRICTIVE = re.compile(
+    r"\b(?:must not|shall not|may not|cannot|can not|not permitted|not be permitted|not allowed|prohibited|not exceed|"
+    r"no more than|not more than|at most|maximum|minimum|at least|more than \d+ days?|must be referred|referred to|"
+    r"requires? (?:written )?approval|approval from|senior management approval|escalated to|deviation|"
+    r"(?:permitted|allowed) only|only after|only if|only when|mandatory|must be (?:reported|filed))\b", re.IGNORECASE)
+_SUPPORTIVE = re.compile(
+    r"\b(?:permitted|allowed|permissible|eligible|eligibility|may be|may also|waived|waiver|concession|surrogate|"
+    r"attracts no|no pre-?payment|no (?:fees?|charges?)|exempt\w*|relaxation|can be considered)\b", re.IGNORECASE)
+
+_AUTHORITIES = [
+    (re.compile(r"\b(RCM|ZCM|CCM|BM|HO)\b"), None),  # explicit role codes, case-sensitive
+    (re.compile(r"credit committee", re.IGNORECASE), "Credit Committee"),
+    (re.compile(r"designated deviation authority", re.IGNORECASE), "Designated Deviation Authority"),
+    (re.compile(r"sanctioning authority", re.IGNORECASE), "Sanctioning Authority"),
+    (re.compile(r"senior management", re.IGNORECASE), "Senior Management"),
+    (re.compile(r"legal recovery team", re.IGNORECASE), "Legal Recovery Team"),
+]
+
+_N = r"(\d+(?:\.\d+)?)"
+_CAPS: List[Tuple[str, "re.Pattern"]] = [(k, re.compile(rx, re.IGNORECASE)) for k, rx in [
+    ("max_ltv", rf"(?:ltv|loan-to-value)[^%]{{0,110}}?\b(?:is|of|exceed)\s+{_N}\s?%"),
+    ("max_foir", rf"foir[^.]{{0,90}}?exceed\s+{_N}\s?%"),
+    ("max_tenure_years", rf"tenure[^.]{{0,40}}?exceed\s+{_N}\s+years"),
+    ("max_age_at_maturity", rf"age at maturity[^.]{{0,30}}?exceed\s+{_N}\s+years"),
+    ("min_credit_score", r"credit bureau score[^.]{0,60}?\bis\s+(\d{3})"),
+    ("min_dscr", rf"(?:dscr|debt service coverage ratio)[^.]{{0,60}}?at least\s+{_N}"),
+    ("max_days_past_due", rf"more than\s+{_N}\s+days past due"),
+    ("max_bounce_charges_per_quarter", rf"more than\s+{_N}\s+bounce charges"),
+    ("max_debit_pct_of_emi", rf"debit limit[^.]{{0,60}}?exceed\s+{_N}\s?%"),
+    ("min_months_before_topup", rf"top-up[^.]{{0,60}}?only after\s+{_N}\s+months"),
+    ("min_repossession_notice_days", rf"after a\s+{_N}\s+day notice"),
+    ("legal_escalation_dpd_days", rf"overdue by more than\s+{_N}\s+days"),
+    ("min_independent_references", rf"at least\s+{_N}\s+independent contacts"),
+    ("min_business_continuity_years", rf"at least\s+{_N}\s+years of business continuity"),
+    ("max_str_filing_days", rf"fiu-ind within\s+{_N}\s+days"),
+    ("max_cash_txn_lakh", rf"above rs\.?\s?{_N}\s+lakh"),
+]]
+_LAP_SPLIT = [("max_ltv_residential", re.compile(rf"residential[^.]{{0,40}}?\bis\s+{_N}\s?%", re.IGNORECASE)),
+              ("max_ltv_commercial", re.compile(rf"commercial[^.]{{0,40}}?\bis\s+{_N}\s?%", re.IGNORECASE))]
+
+
+def _num(text: str) -> Any:
+    f = float(text)
+    return int(f) if f.is_integer() else f
+
+
+def extract_hard_caps(sentence: str) -> Dict[str, Any]:
+    caps: Dict[str, Any] = {}
+    for key, rx in _CAPS:
+        m = rx.search(sentence)
+        if m:
+            caps[key] = _num(m.group(1))
+    split = {k: _num(m.group(1)) for k, rx in _LAP_SPLIT if (m := rx.search(sentence))}
+    if split:  # loan-against-property rules state a different LTV per property type
+        caps.update(split)
+        caps["max_ltv"] = min(split.values())
+    return caps
+
+
+def detect_authority(sentence: str) -> str:
+    for rx, label in _AUTHORITIES:
+        m = rx.search(sentence)
+        if m:
+            return label or ", ".join(dict.fromkeys(m2 for m2 in rx.findall(sentence)))
+    return ""
+
+
+def classify_sentence(sentence: str) -> Optional[str]:
+    """'against' for blocking rules, caps and sign-offs; 'for' for permissions and concessions; None to ignore."""
+    if _RESTRICTIVE.search(sentence):
+        return "against"
+    if _SUPPORTIVE.search(sentence):
+        return "for"
+    return None
+
+
+def _split_sentences(text: str) -> List[str]:
+    parts = re.split(r"(?<!Rs\.)(?<!rs\.)(?<!No\.)(?<!no\.)(?<=[.!?])\s+|\n+", text)
+    out = []
+    for p in parts:
+        s = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", p).strip()
+        if len(s) >= 25 and not s.lower().startswith("question:") and (s[-1] in ".!?:;" or len(s) >= 90):
+            out.append(s[:400])
+    return out
+
+
+def _heading_and_body(text: str) -> Tuple[str, str]:
+    text = _clean_chunk_text(text)
+    first, _, rest = text.partition("\n")
+    if rest and len(first) <= 90 and not first.rstrip().endswith((".", "!", "?")) and not first.startswith("Question:"):
+        return first.strip(), rest.strip()
+    return "", text.strip()
+
+
+def _title_and_clause(payload: Dict[str, Any]) -> Tuple[str, str]:
+    text = payload.get("text", "")
+    if payload.get("source") == "sme_verified":
+        m = re.match(r"Question:\s*(.+)", text)
+        return ("SME ruling: " + (m.group(1)[:70] if m else payload.get("circular_number", ""))), ""
+    head, _ = _heading_and_body(text)
+    clause = ""
+    m = re.search(r",?\s*(clause\s+[\d.]+)\s*$", head, re.IGNORECASE)
+    if m:
+        clause = m.group(1)
+    title = re.sub(r",?\s*clause\s+[\d.]+\s*$", "", head, flags=re.IGNORECASE).strip()
+    return title or payload.get("circular_number", ""), clause
+
+
+def classify_hits(hits: List[Dict], focus: set) -> Tuple[List[Dict], List[Dict]]:
+    """Turn retrieved chunks into policies_for / policies_against. Order follows retrieval rank."""
+    candidates = []  # (rank, relevance, kind, payload, sentence)
+    for rank, h in enumerate(hits):
+        text = h.get("text", "")
+        if h.get("source") == "sme_verified" and "Official SME Policy Ruling:" in text:
+            text = text.split("Official SME Policy Ruling:", 1)[1]
+        _, body = _heading_and_body(text)
+        for sent in _split_sentences(body):
+            kind = classify_sentence(sent)
+            if kind:
+                rel = len(focus & _stems(sent)) if focus else 0
+                candidates.append((rank, rel, kind, h, sent))
+    # When the caller supplied attributes, prefer rules that talk about them; keep everything otherwise.
+    if focus and any(c[1] > 0 for c in candidates):
+        candidates = [c for c in candidates if c[1] > 0]
+    candidates.sort(key=lambda c: (-c[1], c[0]))
+
+    pol_for: List[Dict] = []
+    pol_against: List[Dict] = []
+    # Identical rule text from several circulars is reported once. Variants of the same rule template (same wording,
+    # different numbers, e.g. FOIR 50% vs 60%) are kept, at most MAX_VARIANTS each, and picked round-robin across
+    # templates so one noisy rule cannot crowd out the others.
+    seen_text = set()
+    unique = []
+    for cand in candidates:
+        norm = re.sub(r"\W+", " ", cand[4].lower()).strip()
+        if (cand[2], norm) not in seen_text:
+            seen_text.add((cand[2], norm))
+            unique.append((re.sub(r"\d+(?:\.\d+)?", "#", norm), cand))
+    taken_per_template: Dict[Tuple[str, str], int] = {}
+    chosen = set()
+    for round_no in range(MAX_VARIANTS):
+        for idx, (template, cand) in enumerate(unique):
+            kind = cand[2]
+            if idx in chosen or taken_per_template.get((kind, template), 0) != round_no:
+                continue
+            target = pol_for if kind == "for" else pol_against
+            if len(target) >= MAX_RULES_PER_LIST:
+                continue
+            _rank, _rel, _kind, h, sent = cand
+            circ = h.get("circular_number", "GENERAL")
+            title, clause = _title_and_clause(h)
+            if kind == "for":
+                target.append({"circular_id": circ, "title": title, "rule": sent,
+                               "citation": f"[{circ}]" + (f" {clause}" if clause else "")})
+            else:
+                target.append({"circular_id": circ, "title": title, "rule": sent,
+                               "deviation_authority": detect_authority(sent), "hard_caps": extract_hard_caps(sent)})
+            chosen.add(idx)
+            taken_per_template[(kind, template)] = round_no + 1
+    return pol_for, pol_against
+
+
