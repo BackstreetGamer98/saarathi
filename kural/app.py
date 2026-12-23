@@ -1089,4 +1089,13 @@ async def plugin_teach(b: Teach, user: dict = Depends(me)):
 
 for path, page in {"/": "index", "/today": "today", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/projects": "projects", "/dealers": "dealers", "/overview": "overview", "/records": "records", "/requests": "requests", "/letter": "letter", "/panel": "panel", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
     app.add_api_route(path, (lambda p: (lambda: FileResponse(WEB / f"{p}.html", headers={"Cache-Control": "no-cache"})))(page), include_in_schema=False)
-app.mount("/web", StaticFiles(directory=WEB), name="web")
+class Fresh(StaticFiles):
+    """The browser asks each time whether a script, style or picture is newer, so a change is seen at once."""
+
+    def file_response(self, *a, **kw):
+        r = super().file_response(*a, **kw)
+        r.headers["Cache-Control"] = "no-cache"
+        return r
+
+
+app.mount("/web", Fresh(directory=WEB), name="web")

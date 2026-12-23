@@ -54,3 +54,12 @@ def test_the_part_on_other_pages_never_clicks_or_saves():
     code = (ROOT / "web/plugin.js").read_text()
     assert not re.search(r"\.(click|submit|requestSubmit)\(", code) and "'password'" in code and "fetch(" not in code
     assert "frame-ancestors" in (ROOT / "kural/app.py").read_text()
+
+
+def test_a_changed_picture_or_style_is_seen_at_once(web):  # noqa: F811
+    for f in ("logo.svg", "tab.svg", "kural.css", "kural.js"):
+        r = web.get(f"/web/{f}")
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+        assert web.get(f"/web/{f}", headers={"If-None-Match": r.headers["etag"]}).status_code == 304
+    for page in (ROOT / "web").glob("*.html"):
+        assert "icon.svg" not in page.read_text()

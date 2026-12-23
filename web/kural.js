@@ -165,7 +165,7 @@ export async function header(allowed) {
     return user;
   }
   const light = h('i'), online = h('span', {}, 'Connecting');
-  const bar = h('header', { className: 'head' }, h('div', {}, h('a', { className: 'brand', href: '/' }, h('img', { src: '/web/icon.svg', alt: '' }), h('span', {}, 'Saarathi', h('small', {}, light, online))),
+  const bar = h('header', { className: 'head' }, h('div', {}, h('a', { className: 'brand', href: '/' }, h('img', { src: '/web/logo.svg', alt: '' }), h('span', {}, 'Saarathi', h('small', {}, light, online))),
     h('nav', { className: 'tabs', 'aria-label': 'Pages' }, first.map(p => link(p)), more),
     h('div', { className: 'who-am' }, h('button', { id: 'guide', 'aria-pressed': String(localStorage.guide === '1'), onclick: () => import('/web/guide.js').then(g => g.toggle()) }, icon(I('M5 3l14 8-6 2-3 6z')), 'Show me how'),
       h('div', { className: 'me' }, face(user.name), h('span', {}, h('strong', {}, user.name), h('br'), h('small', {}, user.title))), h('a', { href: '/', className: 'small', title: 'Choose another person' }, 'Switch person'))));
