@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, money, meter, speak, header, story, path, locked, about, sec, words, grouped, empty, holder } from '/web/kural.js';
+import { $, h, api, toast, go, money, meter, speak, header, story, path, locked, about, sec, words, grouped, empty, holder, mine as own } from '/web/kural.js';
 const user = await header(['service', 'credit', 'senior', 'cpc', 'collector', 'collhead']), setup = await api('/setup');
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;
 const STATE = { checked: ['Not decided', 'warn'], waiting: ['Waiting for more', 'warn'], first: ['Needs the senior head', 'warn'], approved: ['Signed, now to do', 'warn'], agreed: ['Waiting for the CPC team', 'warn'], done: ['● Done', 'ok'], declined: ['▲ Declined', 'bad'], refused: ['▲ Did not happen', 'soft'], withdrawn: ['Withdrawn', 'soft'] };
@@ -36,7 +36,7 @@ function draw() {
 }
 function steps(asker, title, first) {
   const a = c.account;
-  return h('div', { className: 'gap' }, h('h2', {}, title), h('div', { className: 'list' }, first || '', c.kinds.filter(k => k.asker === asker && (k.key !== 'possession' || a.secured)).map(k => { const q = at(k.key), [t, cls] = q ? STATE[q.state] : ['', '']; return h('button', { className: 'row', onclick: () => { key = k.key; draw(); } }, h('span', {}, k.label, h('span', { className: 'soft small' }, h('br'), k.about)), h('span', { className: 'small ' + (q ? cls : 'soft'), style: 'white-space:nowrap' }, q ? t : user.role === asker ? '›' : `${holder(asker).name} starts this`)); })));
+  return h('div', { className: 'gap' }, h('h2', {}, title), h('div', { className: 'list' }, first || '', c.kinds.filter(k => k.asker === asker && (k.key !== 'possession' || a.secured)).map(k => { const q = at(k.key), [t, cls] = q ? STATE[q.state] : ['', '']; return h('button', { className: 'row', 'data-mine': own(c.story, k.key), onclick: () => { key = k.key; draw(); } }, h('span', {}, k.label, h('span', { className: 'soft small' }, h('br'), k.about)), h('span', { className: 'small ' + (q ? cls : 'soft'), style: 'white-space:nowrap' }, q ? t : user.role === asker ? '›' : `${holder(asker).name} starts this`)); })));
 }
 function after(a) {
   const say = p => p.got ? [`● Received ${day(p.got.on)}`, 'ok'] : p.days_left == null ? ['No circular says by when', 'warn'] : p.late ? [`${-p.days_left} days late${p.reminded ? `, ${p.reminded} reminder${p.reminded > 1 ? 's' : ''}` : ''}`, 'bad'] : [`Due in ${p.days_left} days`, 'soft'];
@@ -46,7 +46,7 @@ function after(a) {
 function missed() {
   const a = c.account;
   if (!a.overdue && !c.requests.some(q => OPEN.includes(q.state) && c.kinds.find(k => k.key === q.kind).asker === 'collector')) return null;
-  return h('div', {}, steps('collector', 'Missed EMIs', user.role === 'collector' && a.overdue ? h('button', { className: 'row', onclick: () => { key = 'call'; draw(); } }, 'Call the customer', h('span', { className: 'soft' }, '›')) : null),
+  return h('div', {}, steps('collector', 'Missed EMIs', user.role === 'collector' && a.overdue ? h('button', { className: 'row', 'data-mine': own(c.story, 'call'), onclick: () => { key = 'call'; draw(); } }, 'Call the customer', h('span', { className: 'soft' }, '›')) : null),
     a.contacts.length > 0 && h('details', { style: 'margin-top:14px' }, h('summary', { style: 'cursor:pointer' }, `Calls and visits (${a.contacts.length})`), h('div', { className: 'list', style: 'margin-top:10px' }, [...a.contacts].reverse().map(x => h('div', { className: 'row' }, h('span', {}, x.how === 'visit' ? 'Visit' : 'Call', h('span', { className: 'soft small' }, h('br'), `${day(x.on)}, ${x.hour}:00, ${who(x.by)}`)), h('span', { className: 'small v' }, x.outcome))))));
 }
 function call() {

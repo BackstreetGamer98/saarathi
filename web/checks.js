@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, money, meter, header, checkState, checkDetails, PEOPLE, story, words, grouped, empty, about } from '/web/kural.js';
+import { $, h, api, toast, go, money, meter, header, checkState, checkDetails, PEOPLE, story, words, grouped, empty, about, mine as own } from '/web/kural.js';
 const user = await header(['legal', 'technical', 'officer', 'cpc']), setup = await api('/setup');
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;
 let [open, key] = location.hash.slice(1).split('/'), c = null;
@@ -21,8 +21,8 @@ function draw() {
     h('div', { className: 'list' }, ...[['Property', f('property_kind')], ['Value given by the customer', money(f('asset_value'))], ['Loan asked for', money(f('loan_amount'))]].filter(x => x[1]).map(([a, b]) => h('div', { className: 'row' }, a, h('span', { className: 'v' }, b)))),
     c.project && h('p', { className: 'note ' + (c.project_problem ? 'bad' : 'soft'), style: 'margin-top:16px' }, c.project_problem || `Part of the project ${c.project}. Its building work is certified on the project.`), user.role === 'legal' && c.can_link && link(),
     h('h2', { className: 'gap' }, 'Checks'),
-    h('div', { className: 'list' }, c.checks.map(x => { const [t, cls] = checkState(x); return h('button', { className: 'row', onclick: () => { key = x.key; draw(); } }, h('span', {}, x.label, h('span', { className: 'soft small' }, h('br'), x.about, x.role !== user.role && ` Done by the ${PEOPLE[x.role]}.`)), h('span', { className: 'small ' + cls }, t)); }),
-      working ? h('button', { className: 'row', onclick: () => { key = 'work'; draw(); } }, h('span', {}, 'Building work', h('span', { className: 'soft small' }, h('br'), `Next: ${part.name.toLowerCase()}, ${part.work_needed}% of the work`)), h('span', { className: 'small ' + (part.ready ? 'soft' : 'warn') }, part.ready ? 'Certified' : 'To do')) : '')].filter(Boolean)); words($('#case'));
+    h('div', { className: 'list' }, c.checks.map(x => { const [t, cls] = checkState(x); return h('button', { className: 'row', 'data-mine': own(c.story, x.key), onclick: () => { key = x.key; draw(); } }, h('span', {}, x.label, h('span', { className: 'soft small' }, h('br'), x.about, x.role !== user.role && ` Done by the ${PEOPLE[x.role]}.`)), h('span', { className: 'small ' + cls }, t)); }),
+      working ? h('button', { className: 'row', 'data-mine': own(c.story, 'work'), onclick: () => { key = 'work'; draw(); } }, h('span', {}, 'Building work', h('span', { className: 'soft small' }, h('br'), `Next: ${part.name.toLowerCase()}, ${part.work_needed}% of the work`)), h('span', { className: 'small ' + (part.ready ? 'soft' : 'warn') }, part.ready ? 'Certified' : 'To do')) : '')].filter(Boolean)); words($('#case'));
 }
 function fix(k) {
   return h('div', { className: 'stack' }, h('div', { className: 'note' }, h('p', { className: 'warn' }, h('strong', {}, '○ The CPC team sent this file back')), h('p', {}, `${who(k.decided_by)}: ${k.reason}`)), checkDetails({ ...k, action: '', reason: '' }, who),

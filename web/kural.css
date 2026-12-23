@@ -105,7 +105,9 @@ a.first{display:block;background:var(--accent);color:#fff;border-radius:22px;pad
 #remind{position:fixed;right:24px;bottom:24px;width:340px;background:#fff;border-radius:20px;padding:18px 20px;box-shadow:0 12px 40px rgba(0,0,0,.18);z-index:8;display:grid;gap:14px}
 #guide[aria-pressed=true]{background:var(--tint);color:var(--accent);font-weight:500}.side #guide+.me{margin-top:8px}
 #dot{position:fixed;left:0;top:0;z-index:20;transition:transform .45s cubic-bezier(.3,.8,.3,1);pointer-events:none;width:30px;height:30px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.35))}
-#tip{margin-top:auto;background:var(--accent);color:#fff;border-radius:16px;padding:13px 15px 4px;font-size:15px;line-height:1.4}#tip button{color:#d6e8fc;padding:6px 0;font-size:14px;min-height:36px}
+#tip{margin-top:auto;background:var(--accent);color:#fff;border-radius:16px;padding:13px 15px 4px;font-size:15px;line-height:1.4}#tip .who{font-size:13px;opacity:.92;margin-bottom:5px}#tip button{color:#d6e8fc;padding:6px 0;font-size:14px;min-height:36px;display:block;text-align:left}#tip .pick{background:#fff;color:var(--accent);font-weight:500;border-radius:12px;padding:8px 12px;margin-top:9px;width:100%}
 .shown{outline:3px solid var(--accent)!important;outline-offset:3px;border-radius:14px}.row.shown{outline-offset:-3px}
 @media print{#dot,#tip,#remind{display:none!important}}
 @media(prefers-reduced-motion:reduce){#dot{transition:none}}
+#tip:empty{display:none}
+.row>.small.ok:not(.v),.row>.small.warn:not(.v),.row>.small.bad:not(.v){white-space:nowrap;flex:none}

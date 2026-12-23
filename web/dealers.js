@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, money, header, story, locked, about, sec, words, grouped, empty, holder, path } from '/web/kural.js';
+import { $, h, api, toast, go, money, header, story, locked, about, sec, words, grouped, empty, holder, path, mine as own } from '/web/kural.js';
 import { box, day, grid, read, rows, state, steps } from '/web/items.js';
 const user = await header(['projects', 'credit', 'senior', 'cpc']), setup = await api('/setup');
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;
@@ -25,7 +25,7 @@ function draw() {
   $('#case').replaceChildren(h('h1', {}, p.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${p.sells}, ${p.city}`), story(p.story, open), ...[
     S && h('div', { className: 'note', style: 'margin-bottom:20px' }, h('p', { className: 'bad' }, h('strong', {}, '▲ Stopped')), h('p', {}, `${who(S.by)}, ${day(S.on)}: ${S.reason}`), h('p', { className: 'soft small' }, 'No new advances. What is owed must still be paid back.')),
     p.limit && rows([['Limit', money(p.limit)], ['Owed now', money(p.owed)], ['Free', money(p.free)]]),
-    h('h2', { className: p.limit ? 'gap' : '' }, 'Decisions'), h('div', { className: 'list' }, p.kinds.map(k => { const [t, cls] = say(k); return h('button', { className: 'row', onclick: () => { key = k.key; draw(); } }, h('span', {}, k.label, h('span', { className: 'soft small' }, h('br'), k.about)), h('span', { className: 'small ' + cls }, t)); })),
+    h('h2', { className: p.limit ? 'gap' : '' }, 'Decisions'), h('div', { className: 'list' }, p.kinds.map(k => { const [t, cls] = say(k); return h('button', { className: 'row', 'data-mine': own(p.story, k.key), onclick: () => { key = k.key; draw(); } }, h('span', {}, k.label, h('span', { className: 'soft small' }, h('br'), k.about)), h('span', { className: 'small ' + cls }, t)); })),
     p.advances.length > 0 && h('div', { className: 'gap' }, h('h2', {}, 'Advances'), h('div', { className: 'list' }, [...p.advances].reverse().map(advance))),
     practise(), stopper()].filter(Boolean)); words($('#case'));
 }

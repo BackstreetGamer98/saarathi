@@ -35,10 +35,7 @@ async def items(user: dict) -> list[dict]:
     if role in ("service", "credit", "senior", "cpc", "collector", "collhead"):
         for x in service_desk.accounts():
             if role in overview.account_turns(x):
-                v = service_desk.view(x["case_id"])
-                turn = v["story"]["turn"]
-                if role not in [t["role"] for t in turn]:
-                    turn = turn + [{"role": "collector", "do": "Call the customer about the missed EMIs"}]
+                turn = service_desk.view(x["case_id"])["story"]["turn"]
                 add(x["case_id"], x["name"], f"{x['loan']}, running", turn, lambda k, i=x["case_id"]: f"/accounts#{i}" + (f"/{k}" if k else ""), 24 * x["overdue"])
     for desk, page in ((project_desk, "projects"), (dealer_desk, "dealers")):
         for x in desk.listing():

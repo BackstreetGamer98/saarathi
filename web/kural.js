@@ -169,7 +169,7 @@ export function story(s, id, note) {
   return h('section', { className: 'story', 'aria-label': 'What is happening' }, s.steps.length > 0 && road(s.steps), h('div', { className: 'say' }, h('p', { className: 'big' }, s.now), h('p', { className: 'then' }, h('strong', {}, 'Next: '), s.then), note),
     h('div', { className: 'turns' }, turn.length ? turn.map(t => { const u = holder(t.role), my = t.role === me.role, to = goto(t, id);
       return h('div', { className: 'turn' + (my ? ' me' : '') }, face(u.name), h('div', {}, h('strong', {}, my ? 'Your turn' : `Waiting for ${u.name}`), h('br'), h('span', { className: my ? '' : 'soft' }, my ? t.do + '.' : `${u.title}. ${t.do}.`)),
-        my && to && t.check && to !== location.pathname + location.hash && h('button', { className: 'main small', onclick: () => visit(to) }, 'Start'), !my && to && h('button', { className: 'small', title: 'Practice only: carry on as this person', onclick: go(() => become(u, to)) }, `Continue as ${u.name}`)); }) : h('div', { className: 'turn' }, h('span', { className: 'soft' }, 'Nobody has anything to do here now.')),
+        my && to && (t.check ? to !== location.pathname + location.hash : to.split('#')[0] !== location.pathname) && h('button', { className: 'main small', onclick: () => visit(to) }, 'Start'), !my && to && h('button', { className: 'small', title: 'Practice only: carry on as this person', onclick: go(() => become(u, to)) }, `Continue as ${u.name}`)); }) : h('div', { className: 'turn' }, h('span', { className: 'soft' }, 'Nobody has anything to do here now.')),
       !mine && turn.length > 0 && h('p', { className: 'soft small', style: 'padding:4px 24px 12px' }, `Nothing for you to do now, ${me.name}. You can still open and read everything.`)), asker(id));
 }
 export function numbers(rows) {
@@ -186,6 +186,7 @@ export function locked(k, asker, why) {
   return h('div', { className: 'stack' }, h('div', { className: 'note' }, h('p', { style: 'font-size:19px;font-weight:500' }, why || (mine ? 'This can’t be started now.' : `Only ${u.name} can start this.`)), h('p', { className: 'soft', style: 'margin-top:6px' }, mine ? 'It opens by itself when the earlier step is finished.' : `${u.name} is the ${low(u.title)}. Different people ask, decide and pay, so that nobody can do it all alone.${k.path.some(s => s.role === me.role) ? ' It comes to you when it is your turn.' : ''}`),
     !mine && !why && h('button', { style: 'padding-left:0', onclick: go(() => become(u, location.pathname + location.hash)) }, `Continue as ${u.name}`)), h('div', {}, h('h2', {}, 'How it goes'), path(k.path)));
 }
+export const mine = (s, key) => s.turn.some(t => t.role === me.role && t.check === key) ? '1' : null;  // marks a row as this person's own step, for the guide
 export const about = k => k.about ? h('p', { className: 'soft', style: 'margin:-12px 0 20px' }, k.about) : null;
 // The list on the left: your turn first, then with others, then finished.
 export function grouped(box, rows, empty) {

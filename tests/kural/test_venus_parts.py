@@ -171,3 +171,17 @@ def test_a_name_stops_where_the_next_words_start(text, name):
     """Exactly what the speech model writes when nobody pauses."""
     got = {f.key: f.value for f in extract(text, "applicant_name", HOME)}
     assert got["applicant_name"].startswith(name) and " " not in got["applicant_name"] and got["loan_amount"] == 1000000
+
+
+def test_every_job_opens_where_it_is_done(web):  # noqa: F811
+    """The guide takes one customer at a time and starts from this address, so it must lead to a page this person may open."""
+    cid = paid_out(web, "car")
+    later(web, cid, 0, 1)
+    call = next(i for i in as_(web, "vikram").get("/api/today").json()["items"] if i["id"] == cid)
+    assert call["to"] == f"/accounts#{cid}/call"
+    may = {"/checks": ("legal", "technical", "officer", "cpc"), "/field": ("officer",), "/desk": ("credit", "senior", "cpc")}
+    for u in USERS.values():
+        for i in as_(web, u["id"]).get("/api/today").json()["items"]:
+            page, _, rest = i["to"].partition("#")
+            assert rest.startswith(i["id"]) or i["id"] == "questions"
+            assert u["role"] in may.get(page, (u["role"],)), i

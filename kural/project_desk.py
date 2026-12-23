@@ -132,7 +132,7 @@ def view(pid: str) -> dict:
         else ("The land papers and RERA must be cleared before the builder can be paid.", "After that the finance officer asks for the project loan.") if not ready
         else (f"{sv.inr(pj.released(p))} of {sv.inr(p['limit'])} has been paid. {p['work']['done'] if p['work'] else 0}% of the building is certified.", "Each payment waits for more certified work.") if p["state"] == "approved"
         else ("The legal checks are done. The project loan is next.", "Once it is approved, the builder is paid as the building goes up."))
-    return out | {"story": ex.desk(out, out["waiting_for"], now, then, {"technical": "Visit the site and certify the building work", "projects": "Ask for the next payment" if p["state"] == "approved" else "Ask for the project loan", "cpc": "Release the money to the builder", "senior": "Restart the project, or leave it stopped"})}
+    return out | {"story": ex.desk(out, out["waiting_for"], now, then, {"technical": "Visit the site and certify the building work|work", "projects": "Ask for the next payment|payment" if p["state"] == "approved" else "Ask for the project loan|loan", "cpc": "Release the money to the builder|payment", "senior": "Restart the project, or leave it stopped"})}
 
 
 def _homes(pid: str) -> list[dict]:

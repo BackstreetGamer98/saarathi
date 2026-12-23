@@ -98,7 +98,7 @@ def case(v: dict, inr) -> dict:
         else:
             now, then = f"{amount} was approved and the release is recorded. The loan now has an account." + (" The mortgage still has to be registered, now that the earlier lender is paid." if turn else ""), "EMIs, requests and papers still due are under Loan accounts."
         if unpaid and not unpaid["ready"] and not v["project"] and stage in ("final", "building"):
-            turn.append({"role": "technical", "do": f"Visit the site and certify the {unpaid['name'].lower()}"})
+            turn.append({"role": "technical", "do": f"Visit the site and certify the {unpaid['name'].lower()}", "check": "work"})
     order = [("details", "Details taken", "Field officer")] + ([("checks", "Checks", "Legal and technical" if any(k["role"] == "legal" for k in checks) else "Field officer")] if checks else []) + [("credit", "Decision", "Credit manager")]
     if stage == "senior" or first:
         order.append(("senior", "Second signature", "Senior credit head"))
@@ -134,7 +134,10 @@ def account(v: dict, inr) -> dict:
             turn.append({"role": q["turn"], "do": names[q["kind"]] + {"checked": ": decide", "first": ": agree and sign", "waiting": ": answer what was asked", "approved": ": explain it to the customer", "agreed": ": record the payment"}.get(q["state"], ""), "check": q["kind"]})
     for r in v["waiting_for"]:
         if r not in [t["role"] for t in turn]:
-            turn.append({"role": r, "do": {"cpc": "Collect the papers still due", "collector": "Call the customer about the missed EMIs", "service": "Ask for a lower EMI for this customer" if a["hardship"] else "Do the yearly review" if a["review_due"] else "Look at this account"}.get(r, "Look at this account")})
+            do, check = {"cpc": ("Collect the papers still due", ""), "service": ("Ask for a lower EMI for this customer", "emi") if a["hardship"] else ("Do the yearly review", "review") if a["review_due"] else ("Look at this account", "")}.get(r, ("Look at this account", ""))
+            turn.append({"role": r, "do": do} | ({"check": check} if check else {}))
+    if a["overdue"] and a["state"] == "open" and not a["hardship"] and "collector" not in [t["role"] for t in turn] and not any(t["role"] == "service" for t in turn):
+        turn.append({"role": "collector", "do": "Call the customer about the missed EMIs", "check": "call"})
     if a["state"] != "open":
         now, then = {"closed": "The loan was closed early.", "settled": "The loan was settled for less than the balance.", "finished": "The loan is paid in full."}[a["state"]], "The CPC team gives the original papers back to the customer." if any(not i["done"] for i in v["closing"]) else "All the papers are back with the customer."
     elif a["overdue"]:
@@ -153,7 +156,10 @@ def desk(p: dict, waiting: list[str], now: str, then: str, other: dict[str, str]
         who, do = {"checked": (k["role"], "decide"), "first": ("senior", "agree and sign"), "waiting": (k["filled_by"], "answer what was asked")}.get(s, (k["filled_by"], "fill it in") if not s and k["open"] else (None, ""))
         if who in waiting and not (not s and who in other):  # nothing started yet: the page says it better
             turn.append({"role": who, "do": f"{k['label']}: {do}", "check": k["key"]})
-    turn += [{"role": r, "do": other.get(r, "Look at this")} for r in waiting if r not in [t["role"] for t in turn]]
+    for r in waiting:
+        if r not in [t["role"] for t in turn]:
+            do, _, check = other.get(r, "Look at this").partition("|")  # "what to do|the step it starts on"
+            turn.append({"role": r, "do": do} | ({"check": check} if check else {}))
     return {"steps": [], "now": now, "turn": turn, "then": then}
 
 

@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, money, header, checkState, story, locked, about, sec, words, grouped, empty, holder, path } from '/web/kural.js';
+import { $, h, api, toast, go, money, header, checkState, story, locked, about, sec, words, grouped, empty, holder, path, mine as own } from '/web/kural.js';
 import { box, day, grid, read, rows, steps } from '/web/items.js';
 const user = await header(['projects', 'legal', 'technical', 'credit', 'senior', 'cpc']), setup = await api('/setup');
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;
@@ -27,8 +27,8 @@ function draw() {
     S && h('div', { className: 'note', style: 'margin-bottom:20px' }, h('p', { className: 'bad' }, h('strong', {}, '▲ Stopped')), h('p', {}, `${who(S.by)}, ${day(S.on)}: ${S.reason}`), h('p', { className: 'soft small' }, 'No payments, and no approvals or payments on home loans for flats here.')),
     p.limit && rows([['Project loan', money(p.limit)], ['Paid out', money(p.released)], ['Left', money(p.left)], ['Work certified', p.work ? `${p.work.done}%, visited ${day(p.work.visited)}` : 'Not yet', p.work ? '' : 'warn'], p.state === 'approved' && ['Most that can be paid now', money(p.most_now)]]),
     h('h2', { className: p.limit ? 'gap' : '' }, 'Checks and decisions'),
-    h('div', { className: 'list' }, p.kinds.map(k => { const [t, cls] = state(k); return h('button', { className: 'row', onclick: () => { key = k.key; draw(); } }, h('span', {}, k.label, h('span', { className: 'soft small' }, h('br'), k.about)), h('span', { className: 'small ' + cls }, t)); }),
-      h('button', { className: 'row', onclick: () => { key = 'work'; draw(); } }, h('span', {}, 'Building work', h('span', { className: 'soft small' }, h('br'), 'Someone visits the site and says how much is built.')), h('span', { className: 'small soft' }, p.work ? `${p.work.done}% certified` : 'Not certified yet'))),
+    h('div', { className: 'list' }, p.kinds.map(k => { const [t, cls] = state(k); return h('button', { className: 'row', 'data-mine': own(p.story, k.key), onclick: () => { key = k.key; draw(); } }, h('span', {}, k.label, h('span', { className: 'soft small' }, h('br'), k.about)), h('span', { className: 'small ' + cls }, t)); }),
+      h('button', { className: 'row', 'data-mine': own(p.story, 'work'), onclick: () => { key = 'work'; draw(); } }, h('span', {}, 'Building work', h('span', { className: 'soft small' }, h('br'), 'Someone visits the site and says how much is built.')), h('span', { className: 'small soft' }, p.work ? `${p.work.done}% certified` : 'Not certified yet'))),
     p.paid.length > 0 && h('div', { className: 'gap' }, h('h2', {}, 'Payments released'), rows(p.paid.map(x => [`${day(x.on)}, at ${x.work}% of the work`, money(x.amount)]))),
     p.homes.length > 0 && h('div', { className: 'gap' }, h('h2', {}, 'Home loans here'), rows(p.homes.map(x => [x.name, x.case_id]))),
     stopper()].filter(Boolean)); words($('#case'));

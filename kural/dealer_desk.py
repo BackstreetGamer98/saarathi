@@ -107,7 +107,7 @@ def view(pid: str) -> dict:
     now, then = ("This dealer was not accepted.", "Nothing more happens here.") if p["state"] == "rejected" else (ex.end(f"This dealer is stopped. {p['stopped']['reason']}"), "No new advances. Only the senior credit head can restart it.") if p["stopped"] else (
         "An advance is overdue. The dealer can't get a new one until it is paid back.", "When it is paid back, the CPC team records it.") if late else ("The dealer has no limit yet.", "The finance officer asks for one and the credit manager decides.") if not p["limit"] else (
         f"The dealer owes {sv.inr(dl.owed(p))} of a {sv.inr(p['limit'])} limit.", "The dealer can ask for a new advance while part of the limit is free.")
-    return out | {"story": ex.desk(out, out["waiting_for"], now, then, {"projects": "Ask the dealer to pay the overdue advance" if late else "Ask for a limit", "cpc": "Release the money to the dealer", "senior": "Restart the dealer, or leave it stopped"})}
+    return out | {"story": ex.desk(out, out["waiting_for"], now, then, {"projects": "Ask the dealer to pay the overdue advance" if late else "Ask for a limit|limit", "cpc": "Release the money to the dealer|advance", "senior": "Restart the dealer, or leave it stopped"})}
 
 
 def listing() -> list[dict]:

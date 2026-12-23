@@ -2,7 +2,8 @@
 import { $, h, api, visit, me } from '/web/kural.js';
 const GAP = 5 * 60000, key = `reminded.${me.id}`, seen = new Set();
 let first = true;
-const busy = () => document.hidden || location.pathname === '/field' && location.hash.startsWith('#S-') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || speechSynthesis.speaking;
+const busy = () => document.hidden || localStorage.guide === '1' ||  // the guide is already helping with someone
+   location.pathname === '/field' && location.hash.startsWith('#S-') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || speechSynthesis.speaking;
 export async function look() {
   const hour = new Date().getHours(); let past = []; try { past = JSON.parse(localStorage[key] || '[]'); } catch {}
   const recent = past.filter(x => Date.now() - x.at < 3600000);
