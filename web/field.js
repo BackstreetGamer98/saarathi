@@ -48,7 +48,7 @@ function talk(changed = []) {
   const typing = document.activeElement?.getAttribute('aria-label') === BOX;
   const unsure = s.fields.some(f => f.state === 'amber' && f.heard == null);
   const left_ = h('section', { className: 'stack stay' }, h('h1', {}, listening ? 'Conversation' : 'Loan form'),
-    !listening && h('p', { className: 'soft' }, 'Kural is not listening. Click each line to fill it in.'),
+    !listening && h('p', { className: 'soft' }, 'Saarathi is not listening. Click each line to fill it in.'),
     listening && s.next.text && h('div', {}, h('p', { className: 'soft small' }, 'Ask next'), h('p', { style: 'font-size:22px' }, s.next.text), h('button', { onclick: () => speak(s.next.say, setup.speech_tags[s.language]) }, `Read it ${inLang()}`)),
     listening && heard && h('p', { className: 'note small', role: 'status' }, heard),
     listening && h('div', { className: 'bar', style: 'flex-wrap:nowrap' }, box, h('button', { onclick: hear }, 'Add')),

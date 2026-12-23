@@ -38,7 +38,7 @@ class Ontology:
         self._names = [(_pattern(n), cid) for n, cid in names]
 
     def _check(self, data: dict) -> None:
-        """Stops a wrong edit to taxonomy.json when Kural starts, and says what to fix."""
+        """Stops a wrong edit to taxonomy.json when Saarathi starts, and says what to fix."""
         if len(self.concepts) != len(data["concepts"]):
             raise ValueError("taxonomy.json: two concepts share an id")
         seen: dict[str, str] = {}

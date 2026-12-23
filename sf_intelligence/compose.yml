@@ -1,0 +1,58 @@
+# SF Intelligence inside Saarathi. ./start.sh starts and stops it. Only the api is reachable from this computer, and only with Saarathi's key.
+name: kural-intelligence
+x-app: &app
+  image: kural-intelligence:latest
+  build: { context: .., dockerfile: sf_intelligence/Dockerfile }
+  environment: &env
+    POSTGRES_URL: postgresql://kural:kural@postgres:5432/kural
+    REDIS_URL: redis://redis:6379/0
+    QDRANT_URL: http://qdrant:6333
+    KURAL_KEY: ${KURAL_SFI_KEY:?run ./start.sh}
+    SME_ADMIN_SECRET: ${KURAL_SFI_ADMIN:?run ./start.sh}
+    MANAGER_ROLE_SECRET: ${KURAL_SFI_MANAGER:?run ./start.sh}
+    LITELLM_MASTER_KEY: ${KURAL_SFI_LITELLM:?run ./start.sh}
+    LITELLM_URL: http://litellm:4000/v1
+    OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  volumes: [ "documents:/app/data" ]
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    qdrant: { condition: service_started }
+  logging: &log { options: { max-size: "10m", max-file: "3" } }
+services:
+  api:
+    <<: *app
+    command: sh -c "python -m scripts.seed_practice && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log"
+    ports: [ "127.0.0.1:${KURAL_SFI_PORT:-8610}:8000" ]
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/live', timeout=3)" ]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+  worker:
+    <<: *app
+    command: python -m ingestion.worker
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment: { POSTGRES_USER: kural, POSTGRES_PASSWORD: kural, POSTGRES_DB: kural }
+    volumes: [ "pg_data:/var/lib/postgresql/data", "./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro" ]
+    healthcheck: { test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -U kural -d kural" ], interval: 3s, timeout: 5s, retries: 30 }
+    logging: *log
+  redis:
+    image: redis:7.2-alpine
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes: [ "redis_data:/data" ]
+    healthcheck: { test: [ "CMD", "redis-cli", "ping" ], interval: 3s, timeout: 5s, retries: 20 }
+    logging: *log
+  qdrant:
+    image: qdrant/qdrant:v1.12.1
+    volumes: [ "qdrant_data:/qdrant/storage" ]
+    logging: *log
+  litellm:  # only when OPENROUTER_API_KEY is set in .env; without it, answers are quoted straight from the circulars
+    image: ghcr.io/berriai/litellm:main-v1.55.0
+    profiles: [ ai ]
+    command: [ "--config", "/app/litellm_config.yaml", "--port", "4000" ]
+    environment: { OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}", LITELLM_MASTER_KEY: "${KURAL_SFI_LITELLM:-}" }
+    volumes: [ "./litellm_config.yaml:/app/litellm_config.yaml:ro" ]
+    logging: *log
+volumes: { pg_data: {}, redis_data: {}, qdrant_data: {}, documents: {} }

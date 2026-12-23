@@ -1,0 +1,5 @@
+# The Python packages, built once. The code goes on top in Dockerfile, so changing it needs no download.
+FROM python:3.11-slim
+WORKDIR /app
+COPY sf_intelligence/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt && useradd -m -u 1000 appuser

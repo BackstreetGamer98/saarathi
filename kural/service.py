@@ -187,6 +187,12 @@ def attributes(s: dict) -> dict:
     return a
 
 
+def not_covered(policy: dict) -> list[str]:
+    """The checks no real circular sets a limit for. Default and backup limits don't count: a missing rule is never a pass."""
+    found = {k for p in policy["policies_against"] if not p.get("superseded") and not str(p.get("circular_id", "")).startswith(("DEFAULT/", "FALLBACK/")) for k in p.get("hard_caps") or {}}
+    return [label for cap, label in CAP_FIELD.items() if cap not in found]
+
+
 async def eligibility(s: dict) -> dict:
     a = attributes(s)
     m = get_app(APP)
@@ -203,8 +209,9 @@ async def eligibility(s: dict) -> dict:
     hard = [r["label"] for r in evaluate_criteria(m, a)["results"] if r["status"] == "FAIL"]
     look = [r["label"] for r in evaluate_criteria(m, a)["results"] if r["status"] == "FLAG" and r["actual"] is not None and r["field"] not in ("ltv", "tenure_years")]
     missing = [FIELDS[k][0] for k in REQUIRED if k not in s["fields"]] + ([] if s["bureau"] else ["Credit score"])
-    status = "blocked" if hard else "approval" if issues else "incomplete" if missing else "pass"
-    return {"status": status, "issues": issues, "hard": hard, "look": look, "missing": missing, "ltv": a.get("ltv"), "foir": a.get("foir"),
+    gaps = not_covered(policy)
+    status = "blocked" if hard else "approval" if issues else "uncovered" if gaps else "incomplete" if missing else "pass"
+    return {"status": status, "issues": issues, "not_covered": gaps, "hard": hard, "look": look, "missing": missing, "ltv": a.get("ltv"), "foir": a.get("foir"),
             "policy_source": "fallback" if policy.get("source") == "fallback" else "circulars",
             "why": ONTOLOGY.explain(policy, a, (s["fields"].get("vehicle") or {}).get("value"))}  # explains only; status above never reads it
 
@@ -271,7 +278,8 @@ def cases() -> list[dict]:
 async def case_view(case_id: str) -> dict:
     c, s = _case(case_id)
     rl = (c["result"] or {}).get("rl") or {}
-    actions = [{"name": a["name"], "label": a.get("label") or a["name"].replace("_", " ").capitalize(), "kind": a["kind"], "outside_policy": not a["allowed"]}
+    gaps = not_covered(c["result"]["policy"]) if rl else []
+    actions = [{"name": a["name"], "label": a.get("label") or a["name"].replace("_", " ").capitalize(), "kind": a["kind"], "outside_policy": not a["allowed"] or bool(gaps and a["kind"] != "reject")}
                for a in rl.get("actions", []) if a["kind"] != "escalate"]
     rec = rl.get("recommended") or {}
     out = {"case_id": case_id, "name": c["applicant_name"], "stage": stage(c), "version": c["version"], "session": await view(s), "actions": actions,
@@ -300,7 +308,7 @@ def decide(user: dict, case_id: str, action: str, version: int, reason: str) -> 
     if version != c["version"]:
         raise Problem("This case changed while you were looking at it. Reload and check it again.")
     first, reason = c["stage_meta"].get("first_signature"), " ".join(reason.split())[:400]
-    outside = not chosen["allowed"]
+    outside = not chosen["allowed"] or bool(chosen["kind"] != "reject" and not_covered(c["result"]["policy"]))  # no circular: two people sign
     if not first and user["role"] != "credit":
         raise Problem("The credit manager decides first.", 403)
     if first and user["role"] != "senior":

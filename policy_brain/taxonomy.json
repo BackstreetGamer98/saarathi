@@ -1,5 +1,5 @@
 {
-  "note": "Kural's policy words and how they connect. 'names' are other words for the same thing (capital-letter codes match only in capitals). 'limits' are the limits SF Intelligence reads from circulars, with their unit. 'value' is the loan figure to compare. This file only explains policy: the limits themselves always come from circulars.",
+  "note": "Saarathi's policy words and how they connect. 'names' are other words for the same thing (capital-letter codes match only in capitals). 'limits' are the limits SF Intelligence reads from circulars, with their unit. 'value' is the loan figure to compare. This file only explains policy: the limits themselves always come from circulars.",
   "branches": {"product": "Loans", "vehicle": "Vehicles", "borrower": "Borrowers", "topic": "Rule topics", "paper": "Papers", "authority": "Approvers", "detail": "Form details"},
   "relations": {
     "applies_to":          {"label": "Applies to",          "back": "Rules that name this",  "from": ["rule"], "to": ["product", "vehicle", "borrower"]},
@@ -48,6 +48,8 @@
     {"id": "topic.vehicle", "label": "Vehicle condition", "names": ["condition of the vehicle"]},
     {"id": "topic.vehicle_age", "label": "Vehicle age", "parent": "topic.vehicle", "names": ["age of the vehicle", "age of vehicle"]},
     {"id": "topic.valuation", "label": "Valuation", "parent": "topic.vehicle", "names": ["valuation report", "empanelled valuer", "valuer"]},
+    {"id": "topic.fees", "label": "Fees", "names": ["processing fee", "processing charge"]},
+    {"id": "topic.preclosure", "label": "Closing the loan early", "names": ["pre-closure", "preclosure", "foreclosure charge", "pre-payment", "prepayment", "closing the loan early"]},
     {"id": "topic.collection", "label": "EMI collection", "names": ["e-NACH", "NACH", "mandate"], "limits": {"max_debit_pct_of_emi": "% of the EMI"}},
     {"id": "topic.bounce", "label": "Bounced payments", "parent": "topic.collection", "names": ["bounce charge", "cheque bounce"], "limits": {"max_bounce_charges_per_quarter": " a quarter"}},
     {"id": "topic.topup", "label": "Top-up loan", "names": ["top-up"], "limits": {"min_months_before_topup": " months"}},

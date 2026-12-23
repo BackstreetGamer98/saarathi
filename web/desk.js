@@ -38,7 +38,7 @@ function decision() {
   return h('div', { className: 'stack' }, first && h('div', { className: 'note' }, h('p', {}, h('strong', {}, `${who(first.by)} signed first: `), c.actions.find(a => a.name === first.action)?.label), h('p', { className: 'soft' }, first.reason)),
     h('div', { className: 'list', role: 'radiogroup', 'aria-label': 'Decision' }, c.actions.map(a => h('label', { className: 'row', style: 'cursor:pointer;justify-content:flex-start' }, h('input', { type: 'radio', name: 'd', checked: a.name === choice, style: 'width:20px;min-height:20px', onchange: () => { choice = a.name; paint(); } }),
       h('span', {}, a.label, a.outside_policy && h('span', { className: 'warn small' }, h('br'), first ? 'Outside policy' : 'Outside policy: two people must sign'), a.name === c.suggested && h('span', { className: 'soft small' }, h('br'), 'Suggested. Learned from practice data, so judge it yourself.'))))),
-    c.suggest_senior && !first && h('p', { className: 'soft small' }, 'Kural suggests a senior look at this one.'), why, h('div', {}, btn));
+    c.suggest_senior && !first && h('p', { className: 'soft small' }, 'Saarathi suggests a senior look at this one.'), why, h('div', {}, btn));
 }
 function final() {
   const P = setup.papers, I = setup.ids, d = c.papers.data || {}, inputs = {}, box = h('div', { className: 'stack' });

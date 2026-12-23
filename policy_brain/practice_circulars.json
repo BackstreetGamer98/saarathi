@@ -1,10 +1,168 @@
 {
-  "note": "MADE-UP circulars for demos. None of this is Sundaram policy.",
-  "commercial_vehicle": [
-    {"id": "PRACTICE/CV/2026/01", "title": "Used commercial vehicle loan to value", "text": "The maximum loan-to-value (LTV) ratio for used commercial vehicles is 75% of the valuation. A higher amount needs approval from the Zonal Credit Manager (ZCM)."},
-    {"id": "PRACTICE/CV/2026/02", "title": "Repayment capacity of vehicle operators", "text": "The FOIR for commercial vehicle operators must not exceed 55% of net monthly income."},
-    {"id": "PRACTICE/CV/2026/03", "title": "Used commercial vehicle loan period", "text": "The loan tenure must not exceed 5 years for used commercial vehicles."},
-    {"id": "PRACTICE/CV/2026/04", "title": "Credit bureau cut-off", "text": "The minimum credit bureau score for used commercial vehicle loans is 700."},
-    {"id": "PRACTICE/CV/2026/05", "title": "Repeat operators", "text": "Operators with two or more years in the business are eligible for used vehicle finance."}
-  ]
+ "note": "MADE-UP circulars for demos. None of this is Sundaram policy.",
+ "commercial_vehicle": [
+  {
+   "id": "PRACTICE/CV/2026/01",
+   "title": "Used commercial vehicle loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for used commercial vehicles is 75% of the valuation. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/CV/2026/02",
+   "title": "Repayment capacity of vehicle operators",
+   "text": "The FOIR for commercial vehicle operators must not exceed 55% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/CV/2026/03",
+   "title": "Used commercial vehicle loan period",
+   "text": "The loan tenure must not exceed 5 years for used commercial vehicles."
+  },
+  {
+   "id": "PRACTICE/CV/2026/04",
+   "title": "Credit bureau cut-off",
+   "text": "The minimum credit bureau score for used commercial vehicle loans is 700."
+  },
+  {
+   "id": "PRACTICE/CV/2026/05",
+   "title": "Repeat operators",
+   "text": "Operators with two or more years in the business are eligible for used vehicle finance."
+  },
+  {
+   "id": "PRACTICE/CV/2026/06",
+   "title": "Commercial vehicle fees",
+   "text": "The processing fee for used commercial vehicle loans is 1% of the sanctioned amount plus GST. Closing the loan early attracts a charge of 3% of the balance."
+  }
+ ],
+ "home_loan": [
+  {
+   "id": "PRACTICE/HL/2026/01",
+   "title": "Home loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for home loans is 80% of the property value. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/HL/2026/02",
+   "title": "Home loan period",
+   "text": "Home loan tenure must not exceed 25 years, and the borrower's age at maturity must not exceed 65 years."
+  },
+  {
+   "id": "PRACTICE/HL/2026/03",
+   "title": "Home loan repayment capacity",
+   "text": "The FOIR for home loans must not exceed 50% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/HL/2026/04",
+   "title": "Home loan credit score",
+   "text": "The minimum credit bureau score for home loans is 725."
+  },
+  {
+   "id": "PRACTICE/HL/2026/05",
+   "title": "Home loan fees",
+   "text": "The processing fee for home loans is 0.5% of the sanctioned amount plus GST. Pre-closure of floating-rate home loans taken by individuals attracts no pre-payment charge."
+  }
+ ],
+ "lap": [
+  {
+   "id": "PRACTICE/LAP/2026/01",
+   "title": "Loan against property to value",
+   "text": "The maximum LTV for loan against property on residential property is 60% and on commercial property is 50% of the market value. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/LAP/2026/02",
+   "title": "Loan against property period",
+   "text": "Loan against property tenure must not exceed 12 years."
+  },
+  {
+   "id": "PRACTICE/LAP/2026/03",
+   "title": "Use of the money",
+   "text": "Loan proceeds must not be used for speculative activity or capital market investment."
+  },
+  {
+   "id": "PRACTICE/LAP/2026/04",
+   "title": "Title and mortgage",
+   "text": "A legal search report covering at least 30 years of title history is mandatory before sanction."
+  },
+  {
+   "id": "PRACTICE/LAP/2026/05",
+   "title": "Loan against property capacity and score",
+   "text": "The FOIR for loan against property must not exceed 50% of net monthly income. The minimum credit bureau score for loan against property is 725."
+  }
+ ],
+ "enach": [
+  {
+   "id": "PRACTICE/NACH/2026/01",
+   "title": "e-NACH mandate registration",
+   "text": "Registering the e-NACH mandate before the first EMI is due is mandatory."
+  },
+  {
+   "id": "PRACTICE/NACH/2026/02",
+   "title": "Bounce charges",
+   "text": "A bounce charge of Rs. 400 applies when an e-NACH presentation fails. Customers must not be charged more than 3 bounce charges in a quarter."
+  },
+  {
+   "id": "PRACTICE/NACH/2026/03",
+   "title": "Mandate cancellation",
+   "text": "A mandate cancellation request must be actioned within 5 working days of receipt."
+  }
+ ],
+ "kyc_aml": [
+  {
+   "id": "PRACTICE/KYC/2026/01",
+   "title": "KYC refresh",
+   "text": "KYC must be refreshed every 10 years for low-risk customers, every 8 years for medium-risk customers and every 2 years for high-risk customers."
+  },
+  {
+   "id": "PRACTICE/KYC/2026/02",
+   "title": "Before onboarding",
+   "text": "Customer due diligence is mandatory before onboarding. Politically exposed persons need senior management approval before onboarding."
+  },
+  {
+   "id": "PRACTICE/KYC/2026/03",
+   "title": "Suspicious transactions",
+   "text": "Suspicious transaction reports must be filed with FIU-IND within 7 days of arriving at the conclusion."
+  }
+ ],
+ "credit": [
+  {
+   "id": "PRACTICE/CR/2026/01",
+   "title": "Retail credit score",
+   "text": "The minimum credit bureau score for retail loan approval is 700."
+  },
+  {
+   "id": "PRACTICE/CR/2026/02",
+   "title": "Retail repayment capacity",
+   "text": "The fixed obligation to income ratio (FOIR) must not exceed 55% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/CR/2026/03",
+   "title": "Late payments",
+   "text": "Applicants with more than 60 days past due in the last 12 months must be referred to the credit committee."
+  },
+  {
+   "id": "PRACTICE/CR/2026/04",
+   "title": "Income documents",
+   "text": "Income documents are checked against bank statements for the last six months."
+  }
+ ],
+ "collections": [
+  {
+   "id": "PRACTICE/COL/2026/01",
+   "title": "Field visits",
+   "text": "Field collection visits are permitted only between 8:00 AM and 7:00 PM."
+  },
+  {
+   "id": "PRACTICE/COL/2026/02",
+   "title": "Privacy in collections",
+   "text": "Relatives and employers must not be contacted about the customer's dues."
+  },
+  {
+   "id": "PRACTICE/COL/2026/03",
+   "title": "Repossession notice",
+   "text": "Repossession is allowed only after a 60 day notice has been served."
+  },
+  {
+   "id": "PRACTICE/COL/2026/04",
+   "title": "Settlement limits",
+   "text": "A settlement waiver of up to 10% of the overdue interest may be offered by the Zonal Credit Manager (ZCM). A higher waiver requires approval from the credit committee.",
+   "tier": "manager"
+  }
+ ]
 }

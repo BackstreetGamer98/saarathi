@@ -14,7 +14,7 @@ export async function api(path, body, method) {
   let r;
   try {
     r = await fetch('/api' + path, { method: method || (body !== undefined ? 'POST' : 'GET'), body: body === undefined ? undefined : form ? body : JSON.stringify(body), headers: form || body === undefined ? {} : { 'Content-Type': 'application/json' } });
-  } catch { throw new Error('Kural is not answering. Check that it is still running, then try again.'); }
+  } catch { throw new Error('Saarathi is not answering. Check that it is still running, then try again.'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(typeof j.detail === 'string' ? j.detail : 'That could not be saved. Check what you entered.'), { status: r.status });
   return j;
@@ -31,12 +31,13 @@ export const money = v => v == null ? '' : '₹' + Number(v).toLocaleString('en-
 export const show = (f, v = f.value) => v == null ? '' : f.kind === 'money' ? money(v) : String(v);
 export const MARK = { green: ['●', 'ok', 'Confirmed'], amber: ['●', 'warn', 'Check'], grey: ['○', 'soft', 'Not asked yet'], red: ['▲', 'bad', 'Different'] };
 export function meter(e) {
-  const T = { pass: ['●', 'ok', 'Inside policy'], incomplete: ['○', 'soft', 'More details needed'], approval: ['▲', 'warn', 'Outside policy: needs senior approval'], blocked: ['▲', 'bad', 'Below the minimum rules'] }[e.status];
+  const T = { pass: ['●', 'ok', 'Inside policy'], incomplete: ['○', 'soft', 'More details needed'], approval: ['▲', 'warn', 'Outside policy: needs senior approval'], blocked: ['▲', 'bad', 'Below the minimum rules'], uncovered: ['▲', 'warn', 'No circular covers this: needs senior approval'] }[e.status];
   return h('div', { className: 'note' }, h('p', { className: T[1] }, h('strong', {}, `${T[0]} ${T[2]}`)),
     e.issues.map(i => h('div', { style: 'margin-top:8px' }, h('p', {}, `${i.what}: ${i.actual}${i.what === 'Credit score' ? '' : i.what === 'Loan period' ? ' years' : '%'} (limit ${i.limit})`),
       i.rule && h('p', { className: 'soft small' }, `${i.rule} ${i.circular}`), i.fix && h('p', { className: 'small' }, i.fix))),
     e.hard.map(x => h('p', { className: 'small', style: 'margin-top:6px' }, 'Not met: ' + x)),
     e.look.map(x => h('p', { className: 'small', style: 'margin-top:6px' }, 'The manager will look at: ' + x)),
+    e.not_covered?.length > 0 && h('p', { className: 'warn small', style: 'margin-top:8px' }, 'No circular was found for: ' + e.not_covered.join(', ') + '. This is not a pass. Two people must sign.'),
     e.policy_source === 'fallback' && h('p', { className: 'bad small', style: 'margin-top:8px' }, 'The policy service is not answering. Backup limits are in use.'));
 }
 export function why(w) {
@@ -48,7 +49,7 @@ export function why(w) {
     h('div', { className: 'list' }, rows.map(r => { const e = rule(r); if (counted && r.counted) e.append(h('p', { className: 'small warn' }, 'Its limit still counts in the policy check above.')); return e; })));
   return h('div', { className: 'gap' }, h('h2', {}, 'Why these rules apply'), w.apply.length ? h('div', { className: 'list' }, w.apply.map(rule)) : h('p', { className: 'note soft' }, 'No sorted rule applies to this loan.'),
     more('May apply', 'These depend on a detail that is not known.', w.unsure, true), more('Not for this loan', 'These are about something else, or were replaced.', w.other, true),
-    more('Not sorted yet', 'Kural could not tell what these rules are about. Read them yourself.', w.unsorted, true));
+    more('Not sorted yet', 'Saarathi could not tell what these rules are about. Read them yourself.', w.unsorted, true));
 }
 export function speak(text, tag) {
   const voice = speechSynthesis.getVoices().find(v => v.localService && v.lang.replace('_', '-').toLowerCase().startsWith(tag.slice(0, 2)));
@@ -59,6 +60,6 @@ export function speak(text, tag) {
 export async function header(allowed) {
   const user = await api('/me').catch(() => null);
   if (!user || (allowed && !allowed.includes(user.role))) { location.href = '/'; return new Promise(() => {}); }
-  document.body.prepend(h('header', { className: 'top' }, h('a', { className: 'brand', href: '/' }, 'Kural'), h('span', { className: 'soft small' }, h('a', { href: '/map', style: 'margin-right:20px' }, 'Policy map'), `${user.name}, ${user.title.toLowerCase()} `, h('a', { href: '/' }, 'Switch'))));
+  document.body.prepend(h('header', { className: 'top' }, h('a', { className: 'brand', href: '/' }, 'Saarathi'), h('span', { className: 'soft small' }, h('a', { href: '/ask', style: 'margin-right:20px' }, 'Ask about policy'), h('a', { href: '/map', style: 'margin-right:20px' }, 'Policy map'), `${user.name}, ${user.title.toLowerCase()} `, h('a', { href: '/' }, 'Switch'))));
   return user;
 }

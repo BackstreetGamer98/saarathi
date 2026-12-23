@@ -1,5 +1,5 @@
 """Practice policy source with the same request and reply shape as SF Intelligence, so the engine cannot tell them apart.
-Used when POLICY_MODE=practice. POLICY_MODE=sf_intelligence sends the same request to the real service instead."""
+Used when POLICY_MODE=practice. The built-in SF Intelligence starts with the same circulars."""
 from __future__ import annotations
 
 import json
@@ -13,9 +13,10 @@ PACK = json.loads((Path(__file__).parent / "practice_circulars.json").read_text(
 
 
 def evaluate(domain: str) -> dict:
-    hits = [{"text": f"{c['title']}\n{c['text']}", "circular_number": c["id"]} for c in PACK.get(domain, [])]
+    rows = PACK.get(domain, [])
+    hits = [{"text": f"{c['title']}\n{c['text']}", "circular_number": c["id"]} for c in rows if c.get("tier") != "manager"]
     pol_for, pol_against = classify_hits(hits, set())
-    return {"policies_for": pol_for, "policies_against": pol_against, "confidence": 1.0 if hits else 0.0, "rbac_filtered": False}
+    return {"policies_for": pol_for, "policies_against": pol_against, "confidence": 1.0 if hits else 0.0, "rbac_filtered": len(hits) < len(rows)}
 
 
 def _handle(request: httpx.Request) -> httpx.Response:

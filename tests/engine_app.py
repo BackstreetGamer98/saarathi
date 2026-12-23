@@ -1,4 +1,4 @@
-"""Old Decision Command API, kept only so its test suite can run. Kural does not serve it: these routes have no sign-in or role checks."""
+"""Old Decision Command API, kept only so its test suite can run. Saarathi does not serve it: these routes have no sign-in or role checks."""
 from __future__ import annotations
 
 import asyncio

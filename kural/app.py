@@ -1,4 +1,4 @@
-"""Kural's web server. Run it with ./start.sh, then open http://localhost:8600"""
+"""Saarathi's web server. Run it with ./start.sh, then open http://localhost:8600"""
 from __future__ import annotations
 
 import asyncio
@@ -6,8 +6,9 @@ import hashlib
 import hmac
 import os
 from contextlib import asynccontextmanager
+from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, File, Form, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -16,7 +17,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import engine.policy_bridge as bridge
 from config.db import get_db
 from config.settings import ROOT, settings
-from kural import papers, service as sv, speech, store
+from kural import intelligence as brain, papers, service as sv, speech, store
 from kural.brains import get_brain
 from kural.languages import CONSENT, LANGS, SAMPLES, SPEECH_TAG
 from kural.service import Problem
@@ -30,6 +31,7 @@ USERS = {  # practice people. There are no passwords: this is a demo sign-in, no
     "karthik": {"id": "karthik", "name": "Karthik", "role": "credit", "title": "Credit manager"},
     "meera": {"id": "meera", "name": "Meera", "role": "senior", "title": "Senior credit head"},
     "suresh": {"id": "suresh", "name": "Suresh", "role": "cpc", "title": "CPC head"},
+    "lakshmi": {"id": "lakshmi", "name": "Lakshmi", "role": "expert", "title": "Policy expert"},
 }
 MAX_UPLOAD = 15 * 1024 * 1024
 state: dict = {}
@@ -41,11 +43,10 @@ def prepare() -> None:
     from seed.seed_data import seed_episodic, seed_oracle
     settings.llm_provider = settings.jev_mode = "offline_sim"
     state["brain"] = get_brain()  # stops here if the chosen brain is not set up
-    mode = os.environ.get("POLICY_MODE", "practice")
-    if mode not in ("practice", "sf_intelligence"):
-        raise RuntimeError("POLICY_MODE must be practice or sf_intelligence")
-    state["policy"] = mode
-    bridge._bridge = bridge.PolicyBridge(transport=local.transport() if mode == "practice" else None)
+    mode = state["policy"] = brain.mode()
+    if mode == "built_in":
+        brain.use()
+    bridge._bridge = bridge.PolicyBridge(transport={"practice": local.transport, "built_in": brain.Transport}.get(mode, lambda: None)())
     if mode == "practice":
         bridge._bridge.limiter = bridge.RateLimiter(1_000_000)
     ensure_catalog()
@@ -65,12 +66,17 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Kural", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Saarathi", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=os.environ.get("KURAL_HOSTS", "localhost,127.0.0.1,testserver").split(","))
 
 
 @app.exception_handler(Problem)
 async def _problem(_, e):
+    return JSONResponse({"detail": str(e)}, e.status)
+
+
+@app.exception_handler(brain.Refused)
+async def _refused(_, e):
     return JSONResponse({"detail": str(e)}, e.status)
 
 
@@ -272,6 +278,107 @@ async def policy_map(user: dict = Depends(me)):
     return await sv.policy_map()
 
 
+# ---------------------------------------------------------------- SF Intelligence
+@app.get("/api/brain")
+async def brain_state(user: dict = Depends(me)):
+    return {"running": await brain.running(), "areas": brain.AREAS}
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=2, max_length=1000)
+
+
+@app.post("/api/brain/ask")
+async def brain_ask(b: Question, user: dict = Depends(me)):
+    return await brain.ask(user, b.question)
+
+
+class Doubt(BaseModel):
+    question: str = Field(min_length=2, max_length=1000)
+    answer: str = Field("", max_length=4000)
+    confidence: float = Field(0, ge=0, le=1)
+
+
+@app.post("/api/brain/doubt")
+async def brain_doubt(b: Doubt, user: dict = Depends(me)):
+    return (await brain.call(user, "POST", "/flag", json={"query": b.question, "answer": b.answer, "confidence": b.confidence, "access_tier": brain.tier(user)})).json()
+
+
+@app.get("/api/brain/circulars")
+async def brain_circulars(q: str = Query("", max_length=300), user: dict = Depends(me)):
+    return (await brain.call(user, "GET", "/circulars", params={"q": q})).json()
+
+
+@app.get("/api/brain/circular")
+async def brain_circular(id: str = Query(min_length=3, max_length=64), q: str = Query("", max_length=1000), user: dict = Depends(me)):
+    return (await brain.call(user, "GET", "/circulars/" + quote(id, safe="/"), params={"q": q})).json()
+
+
+@app.get("/api/brain/review")
+async def brain_review(user: dict = role("expert")):
+    paths = {"tickets": "/sme/queue", "documents": "/documents", "incidents": "/security/incidents", "metrics": "/metrics"}
+    got = await asyncio.gather(*(brain.call(user, "GET", p) for p in paths.values()))
+    return {k: r.json() if k == "metrics" else r.json()[k] for k, r in zip(paths, got)}
+
+
+class Answer(BaseModel):
+    ticket: str = Field(max_length=64)
+    approve: bool
+    answer: str = Field("", max_length=4000)
+    circular: str = Field("", max_length=64)
+    area: str = "Operations"
+    replaces: str = Field("", max_length=64)
+
+
+def _area(area: str) -> str:
+    if area not in brain.AREAS:
+        raise Problem("Choose an area from the list.", 422)
+    return area
+
+
+def _number(circular: str) -> str:
+    if len(circular.strip()) < 3 or circular.strip().upper().startswith(("DEFAULT/", "FALLBACK/")):  # those names mean "no circular"
+        raise Problem("Enter the circular number.", 422)
+    return circular.strip()
+
+
+@app.post("/api/brain/answer")
+async def brain_answer(b: Answer, user: dict = role("expert")):
+    body = {"ticket_id": b.ticket, "action": "APPROVE" if b.approve else "REJECT", "reviewed_by": user["id"], "department": _area(b.area)}
+    if b.approve:
+        body |= {"corrected_answer": b.answer, "circular_number": _number(b.circular), "supersedes_circular": b.replaces}
+    out = (await brain.call(user, "POST", "/sme/decision", json=body)).json()
+    brain.changed(user, "POLICY_ANSWER_APPROVED" if b.approve else "POLICY_QUESTION_REJECTED", {"ticket": b.ticket, "circular": b.circular, "area": b.area, "replaces": b.replaces})
+    return out
+
+
+class Rule(BaseModel):
+    question: str = Field(min_length=5, max_length=500)
+    rule: str = Field(min_length=10, max_length=4000)
+    circular: str = Field(max_length=64)
+    area: str
+    managers_only: bool = False
+    replaces: str = Field("", max_length=64)
+
+
+@app.post("/api/brain/rule")
+async def brain_rule(b: Rule, user: dict = role("expert")):
+    out = (await brain.call(user, "POST", "/sme/teach", json={"rule_text": b.rule, "sample_question": b.question, "circular_number": _number(b.circular), "department": _area(b.area),
+           "access_tier": "manager" if b.managers_only else "general", "supersedes_circular": b.replaces, "reviewed_by": user["id"]})).json()
+    brain.changed(user, "POLICY_RULE_ADDED", {"circular": b.circular, "area": b.area, "replaces": b.replaces})
+    return out
+
+
+@app.post("/api/brain/upload")
+async def brain_upload(file: UploadFile = File(), circular: str = Form(max_length=64), area: str = Form(), managers_only: bool = Form(False), replaces: str = Form("", max_length=64), user: dict = role("expert")):
+    out = (await brain.call(user, "POST", "/ingest", files={"files": (file.filename or "circular.txt", await _file(file))},
+           data={"circular_number": _number(circular), "department": _area(area), "access_tier": "manager" if managers_only else "general", "supersedes_circular": replaces})).json()["files"][0]
+    if out["status"] == "SKIPPED_DUPLICATE":
+        raise Problem("This file was already added.")
+    brain.changed(user, "POLICY_CIRCULAR_UPLOADED", {"circular": circular, "area": area, "file": file.filename, "replaces": replaces})
+    return out
+
+
 @app.get("/api/audit")
 async def audit(user: dict = Depends(me)):
     return ledger.verify()
@@ -302,6 +409,6 @@ async def plugin_teach(b: Teach, user: dict = Depends(me)):
     return {"ok": True}
 
 
-for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
+for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
     app.add_api_route(path, (lambda p: (lambda: FileResponse(WEB / f"{p}.html", headers={"Cache-Control": "no-cache"})))(page), include_in_schema=False)
 app.mount("/web", StaticFiles(directory=WEB), name="web")

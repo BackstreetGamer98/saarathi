@@ -10,6 +10,7 @@ os.environ["SF_ORACLE_DB_PATH"] = str(Path(_TMP) / "o.db")
 os.environ["SF_SKIP_SEED"] = "1"          # tests build their own fixtures
 os.environ["LLM_PROVIDER"] = "offline_sim"  # suite is deterministic; Gemma tests switch provider explicitly
 os.environ["SF_INTEL_ROLE_TOKEN"] = ""
+os.environ["POLICY_MODE"] = "practice"
 
 from config.settings import settings  # noqa: E402
 

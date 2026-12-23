@@ -54,7 +54,7 @@ def read(filename: str, data: bytes) -> dict:
     elif name.endswith(".txt"):
         text = data.decode("utf-8", "replace")
     else:
-        raise ValueError("Kural can read PDF and text files for now. For a photo, type the numbers in.")
+        raise ValueError("Saarathi can read PDF and text files for now. For a photo, type the numbers in.")
     out = {}
     for key, rx in _READ.items():
         m = re.search(rf"\b{rx}\s*[:\-]?\s*([A-Z0-9][A-Z0-9 \-]{{4,24}})(?=\s*$|\s*[\n,;])", text, re.I | re.M)

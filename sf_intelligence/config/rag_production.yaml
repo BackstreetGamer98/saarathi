@@ -1,0 +1,32 @@
+retrieval:
+  qdrant_collection: "sf_intelligence_v2_1024"
+  top_k: 5
+  dense_weight: 0.65
+  sparse_weight: 0.35
+
+confidence_gate:
+  threshold: 0.75   # >= this: Verified Policy Match
+  low_floor: 0.45   # below this: no match, escalate without answering; between: answer + caution banner + SME ticket
+  dedup_similarity: 0.92
+  short_query_cap: 0.72
+
+security:
+  dynamic_block_threshold: 0.90
+  persona: "enterprise"
+  rate_limit_per_min: 30
+
+cache:
+  l1_ttl_seconds: 86400
+  l2_ttl_seconds: 43200
+  l2_similarity_threshold: 0.94
+  l2_max_entries: 5000
+  l4_embedding_ttl_seconds: 604800
+
+llm:
+  tiers:
+    fast: "sf-fast"
+    standard: "sf-standard"
+    complex: "sf-complex"
+  temperature: 0.1
+  max_tokens: 1200
+  complex_max_tokens: 2500

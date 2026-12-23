@@ -1,19 +1,23 @@
-# Kural
+# Saarathi
+
+The product is called Saarathi (in full, Sundaram Saarathi). It was called Kural before, and the folder, the `kural/` code, `KURAL_` settings and Docker names still use the old name. Use Saarathi in anything people see.
 
 Loan assistant for Sundaram Finance, demo version. README.md explains what it does and how to show it.
 
 ## Run
-- "Run Kural" means: start `./start.sh` in the background from this folder, wait until http://localhost:8600/api/setup answers (the first run installs packages and can take several minutes), then open http://localhost:8600.
-- If port 8600 is in use, check whether Kural is already running before starting another.
+- "Run Saarathi" (or "Run Kural") means: start `./start.sh` in the background from this folder, wait until http://localhost:8600/api/setup answers (the first run installs packages and can take several minutes), then open http://localhost:8600.
+- If port 8600 is in use, check whether Saarathi is already running before starting another.
 - If it fails, read the output, fix the cause and start it again.
-- Test: `.venv/bin/python -m pytest -q` (use `tests/kural` for Kural's own tests).
+- Test: `.venv/bin/python -m pytest -q` (use `tests/kural` for Saarathi's own tests).
 
 ## Where things are
 - `kural/service.py` the loan's rules; `kural/extract.py` understanding speech; `kural/english.py` names in English letters; `web/` the screens.
 - `policy_brain/taxonomy.json` policy categories and their names; `policy_brain/ontology.py` connects rules to them. It explains only: no limit, decision or signature may depend on it.
+- `sf_intelligence/` SF Intelligence, run in Docker by `start.sh` (port 8610); `kural/intelligence.py` is the only way in. Its tests: `tests/intelligence/run.sh`. The user's original one is on port 8000: never stop or change it.
 - `engine/`, `workflow/`, `rl_core/`, `registry/` came from SF Decision Command. Change them only when there is no other way.
 
 ## Rules
+- No circular is never a pass: keep `not_covered` in `service.py` in every loan check and decision.
 - Everything on screen is in English. Tamil, Telugu and Hindi are only listened to and read aloud.
 - Laptop and PC only. No phone layout.
 - Look: plain, white and grey, one blue, lots of space, one main button per screen.

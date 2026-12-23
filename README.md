@@ -1,10 +1,10 @@
-# Kural
+# Sundaram Saarathi
 
-Kural listens to a loan conversation in Tamil, Telugu, Hindi or English, fills the form in English, checks policy as it goes, and lets people decide. This version handles **used commercial vehicle loans**, from the first conversation to the release step. It is a demo: every customer, circular, credit score and past case in it is made up.
+Saarathi listens to a loan conversation in Tamil, Telugu, Hindi or English, fills the form in English, checks policy as it goes, and lets people decide. This version handles **used commercial vehicle loans**, from the first conversation to the release step. It is a demo: every customer, circular, credit score and past case in it is made up.
 
 ## Start it
 
-In Claude Code, open this folder and say **Run Kural**. Or double-click **Start Kural.command**, or run `./start.sh` in Terminal and open http://localhost:8600. The first start takes a few minutes. The page works only while Kural is running; in Terminal, stop it with Control-C. To start again with no cases, stop Kural and delete everything inside `data/`.
+In Claude Code, open this folder and say **Run Saarathi**. Or double-click **Start Saarathi.command**, or run `./start.sh` in Terminal and open http://localhost:8600. The first start takes a few minutes. The page works only while Saarathi is running; in Terminal, stop it with Control-C. To start again with no cases, stop Saarathi and delete everything inside `data/`. That keeps the circulars; to reset those too, run `docker volume rm $(docker volume ls -q --filter name=^kural-intelligence_)` after `docker rm $(docker ps -aq --filter label=com.docker.compose.project=kural-intelligence)`.
 
 To use the microphone, run `./start.sh --voice` once. It installs speech reading that runs on this Mac; the model (about 1.6 GB) downloads the first time you speak.
 
@@ -17,7 +17,9 @@ To use the microphone, run `./start.sh --voice` once. It installs speech reading
 5. **Field officer:** open the case and read the terms aloud.
 6. **CPC head:** try *Practice papers with a mistake*. The chassis number differs by two swapped digits, and the release stays locked.
 7. **Policy map:** open it from the top of any screen after signing in. Choose *Loan to value* to see its rule, who approves more, and what it is worked out from. Each case also has *Why these rules apply*.
-8. **Plug-in:** from the first page, open the new and old loan systems. On the old one, click a line in the panel and then its box; Kural remembers it.
+8. **Ask about policy:** also at the top. Ask *What is the highest loan to value for a used truck?*, then the same for a tractor. No circular covers tractors, so the second goes to the policy expert.
+9. **Policy expert:** answer that question, add a circular, or see blocked attempts.
+10. **Plug-in:** from the first page, open the new and old loan systems. On the old one, click a line in the panel and then its box; Saarathi remembers it.
 
 ## Settings
 
@@ -26,20 +28,32 @@ They are in `.env`. Restart after changing one.
 | Setting | Choices |
 |---|---|
 | `KURAL_BRAIN` | `offline` (default), `claude` for the demo, `onprem` for the company's own model |
-| `POLICY_MODE` | `practice` (made-up circulars) or `sf_intelligence` (your running SF Intelligence) |
+| `POLICY_MODE` | `auto` (default: the SF Intelligence inside Saarathi if Docker is running), `practice` (made-up circulars, no Docker), `built_in`, or `sf_intelligence` (a separate one) |
+| `OPENROUTER_API_KEY` | Empty (default): policy answers are quoted from the circulars. With a key, an AI model writes them, after names it recognises and numbers are hidden |
 
 An AI model only suggests values for empty fields. Names, phone and ID numbers are hidden first. It cannot spot the name of someone other than the customer, so use made-up customers with Claude.
 
+## SF Intelligence inside Saarathi
+
+`sf_intelligence/` is all of SF Intelligence: circular search, questions with sources, uploads, expert review and the security checks. `./start.sh` starts and stops it with Saarathi, in Docker, with its own databases. It answers only Saarathi, using keys kept in `data/sf_intelligence.env`. Your original SF Intelligence is separate and unchanged.
+
+- Without Docker, loans still work with the practice circulars, but the policy questions, search and expert screens are off.
+- Once it has been used, Saarathi does not go back to the practice circulars by itself. If it is not running, no loan passes and every approval needs two signatures.
+- If no circular sets a limit for a loan, Saarathi says which one is missing. That is never a pass.
+- A new circular with a limit changes loan checks within about 20 seconds of being read. The policy expert adds circulars but can't approve loans.
+
+Test it with `tests/intelligence/run.sh`, which uses a throwaway copy.
+
 ## Policy categories and connections
 
-`policy_brain/taxonomy.json` holds the categories (loans, vehicles, borrowers, rule topics, papers, approvers), their other names, and the fixed connections. `policy_brain/ontology.py` connects each circular rule to them. To teach Kural a new word, add it to `names` and restart; a wrong edit stops the start and says what to fix. Rules it can't place are shown as *Not sorted yet*. This part only explains: it never changes a limit, a decision or who must sign.
+`policy_brain/taxonomy.json` holds the categories (loans, vehicles, borrowers, rule topics, papers, approvers), their other names, and the fixed connections. `policy_brain/ontology.py` connects each circular rule to them. To teach Saarathi a new word, add it to `names` and restart; a wrong edit stops the start and says what to fix. Rules it can't place are shown as *Not sorted yet*. This part only explains: it never changes a limit, a decision or who must sign.
 
 ## Rules the code enforces
 
 - The screen is always in English. Customers may speak Tamil, Telugu or Hindi, or have it typed in English letters. Names are written in English letters, and the officer checks the spelling.
 - No listening before the customer agrees. If they say no, their recording is not kept.
 - The recording and running transcript are encrypted. The transcript is deleted when the case is sent; only the form values stay.
-- Kural never approves a loan. A decision outside policy needs the credit manager and the senior head.
+- Saarathi never approves a loan. A decision outside policy needs the credit manager and the senior head.
 - Money cannot be released until the terms are read, the papers match and the checklist is done, by someone who did not send or approve the loan.
 - The plug-in fills boxes. It never presses Save.
 

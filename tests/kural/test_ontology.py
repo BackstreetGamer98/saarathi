@@ -108,5 +108,5 @@ def test_policy_map_needs_sign_in(web):  # noqa: F811
     web.cookies.clear()
     assert web.get("/api/policy-map").status_code == 401
     m = as_(web, "meera").get("/api/policy-map").json()
-    assert len(m["rules"]) == 5 and m["policy_source"] == "circulars"
+    assert len(m["rules"]) == 8 and m["policy_source"] == "circulars"
     assert web.get("/map").status_code == 200

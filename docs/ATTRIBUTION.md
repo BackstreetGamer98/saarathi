@@ -1,7 +1,8 @@
 # Where the copied code came from
 
-| In Kural | From | Licence |
+| In Saarathi | From | Licence |
 |---|---|---|
 | `engine/`, `workflow/`, `registry/`, `rl_core/`, `connectors/`, `ingestion/`, `brain/`, `config/`, `seed/`, `proxy/`, `static/`, `tests/test_scrutiny_suite.py` | SF_Decision_Command | Your own project |
 | `policy_brain/classifier.py` | SF Intelligence, `core/policy_bridge.py` and `core/rag_engine.py` | Your own project |
+| `sf_intelligence/`, `tests/intelligence/test_policy_bridge.py`, `tests/intelligence/test_redteam_exploits.py` | SF Intelligence, changed to run inside Saarathi. Its two web pages were replaced by Saarathi's `web/ask` and `web/expert` | Your own project |
 | `kural/_detect.py` | Venus, `src/venus/redact/detect.py`; Venus is built on Freefall | MIT, see `docs/FREEFALL_LICENSE` |
