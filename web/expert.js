@@ -11,7 +11,7 @@ const load = async () => { d = await api('/brain/review'); };
 const tab = () => TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'questions';
 function draw() {
   const t = tab(), n = { questions: d.tickets.length, blocked: d.incidents.length };
-  $('#tabs').replaceChildren(...Object.entries(TABS).map(([k, label]) => h('a', { className: 'row', href: '#' + k, style: k === t ? 'background:#eaf2fc' : '', 'aria-current': k === t && 'page' }, label, n[k] > 0 && h('span', { className: 'soft small' }, String(n[k])))));
+  $('#tabs').replaceChildren(...Object.entries(TABS).map(([k, label]) => h('a', { className: 'row' + (k === t ? ' on' : ''), href: '#' + k, 'aria-current': k === t && 'page' }, label, n[k] > 0 && h('span', { className: 'soft small' }, String(n[k])))));
   $('#page').replaceChildren(h('h2', {}, TABS[t]), ...[PAGES[t]()].flat());
   clearTimeout(timer);
   if (t === 'circulars' && d.documents.some(x => ['QUEUED', 'PROCESSING'].includes(x.ingest_status))) timer = setTimeout(go(async () => { await load(); if (tab() === 'circulars') draw(); }), 2000);

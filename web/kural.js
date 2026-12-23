@@ -48,10 +48,6 @@ export function checkDetails(k, who) {
   return h('div', { className: 'stack' }, k.action && h('div', { className: 'note' }, h('p', { className: checkState(k)[1] }, h('strong', {}, checkState(k)[0])), h('p', {}, `${k.action}. ${who(k.decided_by)}${k.second ? ` and ${who(k.second)}` : ''}.`), k.accepted && h('p', {}, `Accepted value: ${money(k.accepted)}`), k.reason && h('p', { className: 'soft' }, k.reason)), meter(k.result),
     h('div', { className: 'list' }, k.fields.filter(f => k.data[f.key] !== '').map(f => h('div', { className: 'row' }, f.label, h('span', { className: 'v' }, f.kind === 'money' ? money(k.data[f.key]) : String(k.data[f.key]))))));
 }
-export function found(E) {
-  if (!E.files.length) return null;
-  return h('div', { className: 'list' }, E.rows.map(r => h('div', { className: 'row small' }, h('span', {}, h('span', { className: r.ok ? 'ok' : 'warn' }, r.ok ? '● ' : '▲ '), r.what), h('span', { className: 'v ' + (r.ok ? 'soft' : 'warn') }, r.ok ? 'Paper and form agree' : `Paper: ${r.paper}, form: ${r.form}`))), E.facts.map(f => h('div', { className: 'row small' }, h('span', {}, h('span', { className: f.ok ? 'soft' : 'warn' }, f.ok ? '○ ' : '▲ '), f.what), h('span', { className: 'v ' + (f.ok ? '' : 'warn') }, f.value))));
-}
 export function why(w) {
   const rule = r => h('div', { className: 'row', style: 'display:block' },
     r.path.length > 0 && h('p', {}, r.path.flatMap((p, i) => [i > 0 && h('span', { className: 'soft' }, ' → '), h('a', { href: '/map#' + p.id }, p.label)])),
@@ -145,12 +141,18 @@ export async function header(allowed) {
   if (!user || (allowed && !allowed.includes(user.role))) { location.href = '/'; return new Promise(() => {}); }
   { const s = await api('/setup'); crew = s.users; WORDS = s.words; speech = s.speech; LANG = s.languages; TAG = s.speech_tags; } me = user;
   const here = PAGES.find(p => p[0] === location.pathname), icon = d => { const s = h('span', { style: 'display:contents' }); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`; return s; };
-  const side = h('nav', { className: 'side', 'aria-label': 'Pages' }, h('a', { className: 'brand', href: '/' }, h('img', { src: '/web/icon.svg', alt: '' }), 'Saarathi'),
-    PAGES.filter(p => !p[2] || p[2].includes(user.role)).sort((a, b) => 2 * ((b[0] === '/today') - (a[0] === '/today')) + (b[0] === (HOME[user.role] || '/desk')) - (a[0] === (HOME[user.role] || '/desk'))).map(([href, text, , d]) => h('a', { className: 'go' + (location.pathname === href ? ' on' : ''), href, 'aria-current': location.pathname === href && 'page' }, icon(d), text)),
-    h('button', { className: 'go', id: 'guide', style: 'margin-top:auto;width:100%', 'aria-pressed': String(localStorage.guide === '1'), onclick: () => import('/web/guide.js').then(g => g.toggle()) }, icon(I('M5 3l14 8-6 2-3 6z')), 'Show me how'),
-    h('div', { className: 'me' }, face(user.name), h('span', {}, h('strong', {}, user.name), h('br'), h('span', { className: 'soft', style: 'font-size:13px' }, user.title), h('br'), h('a', { href: '/' }, 'Switch person'))));
-  document.body.classList.add('in');
-  document.body.prepend(side, here && here[4] ? h('header', { className: 'topbar', id: 'topbar' }, h('h1', {}, here[1]), h('p', {}, here[4])) : '');
+  const mine = PAGES.filter(p => !p[2] || p[2].includes(user.role)).sort((a, b) => 2 * ((b[0] === '/today') - (a[0] === '/today')) + (b[0] === (HOME[user.role] || '/desk')) - (a[0] === (HOME[user.role] || '/desk')));
+  const first = mine.length > (innerWidth < 1300 ? 4 : 6) ? mine.slice(0, 4) : mine, rest = mine.slice(first.length), tucked = rest.find(p => p[0] === location.pathname);  // the pages used most stay in sight, the others are under More
+  const link = ([href, text, , d], withIcon) => h('a', { className: 'go' + (location.pathname === href ? ' on' : ''), href, 'aria-current': location.pathname === href && 'page' }, withIcon && icon(d), text);
+  const more = rest.length > 0 && h('details', { className: 'more' }, h('summary', { className: 'go' + (tucked ? ' on' : '') }, tucked ? tucked[1] : 'More'), h('div', { className: 'menu' }, rest.map(p => link(p, true))));
+  if (more) { addEventListener('click', e => more.contains(e.target) || (more.open = false)); more.addEventListener('keydown', e => { if (e.key === 'Escape') { more.open = false; more.firstChild.focus(); } }); }
+  const light = h('i'), online = h('span', {}, 'Connecting');
+  const bar = h('header', { className: 'head' }, h('div', {}, h('a', { className: 'brand', href: '/' }, h('img', { src: '/web/icon.svg', alt: '' }), h('span', {}, 'Sundaram Saarathi', h('small', {}, light, online))),
+    h('nav', { className: 'tabs', 'aria-label': 'Pages' }, first.map(p => link(p)), more),
+    h('div', { className: 'who-am' }, h('button', { id: 'guide', 'aria-pressed': String(localStorage.guide === '1'), onclick: () => import('/web/guide.js').then(g => g.toggle()) }, icon(I('M5 3l14 8-6 2-3 6z')), 'Show me how'),
+      h('div', { className: 'me' }, face(user.name), h('span', {}, h('strong', {}, user.name), h('br'), h('small', {}, user.title))), h('a', { href: '/', className: 'small', title: 'Choose another person' }, 'Switch person'))));
+  api('/brain').then(b => { light.className = b.running ? 'on' : 'off'; online.textContent = b.running ? 'Policy service online' : 'Practice circulars'; }, () => { light.className = 'off'; online.textContent = 'Policy service unknown'; });
+  document.body.prepend(bar, here && here[4] ? h('header', { className: 'topbar', id: 'topbar' }, h('h1', {}, here[1]), h('p', {}, here[4])) : '');
   if (localStorage.guide === '1') import('/web/guide.js').then(g => g.start());
   import('/web/remind.js');
   return user;
@@ -183,7 +185,7 @@ export const sec = (title, side, open, ...kids) => h('details', { className: 'se
 export const path = (steps, state) => h('ol', { className: 'path' }, steps.map(s => { const u = holder(s.role); return h('li', { className: state != null && s.when.includes(state) ? 'now' : '' }, face(u.name), h('span', {}, h('strong', {}, s.role === me.role ? `${u.name} (you)` : u.name), h('span', { className: 'soft' }, `, ${low(u.title)}`), h('br'), h('span', { className: 'small' }, s.do + '.'))); }));
 export function locked(k, asker, why) {
   const u = holder(asker), mine = asker === me.role;
-  return h('div', { className: 'stack' }, h('div', { className: 'note' }, h('p', { style: 'font-size:19px;font-weight:500' }, why || (mine ? 'This can’t be started now.' : `Only ${u.name} can start this.`)), h('p', { className: 'soft', style: 'margin-top:6px' }, mine ? 'It opens by itself when the earlier step is finished.' : `${u.name} is the ${low(u.title)}. Different people ask, decide and pay, so that nobody can do it all alone.${k.path.some(s => s.role === me.role) ? ' It comes to you when it is your turn.' : ''}`),
+  return h('div', { className: 'stack' }, h('div', { className: 'note' }, h('p', { style: 'font-size:15.5px;font-weight:600' }, why || (mine ? 'This can’t be started now.' : `Only ${u.name} can start this.`)), h('p', { className: 'soft', style: 'margin-top:6px' }, mine ? 'It opens by itself when the earlier step is finished.' : `${u.name} is the ${low(u.title)}. Different people ask, decide and pay, so that nobody can do it all alone.${k.path.some(s => s.role === me.role) ? ' It comes to you when it is your turn.' : ''}`),
     !mine && !why && h('button', { style: 'padding-left:0', onclick: go(() => become(u, location.pathname + location.hash)) }, `Continue as ${u.name}`)), h('div', {}, h('h2', {}, 'How it goes'), path(k.path)));
 }
 export const mine = (s, key) => s.turn.some(t => t.role === me.role && t.check === key) ? '1' : null;  // marks a row as this person's own step, for the guide
@@ -191,7 +193,11 @@ export const about = k => k.about ? h('p', { className: 'soft', style: 'margin:-
 // The list on the left: your turn first, then with others, then finished.
 export function grouped(box, rows, empty) {
   const G = [['Your turn', rows.filter(r => r.mine)], ['With someone else', rows.filter(r => !r.mine && !r.over)], ['Finished', rows.filter(r => !r.mine && r.over)]].filter(g => g[1].length);
-  box.className = ''; box.replaceChildren(...(G.length ? G.flatMap(([t, rs]) => [h('p', { className: 'group' }, t, h('span', {}, String(rs.length))), h('div', { className: 'list' }, rs.map(r => r.el))]) : [h('p', { className: 'note soft' }, empty)]));
+  const old = box.querySelector('.rows'), at = old?.scrollTop, seek = box.querySelector('input') || h('input', { placeholder: 'Search this list', 'aria-label': 'Search this list' });
+  const sift = () => { const q = seek.value.trim().toLowerCase(); box.querySelectorAll('.rows .list').forEach(l => { let n = 0; [...l.children].forEach(r => { r.hidden = !r.innerText.toLowerCase().includes(q) && !r.textContent.toLowerCase().includes(q); n += !r.hidden; }); l.hidden = l.previousSibling.hidden = !n; }); };
+  seek.oninput = sift; const typing = document.activeElement === seek, body = h('div', { className: 'rows' });
+  box.className = 'side-list'; box.replaceChildren(...(rows.length > 5 ? [h('div', { className: 'seek' }, seek)] : []), body); body.append(...(G.length ? G.flatMap(([t, rs]) => [h('p', { className: 'group' }, t, h('span', {}, String(rs.length))), h('div', { className: 'list' }, rs.map(r => r.el))]) : [h('p', { className: 'soft', style: 'padding:16px' }, empty)]));
+  sift(); if (at) body.scrollTop = at; if (typing) seek.focus();
 }
 export const empty = (title, text) => h('div', { className: 'empty' }, h('strong', {}, title), text);
 let WORDS = {};

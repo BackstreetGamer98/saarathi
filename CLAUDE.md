@@ -17,6 +17,7 @@ Loan assistant for Sundaram Finance, demo version. README.md explains what it do
 - `kural/recovery.py` the collections steps and fair-treatment rules; never move a rule from `basics` there to something that can be signed away.
 - `kural/projects.py` builder projects and their sums; `kural/project_desk.py` who does what, stopping and restarting. Home loans link to a project in `property_desk.py`.
 - `kural/dealers.py` dealers and their sums; `kural/dealer_desk.py` who does what. `kural/signoff.py` the signing steps shared by projects and dealers, and `web/items.js` their screens.
+- `kural/documents.py` reads a customer's documents (PDF, Office, photos through Tesseract) and gives the page and line of every figure; an empty answer is better than a wrong one, so add a sample to `tests/kural/paper_samples.py` with every change. `kural/match.py` compares them with the form and the circulars: no line may quote a circular unless the sentence is really in it, and a rule that can't be shown is never a match. `web/documents.js` is their screen. Files are never kept, and ID numbers are hidden.
 - `kural/evidence.py` customer papers and visit notes: they fill empty boxes and point out differences, and never change a confirmed value. `kural/overview.py` the overview, history and what-if: it only shows things. `kural/custom.py` requests set up on screen: a rule with no circular is never a pass, and the senior head turns each one on.
 - `kural/mixed.py` which language a sentence is in, and spoken notes in English; `kural/asking.py` answers about one record, from the record only, and it must never act; `kural/today.py` what needs one person; `web/guide.js` the pointer: only the customer or loan this person opened (it never picks one), only this person's own steps (`data-mine`), and it never clicks; add a step there when a screen gets a new button, and `web/remind.js`.
 - `kural/explain.py` the plain words on every record. It only describes; when a step or request is added, add its sentence there.
@@ -29,7 +30,7 @@ Loan assistant for Sundaram Finance, demo version. README.md explains what it do
 - No circular is never a pass: keep `not_covered` in `service.py` in every loan check and decision.
 - Everything on screen is in English. Tamil, Telugu and Hindi are only listened to and read aloud.
 - Laptop and PC only. No phone layout.
-- Look: like an Apple app. White and grey, one blue, large titles, lots of space, one main button per screen. Shared parts are in `web/kural.css` and `web/kural.js`.
+- Look: like SF Decision Command. Navy (`--accent`) on slate, white cards with a thin border, pages as pill tabs in the top bar (the rest under More), customers in one card on the left, numbered steps, tables with a grey heading, small bordered pills for status, the guide in an amber bar. One navy button per screen. Shared parts are in `web/kural.css` and `web/kural.js`; use their colours, never a new one in a page.
 - A field officer must understand every screen. Each record starts with its story: what is happening, whose turn it is, what comes next. Every row opens; if it is someone else's job, say whose and why. Never switch a row off without a reason.
 - Made-up customers and circulars only.
 - Never let software approve a loan, skip consent, or release money without the checks in `service.py`.

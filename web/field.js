@@ -1,5 +1,6 @@
-import { $, h, api, toast, go, show, meter, speak, header, MARK, money, found, story, numbers, road, sec, words, record, pickLanguage, visitNote } from '/web/kural.js';
-await header(['officer']);
+import { $, h, api, toast, go, show, meter, speak, header, MARK, money, story, numbers, road, sec, words, record, pickLanguage, visitNote } from '/web/kural.js';
+import { documents, documentPart, policyMatch, matchTitle } from '/web/documents.js';
+const user = await header(['officer']);
 const setup = await api('/setup'), app = $('#app');
 let s = null, heard = '', editing = null, playing = false, mic = null;
 const url = p => `/sessions/${s.id}${p}`;
@@ -52,7 +53,7 @@ function talk(changed = []) {
   const unsure = s.fields.some(f => f.state === 'amber' && f.heard == null);
   const left_ = h('section', { className: 'stack stay' }, h('h1', {}, s.loan),
     !listening && h('p', { className: 'soft' }, 'Saarathi is not listening. Click each line to fill it in.'),
-    listening && s.next.text && h('div', {}, h('p', { className: 'soft small' }, 'Ask the customer'), h('p', { style: 'font-size:24px;line-height:1.3;letter-spacing:-.02em;font-weight:500;margin-top:4px' }, s.next.text), h('div', { className: 'bar' }, h('button', { style: 'padding-left:0', onclick: () => speak(s.next.say, setup.speech_tags[s.language]) }, 'Read it aloud in'), pickLanguage(s.language, go(async v => { s = await api(url('/language'), { language: v }); talk(); }), 'Read aloud in'), s.mixes.length > 1 && h('span', { className: 'soft small' }, `The customer speaks ${s.mixes.join(' and ')}.`))),
+    listening && s.next.text && h('div', {}, h('p', { className: 'soft small' }, 'Ask the customer'), h('p', { style: 'font-size:19px;line-height:1.35;letter-spacing:-.012em;font-weight:600;margin-top:4px' }, s.next.text), h('div', { className: 'bar' }, h('button', { style: 'padding-left:0', onclick: () => speak(s.next.say, setup.speech_tags[s.language]) }, 'Read it aloud in'), pickLanguage(s.language, go(async v => { s = await api(url('/language'), { language: v }); talk(); }), 'Read aloud in'), s.mixes.length > 1 && h('span', { className: 'soft small' }, `The customer speaks ${s.mixes.join(' and ')}.`))),
     listening && heard && h('p', { className: 'note small', role: 'status' }, heard),
     listening && h('div', { className: 'bar', style: 'flex-wrap:nowrap' }, box, h('button', { onclick: hear }, 'Add')),
     listening && h('div', { className: 'bar' }, setup.speech && h('button', { className: 'quiet', onclick: go(listen) }, mic ? '● Listening. Click to stop' : 'Listen'), !mic && s.next.key && h('button', { className: 'quiet', onclick: go(play) }, playing ? 'Stop' : `Play a practice conversation in ${setup.languages[s.language]}`)),
@@ -61,13 +62,14 @@ function talk(changed = []) {
     h('div', { className: 'bar', style: 'justify-content:space-between' }, h('span', { className: 'soft small', style: 'max-width:200px' }, unsure ? 'Orange lines need your check. Click a line to change it.' : 'Click a line to change it.'), unsure ? h('button', { className: 'main', onclick: go(confirmAll) }, 'Confirm what I have checked')
       : h('button', { className: 'main', disabled: !ready, onclick: go(async () => { const r = await api(url('/send'), {}); toast(`Sent. Case ${r.case_id}. Now check the customer's identity.`); await caseScreen(r.case_id); }) }, ready ? 'Send to credit manager' : left ? `${left} still to fill in` : 'Add the credit score')));
   const at = scrollY, first = app.dataset.on !== s.id; app.dataset.on = s.id;
-  draw(h('div', { style: 'background:#fff;border-radius:22px;margin-bottom:28px' }, way(ready && !unsure ? 3 : 2)), h('div', { className: 'half' }, left_, right)); if (!first) scrollTo(0, at);
+  draw(h('div', { style: 'margin-bottom:22px' }, way(ready && !unsure ? 3 : 2)), h('div', { className: 'half' }, left_, right)); if (!first) scrollTo(0, at);
   if (editing) $('[data-edit]')?.focus(); else if (typing) box.focus();
 }
 function papers() {
-  const E = s.evidence, file = h('input', { type: 'file', accept: '.pdf,.csv,.json,.xlsx,.docx,.txt', hidden: true, onchange: go(async () => { const f = new FormData(); f.append('paper', file.files[0]); got(await api(url('/paper'), f)); }) });
-  const got = r => { s = r.session; toast(r.filled.length ? `Filled from the paper: ${r.filled.join(', ')}. Check each one.` : 'Read. It is compared with the form.'); talk(); };
-  return sec("Customer's papers", E.files.length ? String(E.files.length) : 'Optional', E.files.length > 0, h('div', { className: 'stack' }, found(E), h('div', { className: 'bar' }, h('button', { className: 'quiet', onclick: () => file.click() }, 'Read a file'), file, h('button', { onclick: go(async () => got(await api(url('/practice-paper'), {}))) }, 'Practice paper'), h('button', { onclick: go(async () => got(await api(url('/practice-paper?good=false'), {}))) }, 'One that differs')), h('p', { className: 'soft small' }, 'Bank statement, salary slip or credit report. The file is read here and not kept.')));
+  const n = s.evidence.documents.length, had = new Set(s.fields.filter(f => f.value != null).map(f => f.key));
+  const show = r => { s = r.session || r; talk(s.fields.filter(f => f.value != null && !had.has(f.key)).map(f => f.key)); };
+  return h('div', { className: 'stack' }, sec("Customer's documents", n ? String(n) : 'Fills the form for you', true, documents(s.evidence, user, { base: url('/paper'), set: url('/practice-set'), done: show })),
+    n > 0 && sec('Documents against policy', matchTitle(s.match), s.match.bad > 0, policyMatch(s.match)));
 }
 function line(f, fresh) {
   const [m, c, t] = MARK[f.heard != null ? 'red' : f.state];
@@ -122,9 +124,10 @@ async function caseScreen(id) {
   const mine = c.checks.find(k => k.turn === 'officer'); let lang = T?.language;
   draw(h('div', { style: 'max-width:820px' }, h('button', { style: 'padding-left:0', onclick: go(home) }, '‹ All loans'), h('h1', {}, c.name), h('p', { className: 'soft', style: 'margin:4px 0 20px' }, `${c.session.loan} of ${money(c.asked.amount)}`), story(c.story, id),
     mine && h('div', { className: 'stack', style: 'margin-bottom:24px' }, h('p', { className: mine.key === 'file' ? 'warn' : '' }, mine.key === 'file' ? `The CPC team sent the file back: ${mine.reason}` : "The customer's identity must be checked before anyone can approve this loan."), h('div', {}, h('button', { className: c.stage === 'terms' ? 'quiet' : 'main', onclick: () => location.href = `/checks#${id}/${mine.key}` }, mine.key === 'file' ? 'See what to fix' : "Check the customer's identity"))),
-    ...(c.stage === 'terms' && T ? [h('h2', {}, 'Explain this to the customer'), h('p', { style: 'font-size:20px;line-height:1.6' }, T.en),
+    ...(c.stage === 'terms' && T ? [h('h2', {}, 'Explain this to the customer'), h('p', { style: 'font-size:17px;line-height:1.6' }, T.en),
       h('div', { className: 'bar gap' }, h('button', { className: 'quiet', onclick: () => speak(T[lang], setup.speech_tags[lang]) }, 'Read it aloud in'), pickLanguage(lang, v => lang = v, 'Read aloud in'), h('button', { className: 'main', onclick: go(async () => { await api(`/cases/${id}/heard`, { language: lang }); toast('Saved. The CPC team can now check the papers.'); await home(); }) }, 'The customer heard and understood'))]
       : [])), h('div', { style: 'max-width:820px;margin-top:32px' }, c.numbers.length > 0 && [h('h2', {}, c.sanction ? 'The approved loan in numbers' : 'This loan in numbers'), numbers(c.numbers), h('p', { className: 'soft small', style: 'margin:10px 4px 0' }, 'The black mark is the limit from the circulars.')], c.stage !== 'rejected' && c.sanction && h('p', { className: 'gap' }, h('a', { href: '/letter#' + id }, 'See the sanction letter'))));
+  app.append(h('div', { style: 'max-width:820px;margin-top:32px' }, documentPart(c, user, () => go(caseScreen)(id))));
   const note = visitNote(c, ['credit', 'senior'].includes(c.stage), fn => go(async () => { await fn(); await caseScreen(id); toast('Saved.'); })); if (note) app.append(h('div', { style: 'max-width:820px;margin-top:32px' }, note));
   words(app);
 }

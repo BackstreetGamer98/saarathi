@@ -116,7 +116,8 @@ All 32 are covered. `tests/kural/test_last_four.py` checks this against the cata
 | Part | How to show it |
 |---|---|
 | **Today** | The first page after choosing a person: what needs them, most urgent first. "Read it to me" says it aloud. One gentle reminder at a time appears later, at most two an hour, never at night or while a customer is talking |
-| **Show me how** | At the bottom left. It helps with the customer or loan you open, and only that one. It never picks for you: open another and it helps with that one instead. When your part is done it says who has the case next. A pointer shows the next thing to click and why. It never clicks, and never says which decision to take. No reminders appear while it is on |
+| **Documents against policy** | On every loan. Drop in PDFs, Word or Excel files, or photos (or click Practice documents). Saarathi reads the figures on this computer, works the loan out again from them, and compares every limit and every paper the circulars ask for. Each line opens to its proof: the document, page and line on the left, the circular and its exact sentence on the right. It only shows; people decide |
+| **Show me how** | At the top right. It explains in an amber bar under the page tabs, and helps with the customer or loan you open, and only that one. It never picks for you: open another and it helps with that one instead. When your part is done it says who has the case next. A pointer shows the next thing to click and why. It never clicks, and never says which decision to take. No reminders appear while it is on |
 | **Ask about this** | On every case, account, project, dealer and request. Type or speak, in English, Tamil, Telugu or Hindi. Answers come from the record itself, with no AI model. It can't approve or pay |
 | **Mixed languages** | A customer can switch language. After two sentences in a row in another one, the questions are read in it too. The officer can also choose |
 | **Spoken visit notes** | On a case, as Anitha or Karthik. English is written down as spoken. From the other languages only figures and warning signs are kept, in English. Nothing is saved until someone reads it |
@@ -210,6 +211,6 @@ Test it with `tests/intelligence/run.sh`, which uses a throwaway copy.
 - Sign-in has no passwords.
 - The payment, loan system, credit bureau and Oracle connections are stand-ins.
 - The suggested decision and similar cases come from computer-made data.
-- Photos of papers can't be read yet; PDFs and text files can.
+- Photos and scans of documents are read with Tesseract, which must be on the computer, and only in English. A blurred photo may give no figure. The document reader was tested on made-up papers, not on real ones. In the final check before the money goes out, only PDFs and text files can be read.
 - There is no offline mode and no Windows companion for desktop software yet. The screens are made for laptops and PCs, not phones.
 - A fluent speaker must check the Tamil, Telugu and Hindi that is read aloud. Compliance must check the consent wording, and how long recordings are kept.

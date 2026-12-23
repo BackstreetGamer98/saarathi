@@ -293,3 +293,18 @@ def test_every_loan_can_have_own_terms():
     for x in LOANS.values():
         for v in x.variants.values():
             assert "approve_modified" in [a.kind for a in get_app(v.app).candidate_actions], v.app
+
+
+def test_overview_never_calls_a_loan_inside_policy_by_mistake(web, monkeypatch):  # noqa: F811
+    from kural import overview
+    from kural import service as sv
+    good, big = ready(web), ready(web, loan_amount=1_190_000)
+    seen = lambda: {c["case_id"]: c["policy"] for c in as_(web, "karthik").get("/api/overview").json()["cases"]}
+    assert seen()[good] == "within" and seen()[big] == "outside"
+    v = web.get(f"/api/cases/{big}").json()["version"]
+    body = {"action": "APPROVE_AS_APPLIED", "version": v, "reason": "Long record"}
+    web.post(f"/api/cases/{big}/decide", json=body)
+    as_(web, "meera").post(f"/api/cases/{big}/decide", json=body)
+    assert seen()[big] == "outside"  # approved by two people, and still outside
+    monkeypatch.setattr(sv, "not_covered", lambda policy, needs: ["Credit score"])
+    assert seen()[good] == "uncovered" and overview

@@ -49,7 +49,7 @@ def overview() -> dict:
         outside = bool((res.get("rl") or {}).get("violations")) and x["stage"] in ("credit", "senior")
         why = ([f"Waiting {hours / 24:.0f} days"] if hours > WAIT_HOURS else []) + (["Outside policy"] if outside else []) + (["Large loan"] if x["amount"] >= 5_000_000 else [])
         urgency = 40 * min(1.5, hours / WAIT_HOURS) / 1.5 + 22 * min(1.0, x["amount"] ** 0.5 / 3500) + (20 if outside else 5)
-        rows.append({k: x[k] for k in ("case_id", "name", "loan", "amount", "stage", "waiting_for", "checks_left")} | {"turns": sorted(turns(x)), "hours": round(hours, 1), "late": hours > WAIT_HOURS, "why": why, "urgency": round(urgency, 1)})
+        rows.append({k: x[k] for k in ("case_id", "name", "loan", "amount", "stage", "waiting_for", "checks_left")} | {"policy": _policy(c, s, res), "turns": sorted(turns(x)), "hours": round(hours, 1), "late": hours > WAIT_HOURS, "why": why, "urgency": round(urgency, 1)})
     rows.sort(key=lambda r: -r["urgency"])
     target = ((_oracle().branch_mis("CHN001").get("monthly") or {}).get("disbursement_cr") or {}).get("target")
     waiting: dict[str, int] = {}
@@ -84,6 +84,16 @@ def waiting() -> dict[str, int]:
         for r in roles:
             n[r] = n.get(r, 0) + 1
     return n
+
+
+def _policy(c: dict, s: dict, res: dict) -> str:
+    """Whether the loan is inside every limit: the one approved, or before that the one asked for. A missing circular is never inside."""
+    v, given = sv.variant_of(s), ((c["committed"] or {}).get("downstream") or {}).get("sanction_letter_summary") or {}
+    if given.get("sanctioned_amount"):
+        s = {**s, "fields": {**s["fields"], "loan_amount": {"value": given["sanctioned_amount"]}, "tenure_months": {"value": given["tenure_months"]}}}
+    if not res.get("policy") or sv.not_covered(res["policy"], v.needs):
+        return "uncovered"
+    return "outside" if sv.breaches(sv.attributes(s), res["caps"]) else "within"
 
 
 def desk_parts(c: dict, s: dict) -> bool:

@@ -52,7 +52,7 @@ function missed() {
 function call() {
   if (!c.call) { key = null; return draw(); }
   const hour = h('input', { inputMode: 'numeric', value: new Date().getHours(), 'aria-label': 'Hour of the call (24-hour clock)' }), what = h('select', { 'aria-label': 'What happened' }, h('option', { value: '' }, 'Choose'), c.outcomes.map(o => h('option', {}, o))), W = c.call;
-  $('#case').replaceChildren(h('button', { style: 'padding-left:0', onclick: () => { key = null; draw(); } }, '‹ ' + c.name), h('h1', { style: 'margin-bottom:20px' }, 'Call the customer'), h('div', { className: 'stack' }, h('p', { style: 'font-size:20px;line-height:1.6' }, W.en),
+  $('#case').replaceChildren(h('button', { style: 'padding-left:0', onclick: () => { key = null; draw(); } }, '‹ ' + c.name), h('h1', { style: 'margin-bottom:20px' }, 'Call the customer'), h('div', { className: 'stack' }, h('p', { style: 'font-size:17px;line-height:1.6' }, W.en),
     h('div', {}, h('button', { className: 'quiet', onclick: () => speak(W[W.language], setup.speech_tags[W.language]) }, `Read it aloud${W.language === 'en' ? '' : ` in ${setup.languages[W.language]}`}`)),
     h('p', { className: 'soft' }, 'Speak only to the customer. If someone else answers, say nothing about the loan.'),
     h('div', { className: 'note', style: 'display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end' }, box('Hour of the call (24-hour clock)', hour), box('What happened', what)),
@@ -118,7 +118,7 @@ function sign(q, into) {
 }
 function tell(k, q, into) {
   const W = q.words, say = agreed => act(async () => { const r = await api(`/accounts/${open}/requests/${q.kind}/answer`, { rev: q.rev, agreed }); key = null; toast(!agreed ? 'Saved.' : ['close', 'settle', 'increase'].includes(q.kind) ? 'Saved. The CPC team records the payment.' : 'Saved. The account is up to date.'); return r; });
-  into.append(h('h2', { style: 'margin:0' }, 'Explain this to the customer'), h('p', { style: 'font-size:20px;line-height:1.6' }, W.en), h('div', { className: 'bar' }, h('button', { className: 'quiet', onclick: () => speak(W[W.language], setup.speech_tags[W.language]) }, `Read it aloud${W.language === 'en' ? '' : ` in ${setup.languages[W.language]}`}`), h('button', { className: 'main', onclick: say(true) }, k.answers[0]), h('button', { className: 'quiet', onclick: say(false) }, k.answers[1])));
+  into.append(h('h2', { style: 'margin:0' }, 'Explain this to the customer'), h('p', { style: 'font-size:17px;line-height:1.6' }, W.en), h('div', { className: 'bar' }, h('button', { className: 'quiet', onclick: () => speak(W[W.language], setup.speech_tags[W.language]) }, `Read it aloud${W.language === 'en' ? '' : ` in ${setup.languages[W.language]}`}`), h('button', { className: 'main', onclick: say(true) }, k.answers[0]), h('button', { className: 'quiet', onclick: say(false) }, k.answers[1])));
 }
 speechSynthesis.getVoices();
 await go(async () => { await list(); if (open) await pick(open, key); else $('#case').append(empty('Choose an account', 'It will show how the loan is going and what can be done.')); })();

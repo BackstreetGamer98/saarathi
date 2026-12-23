@@ -74,30 +74,30 @@ function show(who, steps) {
 }
 function point(target, who, say = '', choices = [], after = '') {
   if (!dot) return;
-  if (target !== at) { at?.classList.remove('shown'); at = target; if (at) { at.classList.add('shown'); const b = at.getBoundingClientRect(); if (b.top < 90 || b.bottom > innerHeight - 60) at.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } }
+  if (target !== at) { at?.classList.remove('shown'); at = target; if (at) { at.classList.add('shown'); const b = at.getBoundingClientRect(); if (b.top < 150 || b.bottom > innerHeight - 60) at.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } }
   dot.hidden = !at; const key = JSON.stringify([who?.id, say, choices.map(c => c[0]), after]);
-  if (tip.dataset.key !== key) { tip.dataset.key = key; tip.replaceChildren(...[who && h('p', { className: 'who' }, 'Helping with ', h('strong', {}, who.name), /^(CASE|Q)-/.test(who.id) && h('span', {}, h('br'), who.about && `${who.about}. `, who.id)), h('p', {}, say, after && ` ${after}`), ...choices.map(([t, f]) => h('button', { className: 'pick', onclick: f }, t)), h('button', { onclick: stop }, 'Stop showing me')].filter(Boolean)); }
+  if (tip.dataset.key !== key) { tip.dataset.key = key; tip.replaceChildren(h('div', {}, ...[who && h('p', { className: 'who' }, 'Helping with ', h('strong', {}, who.name), /^(CASE|Q)-/.test(who.id) && h('span', {}, h('br'), who.about && `${who.about}. `, who.id)), h('p', { className: 'say' }, say, after && ` ${after}`), ...choices.map(([t, f]) => h('button', { className: 'pick', onclick: f }, t)), h('button', { onclick: stop }, 'Stop showing me')].filter(Boolean))); }
   place();
 }
 function place() {
   if (!at || !dot) return; if (!at.isConnected) return void step();
   const b = at.getBoundingClientRect(), x = Math.min(b.left + Math.min(b.width * .5, 220), innerWidth - 60), y = b.top + Math.min(b.height * .62, 60);
-  dot.style.transform = `translate(${x}px,${y}px)`;  // the words stay in the sidebar, where they never cover anything
+  dot.style.transform = `translate(${x}px,${y}px)`;  // the words stay in the bar at the top, where they never cover anything
 }
 const later = () => { clearTimeout(wait); wait = setTimeout(() => busy ? later() : step(), 250); };
 const chose = e => { const r = e.target.closest?.('[role=radiogroup]'); if (r) touched = r; later(); };
 export const on = () => !!dot;
 export function start() {
   if (dot) return;
-  dot = h('div', { id: 'dot', 'aria-hidden': 'true', hidden: true }); dot.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 2l16 10.5-7.2 1.4L9.2 21z" fill="#0066cc" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  dot = h('div', { id: 'dot', 'aria-hidden': 'true', hidden: true }); dot.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 2l16 10.5-7.2 1.4L9.2 21z" fill="#d97706" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
   tip = h('div', { id: 'tip', role: 'status' });
-  document.body.append(dot); $('#guide').before(tip); $('#guide').style.marginTop = '10px'; localStorage.guide = '1'; $('#guide').setAttribute('aria-pressed', 'true'); $('#remind')?.remove();
+  document.body.append(dot); $('.head').after(tip); localStorage.guide = '1'; $('#guide').setAttribute('aria-pressed', 'true'); $('#remind')?.remove();
   watch = new MutationObserver(ms => { if (!ms.every(m => dot?.contains(m.target) || tip?.contains(m.target) || m.target === $('#guide'))) later(); });
   watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'disabled', 'hidden'] });
   addEventListener('scroll', place, true); addEventListener('resize', place); addEventListener('change', chose); addEventListener('hashchange', later); later();
 }
 export function stop() {
   watch?.disconnect(); clearTimeout(wait); removeEventListener('scroll', place, true); removeEventListener('resize', place); removeEventListener('change', chose); removeEventListener('hashchange', later); at?.classList.remove('shown');
-  dot?.remove(); tip?.remove(); dot = tip = at = null; set(null); localStorage.guide = '0'; $('#guide').style.marginTop = 'auto'; $('#guide').setAttribute('aria-pressed', 'false');
+  dot?.remove(); tip?.remove(); dot = tip = at = null; set(null); localStorage.guide = '0'; $('#guide').setAttribute('aria-pressed', 'false');
 }
 export const toggle = () => dot ? stop() : start();

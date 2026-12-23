@@ -1,6 +1,7 @@
 import { $, h, api, toast, go, money, meter, header, checkState, checkDetails, PEOPLE, story, words, grouped, empty, about, mine as own } from '/web/kural.js';
 const user = await header(['legal', 'technical', 'officer', 'cpc']), setup = await api('/setup');
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;
+import { documentPart } from '/web/documents.js';
 let [open, key] = location.hash.slice(1).split('/'), c = null;
 const mine = x => x.waiting_for.includes(user.role);
 async function list() {
@@ -20,7 +21,7 @@ function draw() {
   $('#case').replaceChildren(...[h('h1', {}, c.name), h('p', { className: 'soft', style: 'margin:4px 0 20px' }, `${c.session.loan}, ${c.case_id}`), story(c.story, c.case_id),
     h('div', { className: 'list' }, ...[['Property', f('property_kind')], ['Value given by the customer', money(f('asset_value'))], ['Loan asked for', money(f('loan_amount'))]].filter(x => x[1]).map(([a, b]) => h('div', { className: 'row' }, a, h('span', { className: 'v' }, b)))),
     c.project && h('p', { className: 'note ' + (c.project_problem ? 'bad' : 'soft'), style: 'margin-top:16px' }, c.project_problem || `Part of the project ${c.project}. Its building work is certified on the project.`), user.role === 'legal' && c.can_link && link(),
-    h('h2', { className: 'gap' }, 'Checks'),
+    h('div', { className: 'gap' }, documentPart(c, user, r => { c = r; draw(); })), h('h2', { className: 'gap' }, 'Checks'),
     h('div', { className: 'list' }, c.checks.map(x => { const [t, cls] = checkState(x); return h('button', { className: 'row', 'data-mine': own(c.story, x.key), onclick: () => { key = x.key; draw(); } }, h('span', {}, x.label, h('span', { className: 'soft small' }, h('br'), x.about, x.role !== user.role && ` Done by the ${PEOPLE[x.role]}.`)), h('span', { className: 'small ' + cls }, t)); }),
       working ? h('button', { className: 'row', 'data-mine': own(c.story, 'work'), onclick: () => { key = 'work'; draw(); } }, h('span', {}, 'Building work', h('span', { className: 'soft small' }, h('br'), `Next: ${part.name.toLowerCase()}, ${part.work_needed}% of the work`)), h('span', { className: 'small ' + (part.ready ? 'soft' : 'warn') }, part.ready ? 'Certified' : 'To do')) : '')].filter(Boolean)); words($('#case'));
 }
