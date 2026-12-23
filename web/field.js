@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, show, meter, speak, header, MARK, money } from '/web/kural.js';
+import { $, h, api, toast, go, show, meter, speak, header, MARK, money, found } from '/web/kural.js';
 await header(['officer']);
 const setup = await api('/setup'), app = $('#app');
 let s = null, heard = '', editing = null, playing = false, mic = null;
@@ -57,12 +57,17 @@ function talk(changed = []) {
     listening && heard && h('p', { className: 'note small', role: 'status' }, heard),
     listening && h('div', { className: 'bar', style: 'flex-wrap:nowrap' }, box, h('button', { onclick: hear }, 'Add')),
     listening && h('div', { className: 'bar' }, setup.speech && h('button', { className: 'quiet', onclick: go(listen) }, mic ? '● Listening. Click to stop' : 'Listen'), !mic && s.next.key && h('button', { className: 'quiet', onclick: go(play) }, playing ? 'Stop' : `Play a practice conversation in ${setup.languages[s.language]}`)),
-    meter(s.eligibility));
+    papers(), meter(s.eligibility));
   const right = h('section', { className: 'stack' }, h('div', { className: 'list' }, s.fields.map(f => editing === f.key ? editor(f) : line(f, changed.includes(f.key))), bureau()),
     h('div', { className: 'bar', style: 'justify-content:space-between' }, h('span', { className: 'soft small' }, 'Click a line to change it.'), unsure ? h('button', { className: 'main', onclick: go(confirmAll) }, 'Confirm what I have checked')
       : h('button', { className: 'main', disabled: !ready, onclick: go(async () => { const r = await api(url('/send'), {}); toast(`Sent. Case ${r.case_id}. Now check the customer's identity.`); await caseScreen(r.case_id); }) }, ready ? 'Send to credit manager' : left ? `${left} still to fill in` : 'Add the credit score')));
   draw(h('div', { className: 'half' }, left_, right));
   if (editing) $('[data-edit]')?.focus(); else if (typing) box.focus();
+}
+function papers() {
+  const E = s.evidence, file = h('input', { type: 'file', accept: '.pdf,.csv,.json,.xlsx,.docx,.txt', hidden: true, onchange: go(async () => { const f = new FormData(); f.append('paper', file.files[0]); got(await api(url('/paper'), f)); }) });
+  const got = r => { s = r.session; toast(r.filled.length ? `Filled from the paper: ${r.filled.join(', ')}. Check each one.` : 'Read. It is compared with the form.'); talk(); };
+  return h('details', { open: E.files.length > 0 }, h('summary', { style: 'cursor:pointer' }, `Customer's papers${E.files.length ? ` (${E.files.length})` : ''}`), h('div', { className: 'stack', style: 'margin-top:10px' }, found(E), h('div', { className: 'bar' }, h('button', { className: 'quiet', onclick: () => file.click() }, 'Read a file'), file, h('button', { onclick: go(async () => got(await api(url('/practice-paper'), {}))) }, 'Practice paper'), h('button', { onclick: go(async () => got(await api(url('/practice-paper?good=false'), {}))) }, 'One that differs')), h('p', { className: 'soft small' }, 'Bank statement, salary slip or credit report. The file is read here and not kept.')));
 }
 function line(f, fresh) {
   const [m, c, t] = MARK[f.heard != null ? 'red' : f.state];

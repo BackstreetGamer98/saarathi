@@ -1,6 +1,6 @@
 // The check, decide and sign steps shared by the builder project and dealer pages.
 import { h, api, toast, go, money, meter, checkState } from '/web/kural.js';
-export const TEAM = { projects: 'finance officer', legal: 'legal officer', credit: 'credit manager', senior: 'senior credit head' };
+export const TEAM = { projects: 'finance officer', legal: 'legal officer', collhead: 'collections head', cpc: 'CPC team', credit: 'credit manager', senior: 'senior credit head' };
 export const day = d => d.split('-').reverse().join('/');
 export const box = (label, i) => h('label', { className: 'soft small' }, label, i);
 export const rows = pairs => h('div', { className: 'list' }, pairs.filter(Boolean).map(([a, b, cls]) => h('div', { className: 'row' }, a, h('span', { className: 'v ' + (cls || '') }, b))));
@@ -26,14 +26,14 @@ export function steps(k, x) {
 function form(k, it, x) {
   const inputs = {}, save = x.act(() => api(`${x.url}/items/${k.key}`, read(inputs))), ready = it?.state === 'checked';
   const fill = good => go(async () => { const v = await api(`${x.url}/practice/${k.key}?good=${good}`); for (const a in inputs) inputs[a].value = v[a] ?? ''; await save(); });
-  return h('div', { className: 'stack' }, h('div', { className: 'bar' }, h('button', { className: 'quiet', onclick: fill(true) }, 'Practice details in order'), h('button', { className: 'quiet', onclick: fill(false) }, 'Practice details with a problem')),
+  return h('div', { className: 'stack' }, !x.noPractice && h('div', { className: 'bar' }, h('button', { className: 'quiet', onclick: fill(true) }, 'Practice details in order'), h('button', { className: 'quiet', onclick: fill(false) }, 'Practice details with a problem')),
     x.hint(k) && h('p', { className: 'soft' }, x.hint(k)), grid(k.fields, inputs, it?.data),
     h('div', {}, h('button', { className: ready ? 'quiet' : 'main', onclick: save }, ready ? 'Check again' : it?.state === 'cleared' ? 'Check again' : k.role === x.user.role ? 'Check against policy' : `Check and send to the ${TEAM[k.role]}`)), ready && meter(it.result), ready && k.role !== x.user.role && h('p', { className: 'note ok' }, `● Sent to the ${TEAM[k.role]}.`));
 }
 function decide(k, it, into, x) {
   let choice = null; const bad = it.result.hard.length > 0, clears = a => !['hold', 'reject'].includes(a.kind);
   const why = h('textarea', { placeholder: 'Reason', 'aria-label': 'Reason' }), value = h('input', { inputMode: 'numeric', placeholder: 'Approved amount (₹)', 'aria-label': 'Approved amount (₹)', hidden: true }), btn = h('button', { className: 'main', disabled: true }, 'Choose an answer');
-  btn.onclick = () => { if (choice.kind === 'reject' && k.key !== x.release.key && !confirm('Are you sure? This check can not be opened again.')) return; x.act(async () => { const r = await api(`${x.url}/items/${k.key}/decide`, { action: choice.name, rev: x.p.rev, reason: why.value, value: choice.kind === 'value' ? parseInt(value.value.replace(/\D/g, '')) || 0 : null }); toast(r.items[k.key]?.state === 'first' ? 'Signed. The senior credit head must also sign.' : 'Saved.'); x.back(); return r; })(); };
+  btn.onclick = () => { if (choice.kind === 'reject' && k.key !== x.release.key && !confirm('Are you sure? This can not be opened again.')) return; x.act(async () => { const r = await api(`${x.url}/items/${k.key}/decide`, { action: choice.name, rev: x.p.rev, reason: why.value, value: choice.kind === 'value' ? parseInt(value.value.replace(/\D/g, '')) || 0 : null }); toast(r.items[k.key]?.state === 'first' ? 'Signed. The senior credit head must also sign.' : 'Saved.'); x.back(); return r; })(); };
   into.append(h('div', { className: 'list', role: 'radiogroup', 'aria-label': 'Answer' }, k.actions.map(a => h('label', { className: 'row', style: 'cursor:pointer;justify-content:flex-start' }, h('input', { type: 'radio', name: 'a', disabled: bad && clears(a), style: 'width:20px;min-height:20px', onchange: () => { choice = a; value.hidden = a.kind !== 'value'; btn.disabled = false; btn.textContent = clears(a) ? 'Sign' : 'Save this answer'; } }),
     h('span', {}, a.label, bad && clears(a) && h('span', { className: 'bad small' }, h('br'), 'Not possible while a basic rule is not met'))))), value, why, h('div', {}, btn));
 }

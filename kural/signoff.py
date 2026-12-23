@@ -12,7 +12,7 @@ from kural import service as sv
 from kural.property import HOLD, Check
 from workflow import ledger
 
-WHO = {"projects": "project and dealer finance officer", "legal": "legal officer", "credit": "credit manager", "senior": "senior credit head", "technical": "technical officer", "cpc": "CPC team"}
+WHO = {"projects": "project and dealer finance officer", "legal": "legal officer", "credit": "credit manager", "senior": "senior credit head", "technical": "technical officer", "cpc": "CPC team", "officer": "field officer", "service": "customer service officer", "collhead": "collections head"}
 
 
 def same(a: dict, b: dict) -> bool:

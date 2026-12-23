@@ -64,7 +64,8 @@ def _sent_back(officer: str) -> int:
 
 async def _judge(check: pr.Check, data: dict, s: dict | None = None) -> dict:
     if check.key == "file" and s:
-        data = data | {"returned": _sent_back(s["officer"])}
+        amount = sm.get_case(s["case_id"], include_docs=False)["committed"]["downstream"]["sanction_letter_summary"]["sanctioned_amount"]
+        data = data | {"returned": _sent_back(s["officer"]), "lakh": round(amount / 100_000, 2)}
     result = await sv.judge(check.app, check.label, check.domain, check.needs, pr.figures(check, data), check.basics, check.look)
     if data.get("state", "").startswith("Not needed"):
         result["look"].append("RERA is not needed for this property")

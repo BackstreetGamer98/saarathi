@@ -88,7 +88,7 @@ class Ontology:
             for k, v in merge_caps([p])[0].items():
                 if k in self.limit_of:
                     cid, unit = self.limit_of[k]
-                    word = "at most " if k.startswith("max_") else "at least " if k.startswith("min_") else "after "
+                    word = "" if k == "max_processing_fee_pct" else "at most " if k.startswith("max_") else "at least " if k.startswith("min_") else "after "
                     shown = f"{word}{v:g}{unit}"
                     if not any(x["topic"] == cid and x["text"] == shown for x in limits):  # one number can be read as two kinds of LTV limit
                         limits.append({"key": k, "topic": cid, "value": v, "text": shown})

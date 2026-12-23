@@ -88,6 +88,11 @@
    "id": "PRACTICE/AH/2026/06",
    "title": "Only home",
    "text": "Affordable housing loans are permitted only if the family owns no other home."
+  },
+  {
+   "id": "PRACTICE/AH/2026/07",
+   "title": "Affordable home loan fee",
+   "text": "The processing fee for affordable home loans is 0.25% of the sanctioned amount plus GST."
   }
  ],
  "plot_loan": [
@@ -115,6 +120,11 @@
    "id": "PRACTICE/PLOT/2026/05",
    "title": "Approved layouts",
    "text": "Plot loans are permitted only for plots in an approved layout."
+  },
+  {
+   "id": "PRACTICE/PLOT/2026/06",
+   "title": "Plot loan fee",
+   "text": "The processing fee for plot loans is 0.5% of the sanctioned amount plus GST."
   }
  ],
  "home_improvement": [
@@ -147,6 +157,11 @@
    "id": "PRACTICE/HI/2026/06",
    "title": "What home improvement loans cover",
    "text": "Home improvement loans are allowed only for the building and fixed fittings, and loose furniture is not covered."
+  },
+  {
+   "id": "PRACTICE/HI/2026/07",
+   "title": "Home improvement loan fee",
+   "text": "The processing fee for home improvement loans is 0.5% of the sanctioned amount plus GST."
   }
  ],
  "home_extension": [
@@ -184,6 +199,11 @@
    "id": "PRACTICE/HE/2026/07",
    "title": "Paying for a home extension",
    "text": "Money for a home extension is released in stages, and each stage is permitted only after a technical valuer certifies the work."
+  },
+  {
+   "id": "PRACTICE/HE/2026/08",
+   "title": "Home extension loan fee",
+   "text": "The processing fee for home extension loans is 0.5% of the sanctioned amount plus GST."
   }
  ],
  "top_up": [
@@ -211,6 +231,11 @@
    "id": "PRACTICE/TU/2026/05",
    "title": "When a top-up is allowed",
    "text": "Top-up loans are permitted only after 12 months of regular repayment on the home loan."
+  },
+  {
+   "id": "PRACTICE/TU/2026/06",
+   "title": "Top-up loan fee",
+   "text": "The processing fee for top-up loans is 0.5% of the sanctioned amount plus GST."
   }
  ],
  "balance_transfer": [
@@ -238,6 +263,11 @@
    "id": "PRACTICE/BT/2026/05",
    "title": "Repayment record for balance transfers",
    "text": "Balance transfer loans need at least 12 months of regular repayment with the present lender."
+  },
+  {
+   "id": "PRACTICE/BT/2026/06",
+   "title": "Balance transfer loan fee",
+   "text": "The processing fee for balance transfer loans is 0.25% of the sanctioned amount plus GST."
   }
  ],
  "lap": [
@@ -260,6 +290,11 @@
    "id": "PRACTICE/LAP/2026/05",
    "title": "Loan against property capacity and score",
    "text": "The FOIR for loan against property must not exceed 50% of net monthly income. The minimum credit bureau score for loan against property is 725."
+  },
+  {
+   "id": "PRACTICE/LAP/2026/07",
+   "title": "Loan against property fee",
+   "text": "The processing fee for loans against property is 1% of the sanctioned amount plus GST."
   }
  ],
  "lap_residential": [
@@ -601,6 +636,11 @@
    "id": "PRACTICE/CV/2026/10",
    "title": "New commercial vehicle credit score",
    "text": "The minimum credit bureau score for new commercial vehicle loans is 700."
+  },
+  {
+   "id": "PRACTICE/CV/2026/11",
+   "title": "New commercial vehicle loan fee",
+   "text": "The processing fee for new commercial vehicle loans is 1% of the sanctioned amount plus GST."
   }
  ],
  "car": [
@@ -664,6 +704,11 @@
    "id": "PRACTICE/TRAC/2026/03",
    "title": "Farm land",
    "text": "Farmers with three or more acres of farm land are eligible for tractor loans."
+  },
+  {
+   "id": "PRACTICE/TRAC/2026/09",
+   "title": "Tractor loan fee",
+   "text": "The processing fee for tractor loans is 0.5% of the sanctioned amount plus GST."
   }
  ],
  "tractor_used": [
@@ -710,6 +755,11 @@
    "id": "PRACTICE/CE/2026/03",
    "title": "Construction equipment operators",
    "text": "Contractors with two or more years in the business are eligible for construction equipment loans."
+  },
+  {
+   "id": "PRACTICE/CE/2026/09",
+   "title": "Construction equipment loan fee",
+   "text": "The processing fee for construction equipment loans is 1% of the sanctioned amount plus GST."
   }
  ],
  "construction_equipment_used": [
@@ -766,6 +816,11 @@
    "id": "PRACTICE/WC/2026/05",
    "title": "Working capital loan business record",
    "text": "Applicants for working capital loans must have at least 3 years of business continuity."
+  },
+  {
+   "id": "PRACTICE/WC/2026/06",
+   "title": "Working capital loan fee",
+   "text": "The processing fee for working capital loans is 1% of the sanctioned amount plus GST."
   }
  ],
  "small_business": [
@@ -793,6 +848,11 @@
    "id": "PRACTICE/SBL/2026/05",
    "title": "Small business loan business record",
    "text": "Applicants for small business loans must have at least 2 years of business continuity."
+  },
+  {
+   "id": "PRACTICE/SBL/2026/06",
+   "title": "Small business loan fee",
+   "text": "The processing fee for small business loans is 1% of the sanctioned amount plus GST."
   }
  ],
  "enach": [
@@ -874,6 +934,11 @@
    "id": "PRACTICE/FA/2026/03",
    "title": "Repeated mistakes",
    "text": "A second check is mandatory if more than 2 files were sent back to the same officer in 30 days."
+  },
+  {
+   "id": "PRACTICE/FA/2026/04",
+   "title": "Big files",
+   "text": "A loan file of more than 50 lakh rupees must be referred to a senior checker."
   }
  ],
  "after_payout": [

@@ -121,6 +121,7 @@ CHECKS |= {  # limits on reviews, line increases, score checks and dealers
     "max_stock_advance_pct": ("Advances against the stock", "stock_advance_pct", "%"),
     "max_advance_days": ("Days until the advance is paid back", "advance_days", " days"),
 }
+CHECKS |= {"max_processing_fee_pct": ("Processing fee", "-", "%"), "max_file_lakh": ("Size of the file in lakh", "file_lakh", " lakh")}
 ENGINE_CHECKS = ("max_ltv", "max_foir", "min_credit_score", "max_tenure_years")  # the engine enforces these itself
 BASIC = ["max_foir", "min_credit_score", "max_tenure_years"]
 

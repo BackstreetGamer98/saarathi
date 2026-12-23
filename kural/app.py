@@ -18,7 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import engine.policy_bridge as bridge
 from config.db import get_db
 from config.settings import ROOT, settings
-from kural import dealer_desk, dealers as dl, intelligence as brain, papers, project_desk, projects as pj, property as pr, property_desk, service as sv, service_desk, speech, store
+from kural import custom, dealer_desk, dealers as dl, evidence, intelligence as brain, overview, papers, project_desk, projects as pj, property as pr, property_desk, service as sv, service_desk, speech, store
 from kural.brains import get_brain
 from kural.languages import CONSENT, LANGS, SPEECH_TAG, sample
 from kural.loans import LOANS, manifests
@@ -67,6 +67,7 @@ def prepare() -> None:
     service_desk.init()
     project_desk.init()
     dealer_desk.DESK.init()
+    custom.init()
     sm._init()
     ledger._init()
     if not get_db().execute("SELECT name FROM sqlite_master WHERE name='episodic_memory'").fetchone() or not get_db().execute("SELECT 1 FROM episodic_memory LIMIT 1").fetchone():
@@ -252,11 +253,15 @@ class Decision(BaseModel):
     action: str
     version: int
     reason: str = Field("", max_length=1000)
+    amount: int | None = None
+    months: int | None = None
+    tags: list[str] = Field(default_factory=list, max_length=10)
 
 
 @app.post("/api/cases/{cid}/decide")
 async def case_decide(cid: str, b: Decision, user: dict = role("credit", "senior")):
-    sv.decide(user, cid, b.action, b.version, b.reason)
+    sv.decide(user, cid, b.action, b.version, b.reason, b.amount, b.months, b.tags)
+    await sv.work_out_fee(cid)
     return await sv.case_view(cid)
 
 
@@ -300,6 +305,152 @@ async def case_release(cid: str, part: int | None = None, user: dict = role("cpc
     return await sv.case_view(cid)
 
 
+# ---------------------------------------------------------------- the customer's papers, the visit note and the letter
+@app.post("/api/sessions/{sid}/paper")
+async def session_paper(sid: str, paper: UploadFile = File(), user: dict = role("officer")):
+    data = await _file(paper)
+    s = sv.mine(user, sid)
+    out = await evidence.read_paper(user, s, paper.filename or "", data)
+    return out | {"session": await sv.view(s)}
+
+
+@app.post("/api/sessions/{sid}/practice-paper")
+async def session_practice_paper(sid: str, good: bool = True, user: dict = role("officer")):
+    s = sv.mine(user, sid)
+    out = await evidence.read_paper(user, s, *evidence.practice_paper(s, good))
+    return out | {"session": await sv.view(s)}
+
+
+class Note(BaseModel):
+    note: str = Field(max_length=3000)
+
+
+@app.post("/api/cases/{cid}/note")
+async def case_note(cid: str, b: Note, user: dict = role("officer", "credit")):
+    evidence.visit_note(user, cid, b.note)
+    return await sv.case_view(cid)
+
+
+@app.get("/api/cases/{cid}/practice-note")
+async def case_practice_note(cid: str, user: dict = role("officer", "credit")):
+    return {"note": evidence.practice_note(cid)}
+
+
+@app.get("/api/cases/{cid}/letter")
+async def case_letter(cid: str, user: dict = role("officer", "credit", "senior", "cpc", "service")):
+    await sv.work_out_fee(cid)
+    return sv.letter(cid)
+
+
+# ---------------------------------------------------------------- overview and records
+heads = ("credit", "senior", "expert", "collhead", "cpc")
+
+
+@app.get("/api/overview")
+async def get_overview(user: dict = role("credit", "senior", "cpc")):
+    return overview.overview()
+
+
+@app.get("/api/records/history")
+async def records_history(q: str = Query("", max_length=80), user: dict = role(*heads)):
+    return overview.history(q)
+
+
+@app.get("/api/records/learning")
+async def records_learning(user: dict = role(*heads)):
+    return overview.learning()
+
+
+@app.get("/api/records/system")
+async def records_system(user: dict = role(*heads)):
+    return await overview.system(state["policy"], state["brain"].name, speech.available())
+
+
+@app.get("/api/records/limits")
+async def records_limits(user: dict = role(*heads)):
+    return overview.limits_to_try()
+
+
+class WhatIf(BaseModel):
+    app: str
+    limit: str
+    value: float
+
+
+@app.post("/api/records/what-if")
+async def records_what_if(b: WhatIf, user: dict = role(*heads)):
+    return await overview.what_if(b.app, b.limit, b.value)
+
+
+# ---------------------------------------------------------------- requests set up on screen
+class ProjectDecision(BaseModel):
+    action: str
+    rev: int
+    reason: str = Field("", max_length=1000)
+    value: int | None = None
+
+
+@app.get("/api/setups")
+async def setups(user: dict = Depends(me)):
+    all_ = user["role"] in ("expert", "senior")
+    return {"setups": [s for s in custom.setups() if all_ or s["state"] == "on" and s["fills"] == user["role"]], "fills": custom.FILLS, "decides": custom.DECIDES, "types": custom.TYPES, "ops": custom.OPS}
+
+
+@app.post("/api/setups", status_code=201)
+async def setup_add(b: dict, user: dict = role("expert")):
+    return {"code": await custom.set_up(user, b)}
+
+
+class Switch(BaseModel):
+    on: bool
+
+
+@app.post("/api/setups/{code}/switch")
+async def setup_switch(code: str, b: Switch, user: dict = role("senior", "expert")):
+    if b.on and user["role"] != "senior":
+        raise Problem("The senior credit head turns this on.", 403)
+    custom.switch(user, code, b.on)
+    return custom.setup(code)
+
+
+@app.post("/api/setups/{code}/test")
+async def setup_test(code: str, b: dict, user: dict = role("expert", "senior")):
+    return custom.test(code, b)
+
+
+@app.get("/api/requests")
+async def requests(user: dict = Depends(me)):
+    return custom.listing(user)
+
+
+class NewRequest(BaseModel):
+    code: str
+    about: str = Field(max_length=200)
+    data: dict
+
+
+@app.post("/api/requests", status_code=201)
+async def request_new(b: NewRequest, user: dict = Depends(me)):
+    return custom.view(user, await custom.ask(user, b.code, b.about, b.data))
+
+
+@app.get("/api/requests/{pid}")
+async def request_get(pid: str, user: dict = Depends(me)):
+    return custom.view(user, pid)
+
+
+@app.post("/api/requests/{pid}/items/{code}")
+async def request_fill(pid: str, code: str, b: dict, user: dict = Depends(me)):
+    await custom.DESK.fill(user, pid, code, b)
+    return custom.view(user, pid)
+
+
+@app.post("/api/requests/{pid}/items/{code}/decide")
+async def request_decide_custom(pid: str, code: str, b: ProjectDecision, user: dict = Depends(me)):
+    await custom.DESK.decide(user, pid, code, b.action, b.rev, b.reason, b.value)
+    return custom.view(user, pid)
+
+
 # ---------------------------------------------------------------- after the loan
 desk_ = ("service", "credit", "senior", "cpc", "collector", "collhead")
 
@@ -324,6 +475,8 @@ class Months(BaseModel):
 async def account_months(cid: str, b: Months, user: dict = role("service", "collector")):
     await service_desk.move_on(user, cid, b.paid, b.missed)
     await service_desk.limits(cid)
+    acc = service_desk._account(cid)[0]
+    overview.note_outcome(cid, acc["overdue"], acc["run"])
     return service_desk.view(cid)
 
 
@@ -449,13 +602,6 @@ async def project_practice(pid: str, kind: str, good: bool = True, user: dict = 
 async def project_fill(pid: str, kind: str, b: dict, user: dict = role("projects", "legal")):
     await project_desk.fill(user, pid, kind, b)
     return project_desk.view(pid)
-
-
-class ProjectDecision(BaseModel):
-    action: str
-    rev: int
-    reason: str = Field("", max_length=1000)
-    value: int | None = None
 
 
 @app.post("/api/projects/{pid}/items/{kind}/decide")
@@ -771,6 +917,6 @@ async def plugin_teach(b: Teach, user: dict = Depends(me)):
     return {"ok": True}
 
 
-for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/projects": "projects", "/dealers": "dealers", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
+for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/projects": "projects", "/dealers": "dealers", "/overview": "overview", "/records": "records", "/requests": "requests", "/letter": "letter", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
     app.add_api_route(path, (lambda p: (lambda: FileResponse(WEB / f"{p}.html", headers={"Cache-Control": "no-cache"})))(page), include_in_schema=False)
 app.mount("/web", StaticFiles(directory=WEB), name="web")

@@ -63,7 +63,8 @@ These fill the gaps against Decision Command's back-office apps.
 - The CPC team can send a file back. The field officer fixes it and it is checked again. If too many files come back to one officer in 30 days, a second person must sign.
 - While a paper is late, the interest rate can't be lowered.
 - Saarathi doesn't look up PAN, sanctions lists or the RC itself. People do, and record what they found.
-- Fees are not taken off the payment, and files are not split into queues, because there is one CPC desk.
+- Files are marked Quick, Normal or Senior checker for the CPC team. A file above the size limit in the circulars needs a second signature.
+- The processing fee and 18% GST come off the first payment. The customer hears both figures before agreeing. If no circular gives a fee, nothing is taken off and the letter says so.
 
 ## Property checks for home finance
 
@@ -108,7 +109,22 @@ This comes from Decision Command's dealer trade advance app. Open **Dealers** as
 
 ## Decision Command's 32 apps
 
-All 32 are covered. `tests/kural/test_last_four.py` checks this against the catalog. Two parts were left out on purpose: queues for the CPC team, because there is one desk, and taking fees off the payment.
+All 32 are covered. `tests/kural/test_last_four.py` checks this against the catalog.
+
+## Decision Command's other tools
+
+| Tool | Where |
+|---|---|
+| Overview: most urgent cases first, waiting times, money released this month | **Overview**, as Karthik, Meera or Suresh. The monthly target is made up |
+| Reading a bank statement, salary slip or credit report (PDF, Excel, Word, CSV, JSON, text) | On the loan form, as Anitha. It fills empty boxes for checking and never changes a confirmed one. The file isn't kept. Scans and photos can't be read |
+| Visit notes | On a case, as Karthik. Read on this computer, compared with the form |
+| Approving a different amount or period | On a case. Checked against the same limits; outside them the senior credit head must sign the same terms |
+| Sanction letter | Link on an approved case. Saarathi doesn't send messages |
+| New kinds of request without code | **Requests**. Lakshmi sets one up, Meera turns it on. A rule with no circular always needs two people |
+| History, how good the suggestions are, trying a different limit, state of the system | **Records** |
+| Short help for presenting | **Guide**, in the top bar |
+
+Not copied: Decision Command's local Gemma model files, about 800 MB. Notes and speech are read by built-in rules instead.
 
 ## After the loan
 

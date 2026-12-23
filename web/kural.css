@@ -33,3 +33,4 @@ button.row{padding:13px 16px}button.row:hover{background:#fafafc}button.row.on{b
 #toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);background:#1d1d1f;color:#fff;border-radius:12px;padding:12px 18px;max-width:min(440px,90vw);z-index:9}
 .two{display:grid;grid-template-columns:320px 1fr;gap:28px;align-items:start}
 @media(prefers-reduced-motion:no-preference){.fresh{animation:f 1s ease-out}@keyframes f{from{background:#dcebfa}}}
+details.more{position:relative;margin-right:20px}details.more summary{cursor:pointer;color:var(--accent);list-style:none}details.more summary::after{content:" ▾"}details.more .list{position:absolute;right:0;top:32px;width:220px;z-index:8;box-shadow:0 8px 30px rgba(0,0,0,.14)}

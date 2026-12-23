@@ -60,7 +60,7 @@ CHECKS = {c.key: c for c in [
           (("CONFIRM_CHARGE_CREATED", "The mortgage is in place", "approve"), ("REQUEST_DOCS", "Ask for more papers", HOLD)), before_approval=False),
     Check("file", "File check", "cpc", "DOC_QC_AUDIT", "file_audit",
           (("signature", "Every signature matches", "choice", YN), ("stamp", "The stamp duty on the agreement is right", "choice", YN), ("altered", "Something was written over or altered", "choice", YN), ("missing", "Boxes left empty", "number", ()), ("unclear", "Pages that can't be read", "number", ())),
-          ("max_missing_fields", "max_unclear_pages", "max_returned_files"), (("Every signature matches", "signature_match"), ("The stamp duty is right", "stamping_ok"), ("Nothing was altered", "no_overwriting")), (),
+          ("max_missing_fields", "max_unclear_pages", "max_returned_files", "max_file_lakh"), (("Every signature matches", "signature_match"), ("The stamp duty is right", "stamping_ok"), ("Nothing was altered", "no_overwriting")), (),
           (("PASS_QC", "The file is in order", "approve"), ("PASS_WITH_OBSERVATION", "In order, with something to fix before release", "conditions"), ("RETURN_FOR_REWORK", "Send it back to the field officer", HOLD)), before_approval=False),
 ]}
 LAST_AT_LENDER = ("takeover",)  # the other lender gives up the deeds only after being paid, so this mortgage comes after the release
@@ -154,7 +154,7 @@ def figures(check: Check, d: dict) -> dict:
     if check.key == "kyc":
         return {"address_proof_days": _days(d["address"]), "pan_verified": yes("pan"), "ovd_valid": yes("valid"), "joint_ok": d["joint"] != "No", "not_listed": not yes("listed")}
     if check.key == "file":
-        return {"missing_fields": d["missing"], "illegible_pages": d["unclear"], "returned_files": d.get("returned", 0), "signature_match": yes("signature"), "stamping_ok": yes("stamp"), "no_overwriting": not yes("altered")}
+        return {"missing_fields": d["missing"], "illegible_pages": d["unclear"], "returned_files": d.get("returned", 0), "file_lakh": d.get("lakh", 0), "signature_match": yes("signature"), "stamping_ok": yes("stamp"), "no_overwriting": not yes("altered")}
     if check.key == "title":
         return {"chain_of_title_years": d["years"], "open_charges": d["charges"], "litigation_count": d["cases"], "seller_ok": yes("seller"), "mutation_done": yes("tax"), "poa_ok": not yes("poa")}
     if check.key == "opinion":

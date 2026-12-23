@@ -69,6 +69,11 @@ CHANGED = {
     "te": "ఇది మీరు అడిగిన మొత్తానికి భిన్నంగా ఉంది. ", "hi": "यह आपकी माँगी हुई रकम से अलग है। ",
 }
 
+FEE = {
+    "en": "A processing fee of {fee}, including tax, will be taken off the payment, so you will receive {net}. ", "ta": "செயலாக்கக் கட்டணம் வரியுடன் {fee} கழிக்கப்படும்; எனவே உங்களுக்கு {net} கிடைக்கும். ",
+    "te": "ప్రాసెసింగ్ ఫీజు పన్నుతో కలిపి {fee} తగ్గిస్తాము, కాబట్టి మీకు {net} వస్తుంది. ", "hi": "प्रोसेसिंग फीस टैक्स सहित {fee} काट ली जाएगी, इसलिए आपको {net} मिलेंगे। ",
+}
+
 # Practice conversations: what the customer says, in order. Every person is made up.
 SAMPLES = {
     "en": ["My name is Ramesh Naidu, I want to buy a used tipper", "It is a 2021 model", "The price is 18 lakh 50 thousand, I need a loan of 14 lakhs", "I can repay in 4 years",

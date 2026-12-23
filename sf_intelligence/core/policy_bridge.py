@@ -208,6 +208,8 @@ _CAPS: List[Tuple[str, "re.Pattern"]] = [(k, re.compile(rx, re.IGNORECASE)) for 
     ("max_old_stock_pct", rf"old stock[^.]{{0,40}}?more than\s+{_N}\s?% of the dealer's stock"),
     ("max_stock_advance_pct", rf"advances to a dealer[^.]{{0,40}}?exceed\s+{_N}\s?% of the value of the stock"),
     ("max_advance_days", rf"advance must be paid back not more than\s+{_N}\s+days"),
+    ("max_processing_fee_pct", rf"processing fee[^.]{{0,80}}?is\s+{_N}\s?% of the sanctioned amount"),
+    ("max_file_lakh", rf"loan file of more than\s+{_N}\s+lakh"),
     ("max_loan_lakh", rf"loan amount[^.]{{0,40}}?exceed\s+rs\.?\s?{_N}\s+lakh"),
     ("max_turnover_pct", rf"exceed\s+{_N}\s?% of (?:the )?(?:yearly sales|annual turnover|turnover)"),
 ]]
@@ -243,7 +245,7 @@ def detect_authority(sentence: str) -> str:
 
 def classify_sentence(sentence: str) -> Optional[str]:
     """'against' for blocking rules, caps and sign-offs; 'for' for permissions and concessions; None to ignore."""
-    if _RESTRICTIVE.search(sentence):
+    if _RESTRICTIVE.search(sentence) or re.search(r"processing fee[^.]{0,80}?is\s+\d", sentence, re.IGNORECASE):
         return "against"
     if _SUPPORTIVE.search(sentence):
         return "for"

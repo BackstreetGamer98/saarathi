@@ -54,7 +54,7 @@ def test_a_wrong_edit_is_caught(break_it):
 
 def test_every_practice_circular_is_sorted_and_every_fact_fits():
     m = O.map([local.evaluate("commercial_vehicle_used")])
-    assert len(m["rules"]) == 6 and all(r["sorted"] for r in m["rules"])
+    assert len(m["rules"]) == 7 and all(r["sorted"] for r in m["rules"])
     for a, rel, b in m["facts"]:
         r = O.relations[rel]
         assert branch(a) in r["from"] and branch(b) in r["to"]

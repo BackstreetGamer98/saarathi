@@ -18,7 +18,7 @@ from kural.english import INDIC
 from kural.extract import Found, clean, extract
 from kural.recovery import STEPS
 from kural.servicing import KINDS
-from kural.languages import CHANGED, CONSENT, LANGS, TERMS, ask
+from kural.languages import CHANGED, CONSENT, FEE, LANGS, TERMS, ask
 from kural.loans import CHECKS, ENGINE_CHECKS, LOANS, RESIDENTIAL, VEHICLES, Loan, Variant
 from policy_brain.ontology import ONTOLOGY
 from registry.app_manifest_engine import AppManifest, evaluate_criteria, get_app
@@ -317,7 +317,7 @@ async def view(s: dict) -> dict:
     fields = [{"key": k, "label": loan.label_of(k), "kind": loan.spec(k)[1], "options": loan.options(k), **(s["fields"].get(k) or {"value": None, "state": "grey"})} for k in wanted(s)]
     question = ask(loan.key, s["asked"])
     return {"id": s["id"], "loan": loan.label, "language": s["language"], "status": s["status"], "case_id": s["case_id"], "bureau": s["bureau"], "fields": fields,
-            "next": {"key": s["asked"], "text": question.get("en", ""), "say": question.get(s["language"], "")}, "eligibility": await eligibility(s)}
+            "evidence": evidence().compare(s), "next": {"key": s["asked"], "text": question.get("en", ""), "say": question.get(s["language"], "")}, "eligibility": await eligibility(s)}
 
 
 async def send(user: dict, s: dict) -> str:
@@ -356,6 +356,23 @@ def accounts():
     return service_desk
 
 
+def evidence():
+    from kural import evidence as e
+    return e
+
+
+def queue(c: dict, s: dict) -> str:
+    """Which pile a file goes to at the CPC desk."""
+    if stage(c) not in ("terms", "final"):
+        return ""
+    check = c["stage_meta"].get("check_file") or {}
+    big = "Size of the file in lakh" in [i["what"] for i in (check.get("result") or {}).get("issues", [])]
+    if big or check.get("state") == "first":
+        return "Senior checker"
+    plain = not c["stage_meta"].get("first_signature") and not check.get("reason") and not desk().conditions(c, s) and all(not (c["stage_meta"].get(f"check_{k.key}") or {}).get("second") for k in pr.needed(loan_of(s), s))
+    return "Quick" if plain else "Normal"
+
+
 def stage(c: dict) -> str:
     done = c["committed"]
     if not done:
@@ -375,7 +392,7 @@ def cases() -> list[dict]:
     for r in get_db().execute("SELECT case_id FROM kural_sessions WHERE case_id IS NOT NULL ORDER BY updated_at DESC LIMIT 200"):
         c, s = _case(r["case_id"])
         out.append({"case_id": c["case_id"], "name": c["applicant_name"], "loan": loan_of(s).label, "amount": c["base_attrs"].get("loan_amount"), "stage": stage(c), "at": c["created_at"],
-                    "waiting_for": desk().waiting_for(c, s), "account_waiting_for": accounts().waiting_for(c["case_id"]) if stage(c) == "released" else [], "check_roles": sorted({k.role for k in pr.needed(loan_of(s), s)}), "checks_left": bool(desk().left(c, s)) and not c["committed"]})
+                    "waiting_for": desk().waiting_for(c, s), "queue": queue(c, s), "account_waiting_for": accounts().waiting_for(c["case_id"]) if stage(c) == "released" else [], "check_roles": sorted({k.role for k in pr.needed(loan_of(s), s)}), "checks_left": bool(desk().left(c, s)) and not c["committed"]})
     return out
 
 
@@ -387,27 +404,50 @@ async def case_view(case_id: str) -> dict:
     rec = rl.get("recommended") or {}
     out = {"case_id": case_id, "name": c["applicant_name"], "stage": stage(c), "version": c["version"], "session": await view(s), "actions": actions,
            "suggested": None if rec.get("kind") == "escalate" else rec.get("name"), "suggest_senior": rec.get("kind") == "escalate",
-           "similar": [{"action": p["action"].replace("_", " ").lower(), "similarity": p["similarity"], "outcome": p.get("outcome_summary", "")} for p in ((c["result"] or {}).get("precedents") or [])[:3]],
+           "similar": [{"action": p["action"].replace("_", " ").lower(), "similarity": p["similarity"], "outcome": p.get("outcome_summary", "")} | {"differences": [{"what": x["field"].replace("_", " ").capitalize(), "then": x["precedent"], "now": x.get("current")} for x in p.get("delta", []) if x.get("significant") and isinstance(x.get("precedent"), (int, float))][:3]} for p in ((c["result"] or {}).get("precedents") or [])[:3]],
            "first_signature": c["stage_meta"].get("first_signature"), "terms_heard": c["stage_meta"].get("terms_heard"), "papers": papers.check(c["stage_meta"].get("papers"), s) | {"shape": papers.shape(s)},
            "history": [{"at": e["ts"], "who": e["actor"], "what": e["event_type"].replace("_", " ").capitalize()} for e in ledger.entries(case_id, 60)]}
     out |= {"checks": desk().view(c, s), "checks_left": [k.label for k in desk().left(c, s)], "conditions": desk().conditions(c, s), "parts": desk().parts(c, s), "valued": s.get("valued"),
-            "project": desk().pd().load(c["stage_meta"]["project"])["name"] if c["stage_meta"].get("project") else None, "project_problem": desk().project_problem(c), "can_link": desk().can_link(c, s)}
+            "project": desk().pd().load(c["stage_meta"]["project"])["name"] if c["stage_meta"].get("project") else None, "project_problem": desk().project_problem(c), "can_link": desk().can_link(c, s),
+            "evidence": evidence().compare(s), "visit_note": c["stage_meta"].get("visit_note"), "queue": queue(c, s), "reasons": REASONS, "asked": {"amount": values(s)["loan_amount"], "months": values(s)["tenure_months"]}}
     if c["committed"]:
         d = c["committed"]["downstream"]
         out |= {"sanction": d["sanction_letter_summary"], "checklist": checklist(c, s), "decided_by": c["committed"]["reviewer"], "reason": c["committed"]["reason_text"], "release_ref": d.get("disbursement_ref")}
         if d["pre_disbursement_checklist"]:
             out["terms"] = terms(c, s)
+            out["fee"] = c["stage_meta"].get("fee")
     return out
 
 
-def decide(user: dict, case_id: str, action: str, version: int, reason: str) -> None:
+OWN = "OWN_TERMS"
+
+
+def _own_terms(c: dict, s: dict, amount: int | None, months: int | None) -> dict:
+    """The manager's own amount and period, checked against the same limits as the customer's request."""
+    asked, loan = values(s), loan_of(s)
+    if not amount or not months or not 1000 <= amount <= asked["loan_amount"]:
+        raise Problem(f"Enter an amount up to {inr(asked['loan_amount'])}, which is what the customer asked for.", 422)
+    try:
+        clean("tenure_months", months, loan)
+    except ValueError as e:
+        raise Problem(str(e), 422) from None
+    a = attributes({**s, "fields": {**s["fields"], "loan_amount": {"value": amount}, "tenure_months": {"value": months}}})
+    return {"amount": amount, "months": months, "attrs": a, "breaks": [CHECKS[b["cap"]][0] for b in breaches(a, c["result"]["caps"])]}
+
+
+REASONS = ["Strong security", "Repeat customer", "Income not fully shown", "Something wrong in the papers", "Risk is too high", "Policy exception"]
+
+
+def decide(user: dict, case_id: str, action: str, version: int, reason: str, amount: int | None = None, months: int | None = None, tags: list[str] | None = None) -> None:
     c, s = _case(case_id)
     if c["committed"]:
         raise Problem("This case is already decided.")
     if user["id"] == s["officer"]:
         raise Problem("The person who sent a case can't approve it.", 403)
     rl = c["result"]["rl"]
-    chosen = next((a for a in rl["actions"] if a["name"] == action and a["kind"] != "escalate"), None)
+    own = _own_terms(c, s, amount, months) if action == OWN else None
+    engine_action = next(a["name"] for a in rl["actions"] if a["kind"] == "approve_modified") if own else action  # the engine knows it as a changed approval
+    chosen = next((a for a in rl["actions"] if a["name"] == engine_action and a["kind"] != "escalate"), None)
     if not chosen:
         raise Problem("Choose one of the listed decisions.", 422)
     if version != c["version"]:
@@ -418,29 +458,61 @@ def decide(user: dict, case_id: str, action: str, version: int, reason: str) -> 
     if waiting and chosen["kind"] != "reject":
         raise Problem("These checks must be cleared first: " + ", ".join(k.label.lower() if k.key != "rera" else k.label for k in waiting) + ".")
     first, reason = c["stage_meta"].get("first_signature"), " ".join(reason.split())[:400]
-    outside = two_signatures(c, s, chosen)
+    outside = bool(own["breaks"] or not_covered(c["result"]["policy"], variant_of(s).needs)) if own else two_signatures(c, s, chosen)
+    said = [t for t in tags or [] if t in REASONS]
+    if said:
+        reason = " ".join(filter(None, [", ".join(said) + ".", reason]))[:400]
     if not first and user["role"] != "credit":
         raise Problem("The credit manager decides first.", 403)
     if first and user["role"] != "senior":
         raise Problem("This case is waiting for the senior credit head.", 403)
     if (outside or chosen["kind"] == "reject") and not reason:
         raise Problem("Write a short reason first.", 422)
-    if first and outside and action != first["action"]:
+    if first and outside and (action != first["action"] or own and (amount, months) != (first.get("amount"), first.get("months"))):
         raise Problem("The senior head can agree with the credit manager's choice, or pick one that is inside policy.", 422)
     if outside and not first:
-        sm.set_meta(case_id, {"first_signature": {"by": user["id"], "action": action, "reason": reason, "version": version}})
+        sm.set_meta(case_id, {"first_signature": {"by": user["id"], "action": action, "reason": reason, "version": version} | ({"amount": amount, "months": months} if own else {})})
         ledger.append(case_id, "FIRST_SIGNATURE_OUTSIDE_POLICY", {"action": action, "reason": reason}, actor=user["id"])
         return
-    tags = ["POLICY_DEVIATION"] if outside else ["MANAGER_DECISION"]
-    if action == rl["recommended"]["name"] and not first:
+    engine_tags = ["POLICY_DEVIATION"] if outside else ["MANAGER_DECISION"]
+    if own and not reason:
+        raise Problem("Write a short reason first.", 422)
+    if action == rl["recommended"]["name"] and not first and not said:
         sm.approve(case_id, version, user["id"])
         return
     m = get_app(c["app_code"])
-    tokens = sm.decision_tokens(m, c["result"]["attrs"], {"name": action, "kind": chosen["kind"]}, c["result"]["caps"], c["result"]["policy"], reason)
-    sm.override(case_id, version, user["id"], action, sm.fill_form(m, c["result"]["attrs"], tokens), tags, reason)
+    tokens = sm.decision_tokens(m, c["result"]["attrs"], {"name": engine_action, "kind": chosen["kind"]}, c["result"]["caps"], c["result"]["policy"], reason)
+    form = sm.fill_form(m, c["result"]["attrs"], tokens)
+    if own:
+        form |= {"sanction_amount": amount, "tenure_months": months} | ({"sanctioned_ltv": own["attrs"]["ltv"]} if "sanctioned_ltv" in form and own["attrs"].get("ltv") is not None else {})
+    sm.override(case_id, version, user["id"], engine_action, form, engine_tags if chosen["allowed"] else ["POLICY_DEVIATION"], reason)
 
 
 # ---------------------------------------------------------------- after approval
+async def work_out_fee(case_id: str) -> None:
+    """The processing fee from the circulars, fixed when the loan is approved and taken off the first payment."""
+    c, s = _case(case_id)
+    if stage(c) not in ("terms", "final") or "fee" in c["stage_meta"]:
+        return
+    v = variant_of(s)
+    got = await judge(v.app, loan_of(s).label, v.domain, ("max_processing_fee_pct",), {})
+    pct, amount = got["caps"].get("max_processing_fee_pct"), c["committed"]["downstream"]["sanction_letter_summary"]["sanctioned_amount"]
+    fee = None if pct is None else round(amount * pct / 100)
+    sm.set_meta(case_id, {"fee": None if fee is None else {"pct": pct, "fee": fee, "tax": round(fee * 0.18), "net": round(amount - fee - round(fee * 0.18))}})
+
+
+def letter(case_id: str) -> dict:
+    """The sanction letter, ready to print."""
+    c, s = _case(case_id)
+    if stage(c) not in ("terms", "final", "building", "released"):
+        raise Problem("There is no sanction letter, because this loan is not approved.", 404)
+    d = c["committed"]["downstream"]
+    x, v = d["sanction_letter_summary"], values(s)
+    return {"case_id": case_id, "number": x["letter_no"], "reference": d["commit_ref_id"], "date": c["committed"]["committed_at"], "name": c["applicant_name"], "loan": loan_of(s).label, "asked": v["loan_amount"], "amount": x["sanctioned_amount"], "months": x["tenure_months"], "rate": x["rate_pct"],
+            "emi": round(emi(x["sanctioned_amount"], x["rate_pct"], x["tenure_months"])), "fee": c["stage_meta"].get("fee"), "conditions": [y["label"] for y in desk().conditions(c, s)] + [i["label"] for i in checklist(c, s)], "stages": [{"name": p["name"], "amount": p["amount"], "work": p["work_needed"]} for p in desk().parts(c, s)],
+            "sms": f"Dear {c['applicant_name']}, your {loan_of(s).label.lower()} of {inr(x['sanctioned_amount'])} for {x['tenure_months']} months is approved. Ref {d['commit_ref_id']}. Sundaram Finance"}
+
+
 def checklist(c: dict, s: dict) -> list[dict]:
     """The engine keeps the ticks; the words come from the loan, because a home has no RC."""
     return [i | {"label": label} for i, label in zip(c["committed"]["downstream"]["pre_disbursement_checklist"], loan_of(s).checklist, strict=True)] if c["committed"]["downstream"]["pre_disbursement_checklist"] else []
@@ -451,7 +523,9 @@ def terms(c: dict, s: dict) -> dict:
     amount, rate, months = letter["sanctioned_amount"], letter["rate_pct"], letter["tenure_months"]
     values = {"name": c["applicant_name"], "amount": inr(amount), "rate": rate, "months": months, "emi": inr(emi(amount, rate, months))}
     differs = amount != c["base_attrs"].get("loan_amount")
-    return {k: TERMS[k].format(**values, conditions=CHANGED[k] if differs else "") for k in dict.fromkeys((s["language"], "en"))} | {"language": s["language"]}
+    fee = c["stage_meta"].get("fee")
+    say = lambda k: FEE[k].format(fee=inr(fee["fee"] + fee["tax"]), net=inr(fee["net"])) if fee and fee["fee"] else ""
+    return {k: TERMS[k].format(**values, conditions=(CHANGED[k] if differs else "") + say(k)) for k in dict.fromkeys((s["language"], "en"))} | {"language": s["language"]}
 
 
 def terms_heard(user: dict, case_id: str) -> None:
