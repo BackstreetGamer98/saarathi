@@ -14,7 +14,7 @@ if ! cmp -s requirements.txt .venv/installed.txt; then
   echo "Installing what Saarathi needs. The first time takes a few minutes."
   .venv/bin/python -m pip install -q --disable-pip-version-check -r requirements.txt && cp requirements.txt .venv/installed.txt
 fi
-if [ "${1:-}" = "--voice" ]; then .venv/bin/python -m pip install -q --disable-pip-version-check faster-whisper; fi
+if [ "${1:-}" = "--voice" ]; then .venv/bin/python -m pip install -q --disable-pip-version-check faster-whisper "av<17"; fi  # newer av versions break faster-whisper 1.2
 
 # SF Intelligence (circular search, questions, expert review) runs in Docker. Without Docker, Saarathi uses the practice circulars.
 brain() { docker compose --env-file .env --env-file data/sf_intelligence.env -f sf_intelligence/compose.yml "$@"; }

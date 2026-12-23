@@ -111,6 +111,18 @@ This comes from Decision Command's dealer trade advance app. Open **Dealers** as
 
 All 32 are covered. `tests/kural/test_last_four.py` checks this against the catalog.
 
+## Parts from Venus
+
+| Part | How to show it |
+|---|---|
+| **Today** | The first page after choosing a person: what needs them, most urgent first. "Read it to me" says it aloud. One gentle reminder at a time appears later, at most two an hour, never at night or while a customer is talking |
+| **Show me how** | At the bottom left. A pointer shows the next thing to click and why. It never clicks, and never says which decision to take |
+| **Ask about this** | On every case, account, project, dealer and request. Type or speak, in English, Tamil, Telugu or Hindi. Answers come from the record itself, with no AI model. It can't approve or pay |
+| **Mixed languages** | A customer can switch language. After two sentences in a row in another one, the questions are read in it too. The officer can also choose |
+| **Spoken visit notes** | On a case, as Anitha or Karthik. English is written down as spoken. From the other languages only figures and warning signs are kept, in English. Nothing is saved until someone reads it |
+
+Speaking needs `./start.sh --voice` once. Telugu is the hardest for the speech model, so check what it writes.
+
 ## Decision Command's other tools
 
 | Tool | Where |

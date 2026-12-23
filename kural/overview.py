@@ -71,11 +71,16 @@ def turns(x: dict) -> set[str]:
     return out
 
 
+def account_turns(x: dict) -> set[str]:
+    """Roles with something to do on one row of the account list. Missed EMIs are the collections officer's, unless the customer asked for help."""
+    return set(x["waiting_for"]) | ({"collector"} if x["overdue"] and x["state"] == "open" and "service" not in x["waiting_for"] else set())
+
+
 def waiting() -> dict[str, int]:
     """How many things wait for each role, for the first page. Only counts, no names."""
-    from kural import custom, dealer_desk, project_desk
+    from kural import custom, dealer_desk, project_desk, service_desk
     n: dict[str, int] = {}
-    for roles in [turns(x) for x in sv.cases()] + [p["waiting_for"] for p in project_desk.listing() + dealer_desk.listing()] + [custom.turns()]:
+    for roles in [turns(x) - set(x["account_waiting_for"]) for x in sv.cases()] + [account_turns(x) for x in service_desk.accounts()] + [p["waiting_for"] for p in project_desk.listing() + dealer_desk.listing()] + [[t] for t in custom.turns()]:
         for r in roles:
             n[r] = n.get(r, 0) + 1
     return n

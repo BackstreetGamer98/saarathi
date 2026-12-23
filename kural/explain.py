@@ -96,7 +96,7 @@ def case(v: dict, inr) -> dict:
             if unpaid["ready"]:
                 turn.append({"role": "cpc", "do": f"Release {inr(unpaid['amount'])}"})
         else:
-            now, then, turn = f"{amount} was approved and the release is recorded. The loan now has an account.", "EMIs, requests and papers still due are under Loan accounts.", []
+            now, then = f"{amount} was approved and the release is recorded. The loan now has an account." + (" The mortgage still has to be registered, now that the earlier lender is paid." if turn else ""), "EMIs, requests and papers still due are under Loan accounts."
         if unpaid and not unpaid["ready"] and not v["project"] and stage in ("final", "building"):
             turn.append({"role": "technical", "do": f"Visit the site and certify the {unpaid['name'].lower()}"})
     order = [("details", "Details taken", "Field officer")] + ([("checks", "Checks", "Legal and technical" if any(k["role"] == "legal" for k in checks) else "Field officer")] if checks else []) + [("credit", "Decision", "Credit manager")]
@@ -155,3 +155,23 @@ def desk(p: dict, waiting: list[str], now: str, then: str, other: dict[str, str]
             turn.append({"role": who, "do": f"{k['label']}: {do}", "check": k["key"]})
     turn += [{"role": r, "do": other.get(r, "Look at this")} for r in waiting if r not in [t["role"] for t in turn]]
     return {"steps": [], "now": now, "turn": turn, "then": then}
+
+
+WORDS = {  # hard words that staff meet, in plain English
+    "KYC": "Know your customer: papers that prove who the customer is.",
+    "RERA": "The government body that registers building projects and protects buyers.",
+    "CERSAI": "The national register of mortgages. Filing there tells every lender that the property stands behind this loan.",
+    "CPC": "The central team that checks papers and releases money.",
+    "EMI": "The fixed amount the customer pays every month.",
+    "Loan to value": "How much of the price we lend. 75% means the customer pays 25% from their own money.",
+    "NOC": "A letter from the earlier lender saying nothing is owed to them any more.",
+    "e-NACH": "The customer’s permission for the EMI to leave their bank account by itself every month.",
+    "RC": "The vehicle’s registration certificate.",
+    "GST": "Tax added to a fee.",
+    "circular": "A written rule from head office. Every limit here comes from one.",
+    "Mortgage": "The customer keeps the property, but we can claim it if the loan is not repaid.",
+    "Outside policy": "At least one number breaks a limit. It can still go ahead, but only if two people sign.",
+    "Credit score": "A number from 300 to 900 that shows how well someone repaid loans before. Higher is better.",
+    "Balance": "What the customer still has to repay.",
+    "Settle": "Ending a loan for less than what is owed.",
+}

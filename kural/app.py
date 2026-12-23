@@ -18,9 +18,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import engine.policy_bridge as bridge
 from config.db import get_db
 from config.settings import ROOT, settings
-from kural import custom, dealer_desk, dealers as dl, evidence, intelligence as brain, overview, papers, project_desk, projects as pj, property as pr, property_desk, service as sv, service_desk, speech, store
+from kural import asking, custom, dealer_desk, dealers as dl, evidence, intelligence as brain, overview, papers, project_desk, projects as pj, property as pr, property_desk, service as sv, service_desk, speech, store
 from kural.brains import get_brain
 from kural.languages import CONSENT, LANGS, SPEECH_TAG, sample
+from kural import explain, mixed, today as today_
 from kural.loans import LOANS, manifests
 from kural.service import Problem
 from policy_brain import local
@@ -139,7 +140,7 @@ async def _file(f: UploadFile) -> bytes:
 
 @app.get("/api/setup")
 async def setup():
-    return {"users": list(USERS.values()), "levels": LEVELS, "languages": LANGS, "speech_tags": SPEECH_TAG, "consent": CONSENT, "loans": [{"key": x.key, "label": x.label, "group": x.group} for x in LOANS.values()], "brain": state["brain"].name,
+    return {"users": list(USERS.values()), "levels": LEVELS, "words": explain.WORDS, "languages": LANGS, "speech_tags": SPEECH_TAG, "consent": CONSENT, "loans": [{"key": x.key, "label": x.label, "group": x.group} for x in LOANS.values()], "brain": state["brain"].name,
             "speech": speech.available(), "policy": state["policy"]}
 
 
@@ -213,12 +214,21 @@ async def session_audio(sid: str, audio: UploadFile = File(), user: dict = role(
         raise Problem("Speech reading is not installed. Run ./start.sh --voice once to add it.", 501)
     data = await _file(audio)
     try:
-        text = await asyncio.to_thread(speech.to_text, data, s["language"])
+        text, spoken = await asyncio.to_thread(speech.to_text, data, s["language"])
     except Exception as e:  # model download, bad audio, out of memory: the officer can still type
         raise Problem(f"That recording could not be turned into text ({type(e).__name__}). Try again or type it.", 422) from None
     s = sv.mine(user, sid)  # it may have changed while the audio was being read
-    out = await sv.hear(user, s, text, state["brain"])
+    out = await sv.hear(user, s, text, state["brain"], spoken)
     return {**out, "session": await sv.view(s)}
+
+
+class Language(BaseModel):
+    language: str
+
+
+@app.post("/api/sessions/{sid}/language")
+async def session_language(sid: str, b: Language, user: dict = role("officer")):
+    return await sv.view(sv.set_language(user, sv.mine(user, sid), b.language))
 
 
 class Value(BaseModel):
@@ -271,9 +281,13 @@ async def case_decide(cid: str, b: Decision, user: dict = role("credit", "senior
     return await sv.case_view(cid)
 
 
+class Heard(BaseModel):
+    language: str = ""
+
+
 @app.post("/api/cases/{cid}/heard")
-async def case_heard(cid: str, user: dict = role("officer")):
-    sv.terms_heard(user, cid)
+async def case_heard(cid: str, b: Heard | None = None, user: dict = role("officer")):
+    sv.terms_heard(user, cid, b.language if b else "")
     return await sv.case_view(cid)
 
 
@@ -335,6 +349,68 @@ class Note(BaseModel):
 async def case_note(cid: str, b: Note, user: dict = role("officer", "credit")):
     evidence.visit_note(user, cid, b.note)
     return await sv.case_view(cid)
+
+
+async def _words(audio: UploadFile, language: str) -> tuple[str, str]:
+    """Staff speaking about a case. The recording is turned into text here and forgotten."""
+    if language not in LANGS:
+        raise Problem("Choose Tamil, Telugu, Hindi or English.", 422)
+    if not speech.available():
+        raise Problem("Speech reading is not installed. Run ./start.sh --voice once to add it. Until then, type it.", 501)
+    data = await _file(audio)
+    try:
+        return await asyncio.to_thread(speech.to_text, data, language)
+    except Exception as e:
+        raise Problem(f"That recording could not be turned into text ({type(e).__name__}). Try again or type it.", 422) from None
+
+
+@app.post("/api/cases/{cid}/spoken-note")
+async def case_spoken_note(cid: str, audio: UploadFile = File(), language: str = Form("en"), user: dict = role("officer", "credit")):
+    """Gives back text for the note box. Nothing is saved until a person has read it."""
+    _, s = sv._case(cid)
+    text, _ = await _words(audio, language)
+    return mixed.note_in_english(text, sv.loan_of(s))
+
+
+@app.post("/api/questions/spoken")
+async def question_spoken(audio: UploadFile = File(), language: str = Form("en"), user: dict = Depends(me)):
+    text, spoken = await _words(audio, language)
+    return {"text": text, "language": spoken}
+
+
+class Question(BaseModel):
+    kind: str = Field(pattern="^(case|account|project|dealer|request)$")
+    id: str = Field(max_length=64)
+    question: str = Field(max_length=300)
+
+
+@app.post("/api/questions")
+async def question(b: Question, user: dict = Depends(me)):
+    """Answers from the record itself, for people who may open that record."""
+    allowed = {"account": desk_, "project": team, "dealer": dealer_team}.get(b.kind)
+    if allowed and user["role"] not in allowed:
+        raise Problem("This record is for other people.", 403)
+    if b.kind == "case":
+        v = await sv.case_view(b.id)
+    elif b.kind == "account":
+        await service_desk.limits(b.id)
+        v = service_desk.view(b.id)
+    else:
+        v = custom.view(user, b.id) if b.kind == "request" else {"project": project_desk, "dealer": dealer_desk}[b.kind].view(b.id)
+    return asking.answer(b.kind, v, b.question, user, {u["role"]: u for u in USERS.values()}) | {"try": asking.TRY[b.kind]}
+
+
+@app.get("/api/today")
+async def today(user: dict = Depends(me)):
+    out = await today_.today(user)
+    if user["role"] == "expert":
+        try:
+            n = len((await brain.call(user, "GET", "/sme/queue")).json()["tickets"])
+        except (brain.Refused, KeyError, ValueError):
+            n = 0
+        if n:
+            out["items"].insert(0, {"id": "questions", "name": f"{n} policy question{'s' if n > 1 else ''}", "about": "No circular answered them", "do": "Answer, or add a circular", "to": "/expert#questions", "hours": 0, "late": False, "rank": 0})
+    return out
 
 
 @app.get("/api/cases/{cid}/practice-note")
@@ -923,6 +999,6 @@ async def plugin_teach(b: Teach, user: dict = Depends(me)):
     return {"ok": True}
 
 
-for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/projects": "projects", "/dealers": "dealers", "/overview": "overview", "/records": "records", "/requests": "requests", "/letter": "letter", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
+for path, page in {"/": "index", "/today": "today", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/projects": "projects", "/dealers": "dealers", "/overview": "overview", "/records": "records", "/requests": "requests", "/letter": "letter", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
     app.add_api_route(path, (lambda p: (lambda: FileResponse(WEB / f"{p}.html", headers={"Cache-Control": "no-cache"})))(page), include_in_schema=False)
 app.mount("/web", StaticFiles(directory=WEB), name="web")

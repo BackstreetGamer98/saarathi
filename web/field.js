@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, show, meter, speak, header, MARK, money, found, story, numbers, road, sec, words } from '/web/kural.js';
+import { $, h, api, toast, go, show, meter, speak, header, MARK, money, found, story, numbers, road, sec, words, record, pickLanguage, visitNote } from '/web/kural.js';
 await header(['officer']);
 const setup = await api('/setup'), app = $('#app');
 let s = null, heard = '', editing = null, playing = false, mic = null;
@@ -42,14 +42,6 @@ function ask() {
   paint();
 }
 
-async function record(max) {
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { throw new Error('The microphone is not available. Allow it in the browser, or practise without a customer.'); }
-  const r = new MediaRecorder(stream), parts = []; r.ondataavailable = e => parts.push(e.data); r.start();
-  const done = new Promise(ok => r.onstop = () => { stream.getTracks().forEach(t => t.stop()); ok(new Blob(parts, { type: r.mimeType })); });
-  if (max) setTimeout(() => r.state === 'recording' && r.stop(), max);
-  return { stop: () => { if (r.state === 'recording') r.stop(); return done; } };
-}
 
 const BOX = 'What the customer said';
 function talk(changed = []) {
@@ -60,7 +52,7 @@ function talk(changed = []) {
   const unsure = s.fields.some(f => f.state === 'amber' && f.heard == null);
   const left_ = h('section', { className: 'stack stay' }, h('h1', {}, s.loan),
     !listening && h('p', { className: 'soft' }, 'Saarathi is not listening. Click each line to fill it in.'),
-    listening && s.next.text && h('div', {}, h('p', { className: 'soft small' }, 'Ask the customer'), h('p', { style: 'font-size:24px;line-height:1.3;letter-spacing:-.02em;font-weight:500;margin-top:4px' }, s.next.text), h('button', { onclick: () => speak(s.next.say, setup.speech_tags[s.language]) }, `Read it ${inLang()}`)),
+    listening && s.next.text && h('div', {}, h('p', { className: 'soft small' }, 'Ask the customer'), h('p', { style: 'font-size:24px;line-height:1.3;letter-spacing:-.02em;font-weight:500;margin-top:4px' }, s.next.text), h('div', { className: 'bar' }, h('button', { style: 'padding-left:0', onclick: () => speak(s.next.say, setup.speech_tags[s.language]) }, 'Read it aloud in'), pickLanguage(s.language, go(async v => { s = await api(url('/language'), { language: v }); talk(); }), 'Read aloud in'), s.mixes.length > 1 && h('span', { className: 'soft small' }, `The customer speaks ${s.mixes.join(' and ')}.`))),
     listening && heard && h('p', { className: 'note small', role: 'status' }, heard),
     listening && h('div', { className: 'bar', style: 'flex-wrap:nowrap' }, box, h('button', { onclick: hear }, 'Add')),
     listening && h('div', { className: 'bar' }, setup.speech && h('button', { className: 'quiet', onclick: go(listen) }, mic ? '● Listening. Click to stop' : 'Listen'), !mic && s.next.key && h('button', { className: 'quiet', onclick: go(play) }, playing ? 'Stop' : `Play a practice conversation in ${setup.languages[s.language]}`)),
@@ -99,7 +91,7 @@ async function confirmAll() {
   for (const f of s.fields.filter(f => f.state === 'amber' && f.heard == null)) s = await api(url('/field'), { key: f.key, value: f.value });
   talk();
 }
-function said(r) { s = r.session; heard = r.understood.length ? `Understood: ${r.understood.join('; ')}` : 'That was heard, but it had nothing for the form.'; if (r.note) toast(r.note); talk(r.changed); }
+function said(r) { if (r.session.language !== s.language) toast(`The customer now speaks ${setup.languages[r.session.language]}, so the questions are read in it too.`); s = r.session; heard = r.understood.length ? `Understood: ${r.understood.join('; ')}` : 'That was heard, but it had nothing for the form.'; if (r.note) toast(r.note); talk(r.changed); }
 async function play() {
   if (playing) { playing = false; return talk(); }
   playing = true; const id = s.id;
@@ -127,12 +119,13 @@ async function listen() {
 async function caseScreen(id) {
   history.replaceState(null, '', '#' + id);
   const c = await api('/cases/' + id), T = c.terms;
-  const mine = c.checks.find(k => k.turn === 'officer');
+  const mine = c.checks.find(k => k.turn === 'officer'); let lang = T?.language;
   draw(h('div', { style: 'max-width:820px' }, h('button', { style: 'padding-left:0', onclick: go(home) }, '‹ All loans'), h('h1', {}, c.name), h('p', { className: 'soft', style: 'margin:4px 0 20px' }, `${c.session.loan} of ${money(c.asked.amount)}`), story(c.story, id),
     mine && h('div', { className: 'stack', style: 'margin-bottom:24px' }, h('p', { className: mine.key === 'file' ? 'warn' : '' }, mine.key === 'file' ? `The CPC team sent the file back: ${mine.reason}` : "The customer's identity must be checked before anyone can approve this loan."), h('div', {}, h('button', { className: c.stage === 'terms' ? 'quiet' : 'main', onclick: () => location.href = `/checks#${id}/${mine.key}` }, mine.key === 'file' ? 'See what to fix' : "Check the customer's identity"))),
     ...(c.stage === 'terms' && T ? [h('h2', {}, 'Explain this to the customer'), h('p', { style: 'font-size:20px;line-height:1.6' }, T.en),
-      h('div', { className: 'bar gap' }, h('button', { className: 'quiet', onclick: () => speak(T[T.language], setup.speech_tags[T.language]) }, `Read it aloud${T.language === 'en' ? '' : ` in ${setup.languages[T.language]}`}`), h('button', { className: 'main', onclick: go(async () => { await api(`/cases/${id}/heard`, {}); toast('Saved. The CPC team can now check the papers.'); await home(); }) }, 'The customer heard and understood'))]
+      h('div', { className: 'bar gap' }, h('button', { className: 'quiet', onclick: () => speak(T[lang], setup.speech_tags[lang]) }, 'Read it aloud in'), pickLanguage(lang, v => lang = v, 'Read aloud in'), h('button', { className: 'main', onclick: go(async () => { await api(`/cases/${id}/heard`, { language: lang }); toast('Saved. The CPC team can now check the papers.'); await home(); }) }, 'The customer heard and understood'))]
       : [])), h('div', { style: 'max-width:820px;margin-top:32px' }, c.numbers.length > 0 && [h('h2', {}, c.sanction ? 'The approved loan in numbers' : 'This loan in numbers'), numbers(c.numbers), h('p', { className: 'soft small', style: 'margin:10px 4px 0' }, 'The black mark is the limit from the circulars.')], c.stage !== 'rejected' && c.sanction && h('p', { className: 'gap' }, h('a', { href: '/letter#' + id }, 'See the sanction letter'))));
+  const note = visitNote(c, ['credit', 'senior'].includes(c.stage), fn => go(async () => { await fn(); await caseScreen(id); toast('Saved.'); })); if (note) app.append(h('div', { style: 'max-width:820px;margin-top:32px' }, note));
   words(app);
 }
 speechSynthesis.getVoices();

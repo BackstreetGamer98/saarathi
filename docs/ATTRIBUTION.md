@@ -11,3 +11,4 @@
 | `kural/projects.py` | The APF project finance app in SF Decision Command: its rules and answers, rewritten for Saarathi's screens | Your own project |
 | `kural/dealers.py`, and three requests in `kural/servicing.py` | The dealer trade advance, working capital review, credit line and bureau refresh apps in SF Decision Command, rewritten for Saarathi's screens | Your own project |
 | `kural/_detect.py` | Venus, `src/venus/redact/detect.py`; Venus is built on Freefall | MIT, see `docs/FREEFALL_LICENSE` |
+| `kural/mixed.py`, `web/remind.js`, `web/guide.js` | Ideas from Venus (`voice/language.py`, `core/workflows.py`, `core/cursor_overlay.py`), written new for Saarathi, with a few of its everyday words | MIT, see `docs/FREEFALL_LICENSE` |

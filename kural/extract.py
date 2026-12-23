@@ -17,8 +17,8 @@ L = r"\wऀ-ൿ"  # letters plus the vowel signs that \w leaves out
 
 _UNITS = {
     1e7: r"crores?|కోట్ల|కోటి|கோடி|करोड़|करोड़|koti|kodi|karod",
-    1e5: r"laksh|latch|lakhs?|lacs?|లక్షల|లక్ష|லட்ச|लाख",
-    1e3: r"thousand|velu|vela|veyyi|aayiram|ayiram|hazaar|hazar|hajar|వేల|వెయ్యి|ஆயிர|हज़ार|हज़ार|हजार",
+    1e5: r"laksh|latch|lakhs?|lacs?|లక్షల|లక్ష|லட்ச|லாக்|லேக்|లాక్|लाख|लाग(?!त)",
+    1e3: r"thousand|velu|vela|veyyi|aayiram|ayiram|hazaar|hazar|hajar|థౌజ|తౌస|தௌச|தவுச|थाउज|थाउस|వేల|వెయ్యి|ஆயிர|हज़ार|हज़ार|हजार",
     "year": r"years?|yrs?|samvatsar|varush|varud|aandu|andu|saal|సంవత్సర|ఏళ్ల|ఏళ్ళ|ఏళ్|ஆண்டு|வருட|வருஷ|साल|वर्ष",
     "acre": r"acres?|ekaraa?l?u?|ekaram|yekar|aekar|ఎకరా|ఎకర|ஏக்கர்|एकड़|एकड़",
     "month": r"months?|nela|maasa|masam|maadham|mahin|నెల|மாத|महीन|माह",
@@ -42,9 +42,9 @@ _KEYS = {
     "work_cost": r"(?:the )?(?:building )?work will cost|cost of (?:the )?(?:work|building)|estimate|kharchu|selavu|kharch|ఖర్చు|செலவு|खर्च|लागत",
     "old_balance": r"balance|outstanding|baaki|paakki|bakaya|బాకీ|மீதி|பாக்கி|बाकी|बकाया",
     "existing_emi": r"\bemis?\b|instal?ments?|kisti|kist\b|ఈఎంఐ|ఇఎంఐ|కిస్తీ|வாயிதா|தவணை|இஎம்ஐ|ईएमआई|किस्त",
-    "asset_value": r"price|cost|worth|value|dhara\b|vilai|keemat|kimat|daam\b|ధర|విలువ|ఖరీదు|விலை|மதிப்பு|कीमत|क़ीमत|दाम",
-    "loan_amount": r"\bloan\b|\bappu\b|kadan\b|karz|లోన్|అప్పు|రుణ|கடன்|லோன்|लोन|कर्ज|ऋण",
-    "monthly_income": r"income|earn|profit|labham|laabam|munafa|లాభ|லாப|लाभ|मुनाफ|aadaya|adaya|sampad|varumana|sambala|kamai|kamaata|ఆదాయ|సంపాద|வருமான|சம்பாதி|कमाई|कमाता|कमाती|आमदनी",
+    "asset_value": r"price|ప్రైస్|பிரைஸ்|ப்ரைஸ்|प्राइस|cost|worth|value|dhara\b|vilai|keemat|kimat|daam\b|ధర|విలువ|ఖరీదు|விலை|மதிப்பு|कीमत|क़ीमत|दाम",
+    "loan_amount": r"\bloan\b|\bappu\b|kadan\b|karz|లోన్|లోం|అప్పు|రుణ|கடன்|லோன்|लोन|कर्ज|ऋण",
+    "monthly_income": r"income|salary|ఇన్కమ|ఇంకమ|ఇంకం|శాలరీ|సాలరీ|జీతం|இன்கம்|இங்கம்|சாலரி|इनकम|इंकम|सैलरी|वेतन|earn|profit|labham|laabam|munafa|లాభ|லாப|लाभ|मुनाफ|aadaya|adaya|sampad|varumana|sambala|kamai|kamaata|ఆదాయ|సంపాద|வருமான|சம்பாதி|कमाई|कमाता|कमाती|आमदनी",
     "experience_years": r"experience|in this business|anubha|anubava|అనుభవ|అనుభవం|அனுபவ|अनुभव",
     "tenure_months": r"repay|tenure|pay back|kadatha|kadtha|kattuv|chuka|కడతా|తిరిగి|కట్టే|கட்டுவே|திருப்பி|चुका|अवधि",
     "yearly_sales": r"\bsales\b|turnover|vikray|ammakaa?l|virpanai|vitpanai|bikri|టర్నోవర్|అమ్మక|விற்பனை|டர்ன்|बिक्री|टर्नओवर",
@@ -76,7 +76,7 @@ _CHOICE = {field: {option: re.compile(normalize(rx), re.I) for option, rx in opt
     "owns_home": {"No": rf"{_NONE}|வேண்டாம்|వద్దు|\bnot?\b", "Yes": r"\byes\b|\bown\b|avunu|\baam\b|\bhaan?\b|అవును|ఉంది|ஆமாம்|ஆம்|இருக்கிறது|हाँ|हां|जी"},
 }.items()}
 _NAME = [r"(?:my name is|name is|i am|naa? peru|en peyar|en per|mera naam)\s+(.+)", r"(?:నా\s+పేరు)\s+(.+)", r"(?:என்\s+பெயர்)\s+(.+)", r"(?:मेरा\s+नाम)\s+(.+)"]
-_NAME_END = r"[,.;!?।\n]|\s(?:and|i want|i need|hai|है|और|మరియు|மற்றும்)(?=\s|$|[,.;])"
+_NAME_END = r"[,.;!?।\n]|\s(?=\d)|\s(?:నాకు|నాకి|నేను|మా|எனக்கு|நான்|मुझे|मुझी|मुझको|मैं|naaku|naku|nenu|enakku|mujhe)(?=\s|$)|\s(?:and|i want|i need|hai|है|और|మరియు|மற்றும்)(?=\s|$|[,.;])"
 
 
 @dataclass
@@ -96,7 +96,15 @@ class Num:
     end: int
 
 
+_ONES = "|".join(sorted((re.escape(w) for w, v in WORD_VALUE.items() if 0 < v < 10), key=len, reverse=True))
+_PAIR = re.compile(rf"(?<![{L}])({'|'.join(sorted((re.escape(w) for w, v in WORD_VALUE.items() if v >= 20 and v % 10 == 0), key=len, reverse=True))})[\s-]+({_ONES})(?![{L}])", re.I)
+_JOINED = re.compile(rf"(?<![{L}])({'|'.join(sorted((re.escape(w) for w in WORD_VALUE if not w.isascii()), key=len, reverse=True))})(?=(?:{'|'.join(_UNITS[u] for u in (1e7, 1e5, 1e3))}))", re.I)
+
+
 def _digits(text: str) -> str:
+    text = _PAIR.sub(lambda m: str(WORD_VALUE[m.group(1).lower()] + WORD_VALUE[m.group(2).lower()]), text)  # "twenty five"
+    text = _JOINED.sub(lambda m: f"{WORD_VALUE[m.group(1)]} ", text)  # "பத்துலட்சம்", written as one word
+
     def sub(m: re.Match) -> str:
         w = m.group(0)
         return str(WORD_VALUE[w.lower()]) if w.lower() in WORD_VALUE else w

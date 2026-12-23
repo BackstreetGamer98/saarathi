@@ -4,6 +4,7 @@ Files are read and then forgotten; only the figures found are kept."""
 from __future__ import annotations
 
 import hashlib
+import re
 import time
 
 from brain import field_note
@@ -104,7 +105,8 @@ def visit_note(user: dict, case_id: str, note: str) -> None:
         raise sv.Problem("The officer who met the customer adds the note.", 403)
     if len(note.strip()) < 10:
         raise sv.Problem("Write or paste the note first.", 422)
-    got = field_note.extract(note, use_model=False)  # read on this computer, with no AI model
+    plain = re.sub(r"\b(?:no|never|without)\b[^.,;]{0,30}?(?:bounce\w*|court case|litigation)", "", note, flags=re.I)  # "no cheque bounce" is not a warning
+    got = field_note.extract(plain, use_model=False)  # read on this computer, with no AI model
     a, rows = sv.attributes(s), []
     for key, (label, fig) in _NOTE.items():
         seen, form = got["figures"].get(key), a.get(fig)

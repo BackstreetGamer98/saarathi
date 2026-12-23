@@ -12,7 +12,7 @@ import time
 
 import engine.policy_bridge as bridge
 from config.db import get_db
-from kural import papers, property as pr, store
+from kural import mixed, papers, property as pr, store
 from kural.brains import BrainError, RedactionError
 from kural.english import INDIC
 from kural.extract import Found, clean, extract
@@ -123,13 +123,36 @@ def _move_on(s: dict) -> None:
     s["asked"] = next((k for k in wanted(s) if k not in s["fields"]), None)
 
 
-async def hear(user: dict, s: dict, text: str, brain) -> dict:
+def _language(user_id: str, s: dict, to: str, by: str) -> None:
+    ledger.append(s["id"], "LANGUAGE_CHANGED", {"from": s["language"], "to": to, "by": by}, actor=user_id)
+    s["language"] = to
+
+
+def set_language(user: dict, s: dict, language: str) -> dict:
+    """The officer picks the language to read aloud in. After that it no longer changes by itself."""
+    if language not in LANGS:
+        raise Problem("Choose Tamil, Telugu, Hindi or English.", 422)
+    if s["status"] == "new":
+        raise Problem("Ask for consent in the language you chose first.")
+    if language != s["language"]:
+        _language(user["id"], s, language, "officer")
+    s["language_fixed"] = True
+    store.save(s)
+    return s
+
+
+async def hear(user: dict, s: dict, text: str, brain, spoken: str = "") -> dict:
     if s["status"] != "listening":
         raise Problem("The customer has not agreed to listening, so fill in the form by hand.")
     text = " ".join(text.split())[:600]
     if not text:
         return {"changed": [], "note": "", "understood": []}
     store.add_line(s["id"], text)
+    heard = mixed.detect(text) or spoken
+    if heard:
+        s["heard"] = (s.get("heard") or [])[-3:] + [heard]
+        if not s.get("language_fixed") and mixed.follow(s["heard"], s["language"]) != s["language"]:
+            _language("kural", s, heard, "customer")
     loan = loan_of(s)
     found = extract(text, s["asked"], loan, set(s["fields"]))
     changed, note = _apply(s, found, "spoken"), ""
@@ -148,7 +171,7 @@ async def hear(user: dict, s: dict, text: str, brain) -> dict:
     _move_on(s)
     store.save(s)
     ledger.append(s["id"], "FIELDS_HEARD", {"fields": changed, "brain": brain.name}, actor="kural")
-    return {"changed": changed, "note": note, "understood": [f"{loan.label_of(f.key)}: {show(loan, f.key, f.value)}" for f in found]}
+    return {"changed": changed, "note": note, "understood": [f"{loan.label_of(f.key)}: {show(loan, f.key, f.value)}" for f in found], "language": heard}
 
 
 def show(loan: Loan, key: str, value) -> str:
@@ -316,7 +339,7 @@ async def view(s: dict) -> dict:
     loan = loan_of(s)
     fields = [{"key": k, "label": loan.label_of(k), "kind": loan.spec(k)[1], "options": loan.options(k), **(s["fields"].get(k) or {"value": None, "state": "grey"})} for k in wanted(s)]
     question = ask(loan.key, s["asked"])
-    return {"id": s["id"], "loan": loan.label, "language": s["language"], "status": s["status"], "case_id": s["case_id"], "bureau": s["bureau"], "fields": fields,
+    return {"id": s["id"], "loan": loan.label, "language": s["language"], "mixes": [LANGS[k] for k in dict.fromkeys(s.get("heard") or [])], "status": s["status"], "case_id": s["case_id"], "bureau": s["bureau"], "fields": fields,
             "evidence": evidence().compare(s), "next": {"key": s["asked"], "text": question.get("en", ""), "say": question.get(s["language"], "")}, "eligibility": await eligibility(s)}
 
 
@@ -528,15 +551,20 @@ def terms(c: dict, s: dict) -> dict:
     differs = amount != c["base_attrs"].get("loan_amount")
     fee = c["stage_meta"].get("fee")
     say = lambda k: FEE[k].format(fee=inr(fee["fee"] + fee["tax"]), net=inr(fee["net"])) if fee and fee["fee"] else ""
-    return {k: TERMS[k].format(**values, conditions=(CHANGED[k] if differs else "") + say(k)) for k in dict.fromkeys((s["language"], "en"))} | {"language": s["language"]}
+    return {k: TERMS[k].format(**values, conditions=(CHANGED[k] if differs else "") + say(k)) for k in LANGS} | {"language": s["language"]}
 
 
-def terms_heard(user: dict, case_id: str) -> None:
+def terms_heard(user: dict, case_id: str, language: str = "") -> None:
     c, s = _case(case_id)
     if stage(c) != "terms":
         raise Problem("There are no terms waiting to be read for this case.")
     if user["id"] != s["officer"]:
         raise Problem("The field officer who met the customer confirms this.", 403)
+    if language and language not in LANGS:
+        raise Problem("Choose Tamil, Telugu, Hindi or English.", 422)
+    if language and language != s["language"]:
+        _language(user["id"], s, language, "officer")
+        store.save(s)
     sm.set_meta(case_id, {"terms_heard": {"by": user["id"], "at": time.time(), "language": s["language"]}})
     ledger.append(case_id, "TERMS_READ_TO_CUSTOMER", {"language": s["language"]}, actor=user["id"])
 

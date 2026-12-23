@@ -63,15 +63,62 @@ export function why(w) {
     more('May apply', 'These depend on a detail that is not known.', w.unsure, true), more('Not for this loan', 'These are about something else, or were replaced.', w.other, true),
     more('Not sorted yet', 'Saarathi could not tell what these rules are about. Read them yourself.', w.unsorted, true));
 }
+const SCRIPT = [[/[஀-௿]/, 'ta-IN'], [/[ఀ-౿]/, 'te-IN'], [/[ऀ-ॿ]/, 'hi-IN']];
 export function speak(text, tag) {
-  const voice = speechSynthesis.getVoices().find(v => v.localService && v.lang.replace('_', '-').toLowerCase().startsWith(tag.slice(0, 2)));
-  if (!voice) return toast('This computer has no voice for this language yet. On a Mac, add one in System Settings under Accessibility, Spoken Content. Until then, say it to the customer in your own words.');
-  const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = tag; u.rate = .95;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  const find = t => { const vs = speechSynthesis.getVoices().filter(v => v.localService && v.lang.replace('_', '-').toLowerCase().startsWith(t.slice(0, 2))); return vs.find(v => v.lang.replace('_', '-') === t) || vs[0]; };
+  if (!find(tag)) return toast('This computer has no voice for this language yet. On a Mac, add one in System Settings under Accessibility, Spoken Content. Until then, say it to the customer in your own words.');
+  const runs = [];
+  for (const part of text.split(/(?<=[.?!।])\s+/)) {  // a sentence with no letters of its own keeps the voice before it
+    const t = SCRIPT.find(([rx]) => rx.test(part))?.[1] || (/[a-z]{3}/i.test(part) ? 'en-IN' : runs.at(-1)?.[0] || tag);
+    if (runs.at(-1)?.[0] === t) runs.at(-1)[1] += ' ' + part; else runs.push([t, part]);
+  }
+  speechSynthesis.cancel();
+  for (const [t, words] of runs) { const u = new SpeechSynthesisUtterance(words), v = find(t) || find(tag); u.voice = v; u.lang = v.lang; u.rate = .95; speechSynthesis.speak(u); }
+}
+export async function record(max) {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { throw new Error('The microphone is not available. Allow it in the browser, or type instead.'); }
+  const r = new MediaRecorder(stream), parts = []; r.ondataavailable = e => parts.push(e.data); r.start();
+  const done = new Promise(ok => r.onstop = () => { stream.getTracks().forEach(t => t.stop()); ok(new Blob(parts, { type: r.mimeType })); });
+  if (max) setTimeout(() => r.state === 'recording' && r.stop(), max);
+  return { done, stop: () => { if (r.state === 'recording') r.stop(); return done; } };
+}
+export const pickLanguage = (now, onpick, label = 'Language') => h('select', { 'aria-label': label, style: 'width:auto;min-height:40px;padding-top:6px;padding-bottom:6px', onchange: e => onpick(e.target.value) }, Object.entries(LANG).map(([k, t]) => h('option', { value: k, selected: k === now }, t)));
+// A speak button for staff: click, talk, click again. `use` gets the recording and the language.
+export function talkButton(label, use) {
+  if (!speech) return null;
+  let rec = null; const b = h('button', { type: 'button', className: 'quiet' }, label), lang = pickLanguage(localStorage.speakIn || 'en', v => localStorage.speakIn = v, 'I will speak in');
+  b.onclick = go(async () => {
+    if (rec) { const m = rec; rec = null; b.disabled = true; b.textContent = 'Writing it down'; try { await use(await m.stop(), lang.value); } finally { b.disabled = false; b.textContent = label; } return; }
+    rec = await record(120000); b.textContent = '● Listening. Click when done'; rec.done.then(() => rec && b.click());
+  });
+  return h('span', { className: 'bar', style: 'gap:8px' }, b, lang);
+}
+const KIND = { '/field': 'case', '/desk': 'case', '/checks': 'case', '/accounts': 'account', '/projects': 'project', '/dealers': 'dealer', '/requests': 'request' };
+const TRY = { case: ['Why is it waiting?', 'What happens next?', 'Is it inside policy?', 'How much can we lend?'], account: ['Is anything overdue?', 'How much is left to pay?', 'What happens next?'], project: ['Why is it waiting?', 'What happens next?'], dealer: ['Why is it waiting?', 'What happens next?'], request: ['Why is it waiting?', 'What happens next?'] };
+function asker(id) {
+  const kind = KIND[location.pathname]; if (!kind) return null;
+  const q = h('input', { placeholder: 'Ask about this, in your own words', 'aria-label': 'Ask about this', maxLength: 300 }), out = h('div', { 'aria-live': 'polite' });
+  const ask = async text => { const r = await api('/questions', { kind, id, question: text });
+    out.replaceChildren(h('div', { className: 'answer' }, h('p', {}, r.answer), h('div', { className: 'bar' }, r.known ? h('span', { className: 'soft small' }, `From: ${r.source}`) : h('a', { href: '/ask', className: 'small' }, 'Ask about policy'), h('button', { className: 'small', onclick: () => speak(r.answer, 'en-IN') }, 'Read it aloud')))); };
+  const chips = h('div', { className: 'bar chips' }, TRY[kind].map(t => h('button', { type: 'button', className: 'pill', onclick: go(async () => { q.value = t; await ask(t); }) }, t)));
+  return h('form', { className: 'ask no-print', onsubmit: e => { e.preventDefault(); if (q.value.trim()) go(() => ask(q.value))(); } }, h('div', { className: 'bar', style: 'flex-wrap:nowrap' }, q, h('button', { className: 'quiet' }, 'Ask')), h('div', { className: 'bar' }, chips, talkButton('Ask by speaking', async (clip, language) => { const f = new FormData(); f.append('audio', clip, 'question'); f.append('language', language); const r = await api('/questions/spoken', f); if (!r.text) return toast('Nothing was heard. Try again.'); q.value = r.language === 'en' ? r.text : `Asked in ${LANG[r.language]}`; await ask(r.text); })), out);
+}
+// The visit note, for the officer who went and for the credit manager.
+export function visitNote(c, may, act) {
+  const N = c.visit_note; if (!N && !may) return null;
+  const bad = N ? [...N.rows.filter(r => !r.ok), ...N.flags.filter(f => !f.good)].length : 0, who = id => crew.find(u => u.id === id)?.name ?? id;
+  const t = h('textarea', { placeholder: 'What did you see and hear? Speak or type.', 'aria-label': 'Visit note', value: N?.text || '' });
+  const spoken = talkButton('Speak the note', async (clip, language) => { const f = new FormData(); f.append('audio', clip, 'note'); f.append('language', language); const r = await api(`/cases/${c.case_id}/spoken-note`, f);
+    if (!r.text) return toast(r.language === 'en' ? 'Nothing was heard. Try again.' : `That was heard in ${LANG[r.language]}, but no figures or signs were found. Type the note in English.`);
+    t.value = [t.value.trim(), r.text].filter(Boolean).join(' '); toast(r.language === 'en' ? 'Written down. Read it before you save.' : `Heard in ${LANG[r.language]}. Only the figures and signs were kept, in English. Add anything that is missing.`); });
+  return sec('Visit note', !N ? 'Not added' : bad ? [`▲ ${bad} to look at`, 'warn'] : ['● Agrees with the form', 'ok'], bad && c.stage === 'credit', h('div', { className: 'stack' }, N && h('div', { className: 'note' }, h('p', {}, N.text), h('p', { className: 'soft small' }, who(N.by))), N && (N.rows.length > 0 || N.flags.length > 0) && h('div', { className: 'list' }, N.rows.map(r => h('div', { className: 'row small' }, h('span', {}, h('span', { className: r.ok ? 'ok' : 'warn' }, r.ok ? '● ' : '▲ '), r.what), h('span', { className: 'v ' + (r.ok ? 'soft' : 'warn') }, r.ok ? 'Note and form agree' : `Note: ${r.note}, form: ${r.form}`))), N.flags.map(f => h('p', { className: 'row small' }, h('span', {}, h('span', { className: f.good ? 'ok' : 'warn' }, f.good ? '● ' : '▲ '), f.text)))),
+    may && h('div', { className: 'stack' }, t, h('div', { className: 'bar' }, h('button', { className: 'quiet', onclick: act(() => api(`/cases/${c.case_id}/note`, { note: t.value })) }, 'Save the note'), spoken, h('button', { onclick: go(async () => t.value = (await api(`/cases/${c.case_id}/practice-note`)).note) }, 'Practice note')))));
 }
 const DESK = ['credit', 'senior', 'cpc'], ALL = null;
 const I = (...d) => d.map(x => `<path d="${x}"/>`).join('');
 const PAGES = [  // address, name, who may open it, icon, one plain sentence
+  ['/today', 'Today', ALL, I('M12 7a5 5 0 100 10 5 5 0 000-10z', 'M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5')],
   ['/overview', 'Overview', DESK, I('M4 20V10', 'M10 20V4', 'M16 20v-7', 'M21 20H3'), 'What needs attention first: long waits, large loans and anything outside policy.'],
   ['/field', 'Loans', ['officer'], I('M12 5v14', 'M5 12h14', 'M12 21a9 9 0 100-18 9 9 0 000 18z'), 'Start a new loan, or see what happened to one you sent.'],
   ['/desk', 'Cases', DESK, I('M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2z'), 'Loans waiting for a decision or for payment. Open one to see what it is, why it is here and who acts next.'],
@@ -87,22 +134,25 @@ const PAGES = [  // address, name, who may open it, icon, one plain sentence
 ];
 export const HOME = { officer: '/field', expert: '/expert', legal: '/checks', technical: '/checks', service: '/accounts', projects: '/projects', collector: '/accounts', collhead: '/accounts' };
 export const face = name => h('span', { className: 'face', 'aria-hidden': 'true' }, name[0]);
-export let crew = [], me = null;
+export let crew = [], me = null, speech = false, LANG = {}, TAG = {};
 export const holder = role => crew.find(u => u.role === role) || { name: 'Someone', title: '' };
 const low = s => s.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
 export const job = role => low(holder(role).title);
-const visit = to => { const next = new URL(to || '/desk', location.href), here = next.pathname === location.pathname; location.href = next; if (here) location.reload(); };
-export async function become(u, to) { await api('/login', { user: u.id }); visit(to || HOME[u.role]); }
+export const visit = to => { const next = new URL(to, location.href), here = next.pathname === location.pathname; location.href = next; if (here) location.reload(); };
+export async function become(u, to) { await api('/login', { user: u.id }); visit(to || '/today'); }
 export async function header(allowed) {
   const user = await api('/me').catch(() => null);
   if (!user || (allowed && !allowed.includes(user.role))) { location.href = '/'; return new Promise(() => {}); }
-  crew = (await api('/setup')).users; me = user;
+  { const s = await api('/setup'); crew = s.users; WORDS = s.words; speech = s.speech; LANG = s.languages; TAG = s.speech_tags; } me = user;
   const here = PAGES.find(p => p[0] === location.pathname), icon = d => { const s = h('span', { style: 'display:contents' }); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`; return s; };
   const side = h('nav', { className: 'side', 'aria-label': 'Pages' }, h('a', { className: 'brand', href: '/' }, h('img', { src: '/web/icon.svg', alt: '' }), 'Saarathi'),
-    PAGES.filter(p => !p[2] || p[2].includes(user.role)).sort((a, b) => (b[0] === HOME[user.role]) - (a[0] === HOME[user.role])).map(([href, text, , d]) => h('a', { className: 'go' + (location.pathname === href ? ' on' : ''), href, 'aria-current': location.pathname === href && 'page' }, icon(d), text)),
+    PAGES.filter(p => !p[2] || p[2].includes(user.role)).sort((a, b) => 2 * ((b[0] === '/today') - (a[0] === '/today')) + (b[0] === (HOME[user.role] || '/desk')) - (a[0] === (HOME[user.role] || '/desk'))).map(([href, text, , d]) => h('a', { className: 'go' + (location.pathname === href ? ' on' : ''), href, 'aria-current': location.pathname === href && 'page' }, icon(d), text)),
+    h('button', { className: 'go', id: 'guide', style: 'margin-top:auto;width:100%', 'aria-pressed': String(localStorage.guide === '1'), onclick: () => import('/web/guide.js').then(g => g.toggle()) }, icon(I('M5 3l14 8-6 2-3 6z')), 'Show me how'),
     h('div', { className: 'me' }, face(user.name), h('span', {}, h('strong', {}, user.name), h('br'), h('span', { className: 'soft', style: 'font-size:13px' }, user.title), h('br'), h('a', { href: '/' }, 'Switch person'))));
   document.body.classList.add('in');
-  document.body.prepend(side, here ? h('header', { className: 'topbar', id: 'topbar' }, h('h1', {}, here[1]), h('p', {}, here[4])) : '');
+  document.body.prepend(side, here && here[4] ? h('header', { className: 'topbar', id: 'topbar' }, h('h1', {}, here[1]), h('p', {}, here[4])) : '');
+  if (localStorage.guide === '1') import('/web/guide.js').then(g => g.start());
+  import('/web/remind.js');
   return user;
 }
 // ---- explaining a case
@@ -120,7 +170,7 @@ export function story(s, id, note) {
     h('div', { className: 'turns' }, turn.length ? turn.map(t => { const u = holder(t.role), my = t.role === me.role, to = goto(t, id);
       return h('div', { className: 'turn' + (my ? ' me' : '') }, face(u.name), h('div', {}, h('strong', {}, my ? 'Your turn' : `Waiting for ${u.name}`), h('br'), h('span', { className: my ? '' : 'soft' }, my ? t.do + '.' : `${u.title}. ${t.do}.`)),
         my && to && t.check && to !== location.pathname + location.hash && h('button', { className: 'main small', onclick: () => visit(to) }, 'Start'), !my && to && h('button', { className: 'small', title: 'Practice only: carry on as this person', onclick: go(() => become(u, to)) }, `Continue as ${u.name}`)); }) : h('div', { className: 'turn' }, h('span', { className: 'soft' }, 'Nobody has anything to do here now.')),
-      !mine && turn.length > 0 && h('p', { className: 'soft small', style: 'padding:4px 24px 12px' }, `Nothing for you to do now, ${me.name}. You can still open and read everything.`)));
+      !mine && turn.length > 0 && h('p', { className: 'soft small', style: 'padding:4px 24px 12px' }, `Nothing for you to do now, ${me.name}. You can still open and read everything.`)), asker(id));
 }
 export function numbers(rows) {
   if (!rows.length) return null;
@@ -143,8 +193,7 @@ export function grouped(box, rows, empty) {
   box.className = ''; box.replaceChildren(...(G.length ? G.flatMap(([t, rs]) => [h('p', { className: 'group' }, t, h('span', {}, String(rs.length))), h('div', { className: 'list' }, rs.map(r => r.el))]) : [h('p', { className: 'note soft' }, empty)]));
 }
 export const empty = (title, text) => h('div', { className: 'empty' }, h('strong', {}, title), text);
-const WORDS = { 'KYC': 'Know your customer: papers that prove who the customer is.', 'RERA': 'The government body that registers building projects and protects buyers.', 'CERSAI': 'The national register of mortgages. Filing there tells every lender that the property stands behind this loan.', 'CPC': 'The central team that checks papers and releases money.', 'EMI': 'The fixed amount the customer pays every month.', 'Loan to value': 'How much of the price we lend. 75% means the customer pays 25% from their own money.',
-  'NOC': 'A letter from the earlier lender saying nothing is owed to them any more.', 'e-NACH': 'The customer’s permission for the EMI to leave their bank account by itself every month.', 'RC': 'The vehicle’s registration certificate.', 'GST': 'Tax added to a fee.', 'circular': 'A written rule from head office. Every limit here comes from one.', 'Mortgage': 'The customer keeps the property, but we can claim it if the loan is not repaid.', 'Outside policy': 'At least one number breaks a limit. It can still go ahead, but only if two people sign.', 'Credit score': 'A number from 300 to 900 that shows how well someone repaid loans before. Higher is better.', 'Balance': 'What the customer still has to repay.', 'Settle': 'Ending a loan for less than what is owed.' };
+let WORDS = {};
 export function words(box) {  // explains the hard words that are really on this page
   box.querySelector('.words')?.closest('details').remove();
   const text = box.textContent, has = Object.entries(WORDS).filter(([w]) => new RegExp(`(^|[^A-Za-z])${w}`, w === w.toUpperCase() ? '' : 'i').test(text));

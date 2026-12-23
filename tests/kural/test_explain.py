@@ -93,3 +93,12 @@ def test_numbers_use_the_strictest_limit():
     a = numbers({"months_paid": 10}, {"min_months_repaid": 6, "min_months_before_topup": 12})
     assert len(a) == 1 and a[0]["limit"] == 12 and not a[0]["ok"]
     assert numbers({}, {"max_foir": 55}) == [] and numbers({"foir": 40}, {}) == []
+
+
+def test_a_transferred_loan_still_shows_the_mortgage(web):  # noqa: F811
+    """The mortgage is registered after the earlier lender is paid, so the story must not say that nobody has anything to do."""
+    cid = paid_out(web, "takeover")
+    _, s = tale(web, f"/api/cases/{cid}")
+    left = web.get(f"/api/cases/{cid}").json()["checks"]
+    open_ = [k for k in left if k["key"] == "mortgage" and k["open"]]
+    assert ("legal" in roles(s)) == bool(open_) and (not open_ or "mortgage" in s["now"])
