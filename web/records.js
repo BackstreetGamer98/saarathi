@@ -3,7 +3,7 @@ import { box, rows } from '/web/items.js';
 await header(['credit', 'senior', 'expert', 'collhead', 'cpc']);
 const setup = await api('/setup'), who = id => setup.users.find(u => u.id === id)?.name ?? (id === 'kural' || id === 'system' || id === 'rlhf' || id === 'outcome-feed' ? 'Saarathi' : id);
 const TABS = [['history', 'History'], ['learning', 'Suggestions'], ['whatif', 'Try a limit'], ['system', 'System']], page = h('section'), menu = h('div', { className: 'list' });
-$('#app').className = 'wrap two'; $('#app').append(h('section', {}, h('h1', { style: 'margin-bottom:18px' }, 'Records'), menu), page);
+$('#app').className = 'wrap two'; $('#app').append(h('section', {}, menu), page);
 const show = {
   async history() {
     const find = h('input', { placeholder: 'Find a case, a person or an event', 'aria-label': 'Find in the history' }), list = h('div', { className: 'list' }), check = h('p', { className: 'small', style: 'margin:0 0 14px' });

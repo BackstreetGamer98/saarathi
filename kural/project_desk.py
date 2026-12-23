@@ -12,6 +12,7 @@ import uuid
 from datetime import date
 
 from config.db import get_db
+from kural import explain as ex
 from kural import projects as pj
 from kural import property as pr
 from kural import service as sv
@@ -121,10 +122,17 @@ def waiting_for(p: dict) -> list[str]:
 
 def view(pid: str) -> dict:
     p = load(pid)
-    kinds = [{"key": k.key, "label": k.label, "role": k.role, "filled_by": pj.filled_by(k), "open": _is_open(p, k.key),
+    kinds = [{"key": k.key, "label": k.label, "about": ex.PROJECT[k.key], "path": ex.path(pj.filled_by(k), k.role, paid="Releases the money" if k.key == "payment" else ""), "role": k.role, "filled_by": pj.filled_by(k), "open": _is_open(p, k.key),
               "fields": [{"key": f, "label": text, "kind": t, "options": pr.choices(k, f, given, pj.LOANS["home"])} for f, text, t, given in k.fields], "actions": [{"name": n, "label": text, "kind": how} for n, text, how in k.actions]} for k in pj.KINDS.values()]
     items = {k: it | {"action": next((t for n, t, _ in pj.KINDS[k].actions if n == it.get("action")), "")} for k, it in p["items"].items()}
-    return p | {"items": items, "kinds": kinds, "released": pj.released(p), "left": pj.left(p), "most_now": min(pj.most_now(p), max(0, pj.left(p))), "waiting_for": waiting_for(p), "work_fields": [{"key": k, "label": t, "kind": x} for k, t, x, _ in pj.WORK], "homes": _homes(pid)}
+    out = p | {"items": items, "kinds": kinds, "released": pj.released(p), "left": pj.left(p), "most_now": min(pj.most_now(p), max(0, pj.left(p))), "waiting_for": waiting_for(p), "work_fields": [{"key": k, "label": t, "kind": x} for k, t, x, _ in pj.WORK], "homes": _homes(pid)}
+    ready = all((p["items"].get(k) or {}).get("state") == "cleared" for k in pj.LEGAL)
+    now, then = {"rejected": ("This project was not accepted.", "Home loans for flats here can't use its checks."), "finished": ("The whole project loan has been paid out.", "Nothing more happens here.")}.get(p["state"]) or (
+        (ex.end(f"This project is stopped. {p['stopped']['reason']}"), "Only the senior credit head can restart it. Until then nothing is paid, here or on its home loans.") if p["stopped"]
+        else ("The land papers and RERA must be cleared before the builder can be paid.", "After that the finance officer asks for the project loan.") if not ready
+        else (f"{sv.inr(pj.released(p))} of {sv.inr(p['limit'])} has been paid. {p['work']['done'] if p['work'] else 0}% of the building is certified.", "Each payment waits for more certified work.") if p["state"] == "approved"
+        else ("The legal checks are done. The project loan is next.", "Once it is approved, the builder is paid as the building goes up."))
+    return out | {"story": ex.desk(out, out["waiting_for"], now, then, {"technical": "Visit the site and certify the building work", "projects": "Ask for the next payment" if p["state"] == "approved" else "Ask for the project loan", "cpc": "Release the money to the builder", "senior": "Restart the project, or leave it stopped"})}
 
 
 def _homes(pid: str) -> list[dict]:

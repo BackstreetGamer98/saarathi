@@ -3,7 +3,6 @@ import { rows } from '/web/items.js';
 await header(['officer', 'credit', 'senior', 'cpc', 'service']);
 await go(async () => {
   const L = await api(`/cases/${location.hash.slice(1)}/letter`), f = L.fee;
-  document.head.append(h('style', {}, '@media print{header.top,.no-print,#toast{display:none!important}body{background:#fff}.note,.list{border:1px solid #ccc}}'));
   $('#app').className = 'wrap narrow'; $('#app').append(h('div', { className: 'bar no-print', style: 'justify-content:space-between;margin-bottom:20px' }, h('button', { style: 'padding-left:0', onclick: () => history.back() }, '‹ Back'), h('button', { className: 'main', onclick: () => print() }, 'Print')),
     h('p', { className: 'soft' }, 'Sundaram Finance'), h('h1', { style: 'margin:4px 0 16px' }, 'Sanction letter'), h('p', { className: 'soft small' }, `${L.number}, ${new Date(L.date * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}`), h('p', { style: 'margin:20px 0' }, `Dear ${L.name}, your ${L.loan.toLowerCase()} is approved on these terms.`),
     rows([['Amount approved', h('strong', {}, money(L.amount))], L.asked !== L.amount && ['Amount you asked for', money(L.asked)], ['Yearly interest rate', `${L.rate}%`], ['Repay over', `${L.months} months`], ['EMI, about', money(L.emi)], ...(f ? [[`Processing fee (${f.pct}%)`, money(f.fee)], ['GST on the fee', money(f.tax)], ['You receive', h('strong', {}, money(f.net))]] : [['Processing fee', 'To be told before you sign']])]),

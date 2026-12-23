@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, money, meter, speak, header } from '/web/kural.js';
+import { $, h, api, toast, go, money, meter, speak, header, story, path, locked, about, sec, words, grouped, empty, holder } from '/web/kural.js';
 const user = await header(['service', 'credit', 'senior', 'cpc', 'collector', 'collhead']), setup = await api('/setup');
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;
 const STATE = { checked: ['Not decided', 'warn'], waiting: ['Waiting for more', 'warn'], first: ['Needs the senior head', 'warn'], approved: ['Signed, now to do', 'warn'], agreed: ['Waiting for the CPC team', 'warn'], done: ['● Done', 'ok'], declined: ['▲ Declined', 'bad'], refused: ['▲ Did not happen', 'soft'], withdrawn: ['Withdrawn', 'soft'] };
@@ -8,8 +8,8 @@ const collects = ['collector', 'collhead'].includes(user.role), TEAM = { service
 const mine = x => x.waiting_for.includes(user.role);
 async function list() {
   const all = await api('/accounts');
-  all.sort((a, b) => mine(b) - mine(a) || (collects ? b.overdue - a.overdue : 0));
-  $('#list').replaceChildren(...(all.length ? all.map(x => h('button', { className: 'row' + (x.case_id === open ? ' on' : ''), onclick: go(() => pick(x.case_id)) }, h('span', {}, x.name, h('br'), h('span', { className: 'soft small' }, x.loan)), h('span', { className: 'small v ' + (mine(x) || x.overdue || x.late ? 'warn' : 'soft') }, mine(x) && !(user.role === 'cpc' && x.late) ? 'To do' : x.late ? 'Paper late' : x.state !== 'open' ? 'Closed' : x.overdue ? `${x.overdue} EMI overdue` : money(x.balance)))) : [h('p', { className: 'row soft' }, 'No accounts yet. A loan gets one when its money has been released.')]));
+  all.sort((a, b) => collects ? b.overdue - a.overdue : 0);
+  grouped($('#list'), all.map(x => ({ mine: mine(x) || user.role === 'collector' && x.overdue > 0, over: x.state !== 'open', el: h('button', { className: 'row' + (x.case_id === open ? ' on' : ''), onclick: go(() => pick(x.case_id)) }, h('span', {}, x.name, h('br'), h('span', { className: 'soft small' }, x.loan)), h('span', { className: 'small v ' + (mine(x) || x.overdue || x.late ? 'warn' : 'soft') }, mine(x) && !(user.role === 'cpc' && x.late) ? 'To do' : x.late ? 'Paper late' : x.state !== 'open' ? 'Closed' : x.overdue ? `${x.overdue} EMI${x.overdue > 1 ? 's' : ''} overdue` : money(x.balance))) })), 'No accounts yet. A loan gets one when its money has been released.');
 }
 async function pick(id, k = null) { open = id; key = k; c = await api('/accounts/' + id); await list(); draw(); }
 const act = fn => go(async () => { try { c = await fn(); } catch (e) { c = await api('/accounts/' + open).catch(() => c); draw(); throw e; } await list(); draw(); });
@@ -22,7 +22,7 @@ function draw() {
   if (key === 'call') return call();
   if (key) return request(c.kinds.find(k => k.key === key));
   const a = c.account, past = c.requests.filter(q => !OPEN.includes(q.state));
-  $('#case').replaceChildren(h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${c.loan}, ${c.case_id}`), ...[
+  $('#case').replaceChildren(h('h1', {}, c.name), h('p', { className: 'soft', style: 'margin:4px 0 20px' }, `${c.loan}, ${c.case_id}`), story(c.story, open), ...[
     a.state === 'open' ? null : h('div', { className: 'stack', style: 'margin-bottom:28px' }, h('p', { className: 'note ok' }, h('strong', {}, { closed: '● Closed early', settled: '● Settled for less than the balance', finished: '● Paid in full' }[a.state])),
       h('h2', { style: 'margin:0' }, 'Papers to return'), h('p', { className: a.return_by ? 'soft' : 'warn' }, a.return_by ? `By ${day(a.return_by)}` : 'No circular says by when. Ask the policy expert.'),
       h('div', { className: 'list' }, c.closing.map(i => h('label', { className: 'row', style: 'justify-content:flex-start' }, h('input', { type: 'checkbox', checked: i.done, disabled: user.role !== 'cpc', style: 'width:20px;min-height:20px', onchange: e => act(() => api(`/accounts/${open}/papers`, { item: i.item, done: e.target.checked }))() }), i.label)))),
@@ -31,12 +31,12 @@ function draw() {
       a.blocked && ['Changes', 'Blocked until the KYC is updated', 'bad']]),
     a.state === 'open' && a.after.length > 0 && after(a),
     ...(collects ? [missed(), steps('service', 'Requests')] : [steps('service', 'Requests'), missed()]),
-    past.length > 0 && h('details', { className: 'gap' }, h('summary', { style: 'cursor:pointer' }, `Earlier requests (${past.length})`), h('div', { className: 'list', style: 'margin-top:10px' }, past.map(q => h('div', { className: 'row' }, h('span', {}, c.kinds.find(k => k.key === q.kind).label, h('span', { className: 'soft small' }, h('br'), [q.action, q.reason].filter(Boolean).join('. '))), h('span', { className: 'small v ' + STATE[q.state][1] }, STATE[q.state][0]))))),
-    ['service', 'collector'].includes(user.role) && a.state === 'open' && months(a)].filter(Boolean));
+    past.length > 0 && sec('Earlier requests', String(past.length), false, h('div', { className: 'list' }, past.map(q => h('div', { className: 'row' }, h('span', {}, c.kinds.find(k => k.key === q.kind).label, h('span', { className: 'soft small' }, h('br'), [q.action, q.reason].filter(Boolean).join('. '))), h('span', { className: 'small v ' + STATE[q.state][1] }, STATE[q.state][0]))))),
+    ['service', 'collector'].includes(user.role) && a.state === 'open' && months(a)].filter(Boolean)); words($('#case'));
 }
 function steps(asker, title, first) {
   const a = c.account;
-  return h('div', { className: 'gap' }, h('h2', {}, title), h('div', { className: 'list' }, first || '', c.kinds.filter(k => k.asker === asker && (k.key !== 'possession' || a.secured)).map(k => { const q = at(k.key), [t, cls] = q ? STATE[q.state] : ['', '']; return h('button', { className: 'row', disabled: !q && (user.role !== asker || a.state !== 'open' && k.key !== 'complaint'), onclick: () => { key = k.key; draw(); } }, k.label, h('span', { className: 'small ' + cls }, q ? t : '›')); })));
+  return h('div', { className: 'gap' }, h('h2', {}, title), h('div', { className: 'list' }, first || '', c.kinds.filter(k => k.asker === asker && (k.key !== 'possession' || a.secured)).map(k => { const q = at(k.key), [t, cls] = q ? STATE[q.state] : ['', '']; return h('button', { className: 'row', onclick: () => { key = k.key; draw(); } }, h('span', {}, k.label, h('span', { className: 'soft small' }, h('br'), k.about)), h('span', { className: 'small ' + (q ? cls : 'soft'), style: 'white-space:nowrap' }, q ? t : user.role === asker ? '›' : `${holder(asker).name} starts this`)); })));
 }
 function after(a) {
   const say = p => p.got ? [`● Received ${day(p.got.on)}`, 'ok'] : p.days_left == null ? ['No circular says by when', 'warn'] : p.late ? [`${-p.days_left} days late${p.reminded ? `, ${p.reminded} reminder${p.reminded > 1 ? 's' : ''}` : ''}`, 'bad'] : [`Due in ${p.days_left} days`, 'soft'];
@@ -60,7 +60,7 @@ function call() {
 }
 function months(a) {
   const paid = h('input', { inputMode: 'numeric', value: Math.min(24, a.left), 'aria-label': 'Months paid on time' }), missed = h('input', { inputMode: 'numeric', value: 0, 'aria-label': 'Then EMIs missed' });
-  return h('details', { className: 'gap' }, h('summary', { style: 'cursor:pointer' }, 'Practise: let months go by'), h('div', { className: 'note', style: 'margin-top:10px;display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:end' }, box('Months paid on time', paid), box('Then EMIs missed', missed), h('button', { className: 'quiet', onclick: act(() => api(`/accounts/${open}/months`, { paid: parseInt(paid.value) || 0, missed: parseInt(missed.value) || 0 })) }, 'Move ahead')));
+  return sec('Practise: let months go by', '', false, h('div', { className: 'note', style: 'display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:end' }, box('Months paid on time', paid), box('Then EMIs missed', missed), h('button', { className: 'quiet', onclick: act(() => api(`/accounts/${open}/months`, { paid: parseInt(paid.value) || 0, missed: parseInt(missed.value) || 0 })) }, 'Move ahead')));
 }
 function deal(q) {
   const o = q.offer; if (!o || q.kind === 'visit') return null;
@@ -73,12 +73,12 @@ function deal(q) {
 }
 const details = (k, q) => rows(k.fields.map(f => [f.label, ['money', 'money0'].includes(f.kind) ? money(q.data[f.key]) : f.kind === 'date' ? day(q.data[f.key]) : String(q.data[f.key])]));
 function request(k) {
-  const q = at(k.key), head = [h('button', { style: 'padding-left:0', onclick: () => { key = null; draw(); } }, '‹ ' + c.name), h('h1', { style: 'margin-bottom:20px' }, k.label)];
-  if (!q && user.role !== k.asker) { key = null; return draw(); }
+  const q = at(k.key), head = [h('button', { style: 'padding-left:0', onclick: () => { key = null; draw(); } }, '‹ ' + c.name), h('h1', { style: 'margin-bottom:20px' }, k.label), about(k) || ''], shut = c.account.state !== 'open' && k.key !== 'complaint';
+  if (!q && (user.role !== k.asker || shut)) { $('#case').replaceChildren(...head, locked(k, k.asker, shut ? 'This loan is finished, so this can’t be started any more.' : '')); return words($('#case')); }
   const s = h('div', { className: 'stack' }), turn = q?.turn === user.role;
   if (!q || ['checked', 'waiting'].includes(q.state) && user.role === k.asker) s.append(form(k, q));
   else {
-    s.append(...[!turn && h('p', { className: 'note soft' }, `${STATE[q.state][0]}.`), q.action && h('div', { className: 'note' }, h('p', {}, `${q.action}. ${who(q.decided_by)}${q.second ? ` and ${who(q.second)}` : ''}.`), q.reason && h('p', { className: 'soft' }, q.reason), q.why_two && h('p', { className: 'warn small' }, q.why_two + '.')),
+    s.append(...[!turn && path(k.path, q.state), q.action && h('div', { className: 'note' }, h('p', {}, `${q.action}. ${who(q.decided_by)}${q.second ? ` and ${who(q.second)}` : ''}.`), q.reason && h('p', { className: 'soft' }, q.reason), q.why_two && h('p', { className: 'warn small' }, q.why_two + '.')),
       ['checked', 'first'].includes(q.state) && meter(q.outside), deal(q)].filter(Boolean));
     if (q.state === 'first' || q.state === 'checked') s.append(details(k, q));
     if (turn && q.state === 'checked') decide(k, q, s);
@@ -88,7 +88,8 @@ function request(k) {
     else if (turn && q.state === 'agreed') s.append(h('div', {}, h('button', { className: 'main', onclick: () => confirm(`Has ${money(q.offer.total)} arrived in full?`) && act(async () => { const r = await api(`/accounts/${open}/close`, { kind: q.kind, rev: q.rev, amount: q.offer.total }); key = null; toast(q.kind === 'settle' ? 'The loan is settled.' : 'The loan is closed.'); return r; })() }, `${money(q.offer.total)} received, close the loan`)));
   }
   if (q && user.role === k.asker && q.state !== 'first') s.append(h('div', {}, h('button', { style: 'padding-left:0', onclick: act(async () => { const r = await api(`/accounts/${open}/requests/${k.key}/withdraw`, { rev: q.rev }); key = null; return r; }) }, 'Withdraw this request')));
-  $('#case').replaceChildren(...head, s);
+  if (turn || !q) s.append(sec('How this goes', 'Who does what', false, path(k.path, q?.state ?? '')));
+  $('#case').replaceChildren(...head, s); words($('#case'));
 }
 function form(k, q) {
   const inputs = {}, d = q?.data || {}, wide = f => f.kind === 'note' ? 'grid-column:1/-1' : '';
@@ -120,4 +121,4 @@ function tell(k, q, into) {
   into.append(h('h2', { style: 'margin:0' }, 'Explain this to the customer'), h('p', { style: 'font-size:20px;line-height:1.6' }, W.en), h('div', { className: 'bar' }, h('button', { className: 'quiet', onclick: () => speak(W[W.language], setup.speech_tags[W.language]) }, `Read it aloud${W.language === 'en' ? '' : ` in ${setup.languages[W.language]}`}`), h('button', { className: 'main', onclick: say(true) }, k.answers[0]), h('button', { className: 'quiet', onclick: say(false) }, k.answers[1])));
 }
 speechSynthesis.getVoices();
-await go(async () => { await list(); if (open) await pick(open, key); else $('#case').append(h('p', { className: 'soft' }, 'Choose an account.')); })();
+await go(async () => { await list(); if (open) await pick(open, key); else $('#case').append(empty('Choose an account', 'It will show how the loan is going and what can be done.')); })();

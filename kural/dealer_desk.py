@@ -9,6 +9,7 @@ import uuid
 from datetime import date
 
 from kural import dealers as dl
+from kural import explain as ex
 from kural import property as pr
 from kural import service as sv
 from kural.signoff import Desk
@@ -98,10 +99,15 @@ def waiting_for(p: dict) -> list[str]:
 def view(pid: str) -> dict:
     p = DESK.load(pid)
     now = dl.today(p)
-    kinds = [{"key": k.key, "label": k.label, "role": k.role, "filled_by": "projects", "open": _is_open(p, k.key), "fields": [{"key": f, "label": text, "kind": t, "options": list(given)} for f, text, t, given in k.fields],
+    kinds = [{"key": k.key, "label": k.label, "about": ex.DEALER[k.key], "path": ex.path("projects", k.role, paid="Releases the money" if k.key == "advance" else ""), "role": k.role, "filled_by": "projects", "open": _is_open(p, k.key), "fields": [{"key": f, "label": text, "kind": t, "options": list(given)} for f, text, t, given in k.fields],
               "actions": [{"name": n, "label": text, "kind": how} for n, text, how in k.actions]} for k in dl.KINDS.values()]
-    return p | {"items": {k: it | {"action": next((t for n, t, _ in dl.KINDS[k].actions if n == it.get("action")), "")} for k, it in p["items"].items()}, "kinds": kinds, "owed": dl.owed(p), "free": (p["limit"] or 0) - dl.owed(p), "waiting_for": waiting_for(p),
+    out = p | {"items": {k: it | {"action": next((t for n, t, _ in dl.KINDS[k].actions if n == it.get("action")), "")} for k, it in p["items"].items()}, "kinds": kinds, "owed": dl.owed(p), "free": (p["limit"] or 0) - dl.owed(p), "waiting_for": waiting_for(p),
                 "advances": [a | {"days_left": a["due"] - now, "late": bool(a["left"]) and a["due"] < now} for a in p["advances"]], "new_fields": [{"key": k, "label": t, "kind": x, "options": list(o)} for k, t, x, o in dl.NEW]}
+    late = dl.overdue(p)
+    now, then = ("This dealer was not accepted.", "Nothing more happens here.") if p["state"] == "rejected" else (ex.end(f"This dealer is stopped. {p['stopped']['reason']}"), "No new advances. Only the senior credit head can restart it.") if p["stopped"] else (
+        "An advance is overdue. The dealer can't get a new one until it is paid back.", "When it is paid back, the CPC team records it.") if late else ("The dealer has no limit yet.", "The finance officer asks for one and the credit manager decides.") if not p["limit"] else (
+        f"The dealer owes {sv.inr(dl.owed(p))} of a {sv.inr(p['limit'])} limit.", "The dealer can ask for a new advance while part of the limit is free.")
+    return out | {"story": ex.desk(out, out["waiting_for"], now, then, {"projects": "Ask the dealer to pay the overdue advance" if late else "Ask for a limit", "cpc": "Release the money to the dealer", "senior": "Restart the dealer, or leave it stopped"})}
 
 
 def listing() -> list[dict]:

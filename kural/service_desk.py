@@ -12,6 +12,7 @@ import time
 from datetime import date, timedelta
 
 from config.db import get_db
+from kural import explain as ex
 from kural import service as sv
 from kural import recovery as re_
 from kural import servicing as se
@@ -444,14 +445,15 @@ def _words(q: dict, name: str, s: dict) -> dict | None:
 def view(case_id: str) -> dict:
     acc, c, s = _account(case_id)
     loan, all_ = sv.loan_of(s), _requests(case_id)
-    kinds = [{"key": k.key, "label": k.label, "role": k.role, "fields": [{"key": f, "label": text, "kind": t, "options": list(given)} for f, text, t, given in k.fields],
+    kinds = [{"key": k.key, "label": k.label, "about": ex.AFTER.get(k.key, ""), "path": ex.path(_asker(k.key), k.role, k.key in ex.TOLD, ex.PAID.get(k.key, "")), "role": k.role, "fields": [{"key": f, "label": text, "kind": t, "options": list(given)} for f, text, t, given in k.fields],
               "actions": [{"name": n, "label": text, "kind": how} for n, text, how in k.actions], "value_label": (se.VALUE_LABEL | re_.VALUE_LABEL).get(k.key, ""), "asker": _asker(k.key), "answers": re_.ANSWERS.get(k.key, ("The customer agreed", "The customer said no"))} for k in ALL.values() if s["loan"] in se.ONLY_FOR.get(k.key, (s["loan"],))]
     reqs = [{k: q.get(k) for k in ("id", "kind", "state", "rev", "data", "result", "offer", "reason", "decided_by", "second", "by", "at")}
             | {"turn": _turn(q) if q["state"] in OPEN else None, "action": next((t for n, t, _ in ALL[q["kind"]].actions if n == q.get("action")), ""), "final": q.get("final"), "why_two": (q.get("final_result") or {}).get("two", ""),
                "outside": (q.get("final_result") or q["result"]) if q["state"] == "first" else q["result"], "words": _words(q, c["applicant_name"], s)} for q in all_]
-    return {"case_id": case_id, "name": c["applicant_name"], "loan": loan.label, "language": s["language"], "account": acc | {"balance": round(acc["balance"]), "due": re_.due(acc), "dpd": 30 * acc["overdue"], "after": se.papers_due(acc), "review_due": se.review_due(acc, s["loan"]), "reviewed": s["loan"] in se.ONLY_FOR["review"], "secured": loan.group != "Business"},
+    out = {"case_id": case_id, "name": c["applicant_name"], "loan": loan.label, "language": s["language"], "account": acc | {"balance": round(acc["balance"]), "due": re_.due(acc), "dpd": 30 * acc["overdue"], "after": se.papers_due(acc), "review_due": se.review_due(acc, s["loan"]), "reviewed": s["loan"] in se.ONLY_FOR["review"], "secured": loan.group != "Business"},
             "call": {k: CONTACT[k].format(name=c["applicant_name"], due=sv.inr(re_.due(acc))) for k in dict.fromkeys((s["language"], "en"))} | {"language": s["language"]} if acc["overdue"] else None, "outcomes": list(re_.OUTCOMES), "kinds": kinds, "requests": reqs, "waiting_for": waiting_for(case_id),
             "closing": [{"item": i, "label": x, "done": bool(acc["papers"].get(str(i)))} for i, x in enumerate(se.CLOSING[loan.group])] if acc["state"] != "open" else []}
+    return out | {"story": ex.account(out, sv.inr)}
 
 
 def accounts() -> list[dict]:

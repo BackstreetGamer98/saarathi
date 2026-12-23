@@ -12,7 +12,7 @@ await go(async () => {
     m.facts.filter(f => f[0] === r.id).map(([, rel, to]) => h('p', { className: 'small' }, h('span', { className: 'soft' }, m.relations[rel].label + ' '), link(to))));
   function draw() {
     const id = decodeURIComponent(location.hash.slice(1)), c = C[id], box = $('#concept');
-    document.querySelectorAll('#tree a.row').forEach(a => { const on = a.getAttribute('href') === '#' + id; a.style.background = on ? '#e9f1fa' : ''; on ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); });
+    document.querySelectorAll('#tree a.row').forEach(a => { const on = a.getAttribute('href') === '#' + id; a.style.background = on ? '#eaf2fc' : ''; on ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); });
     const down = m.policy_source === 'fallback' && h('p', { className: 'bad', style: 'margin-bottom:16px' }, 'The policy service is not answering. Backup limits are shown.');
     if (id === 'unsorted') return box.replaceChildren(...[down, h('h1', {}, 'Not sorted yet'), h('p', { className: 'soft', style: 'margin:4px 0 20px' }, 'Saarathi could not tell what these rules are about. Read them yourself.'), h('div', { className: 'list' }, unsorted.map(ruleRow))].filter(Boolean));
     if (!c) { $('#b-topic').open = true; return box.replaceChildren(...[down, h('p', { className: 'soft' }, 'Choose a category to see its rules and what it connects to. The number is how many rules it has.')].filter(Boolean)); }

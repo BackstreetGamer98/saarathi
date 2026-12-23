@@ -49,14 +49,36 @@ def overview() -> dict:
         outside = bool((res.get("rl") or {}).get("violations")) and x["stage"] in ("credit", "senior")
         why = ([f"Waiting {hours / 24:.0f} days"] if hours > WAIT_HOURS else []) + (["Outside policy"] if outside else []) + (["Large loan"] if x["amount"] >= 5_000_000 else [])
         urgency = 40 * min(1.5, hours / WAIT_HOURS) / 1.5 + 22 * min(1.0, x["amount"] ** 0.5 / 3500) + (20 if outside else 5)
-        rows.append({k: x[k] for k in ("case_id", "name", "loan", "amount", "stage", "waiting_for", "checks_left")} | {"hours": round(hours, 1), "late": hours > WAIT_HOURS, "why": why, "urgency": round(urgency, 1)})
+        rows.append({k: x[k] for k in ("case_id", "name", "loan", "amount", "stage", "waiting_for", "checks_left")} | {"turns": sorted(turns(x)), "hours": round(hours, 1), "late": hours > WAIT_HOURS, "why": why, "urgency": round(urgency, 1)})
     rows.sort(key=lambda r: -r["urgency"])
     target = ((_oracle().branch_mis("CHN001").get("monthly") or {}).get("disbursement_cr") or {}).get("target")
     waiting: dict[str, int] = {}
     for r in rows:
-        for who in r["waiting_for"] or [{"credit": "credit", "senior": "senior", "terms": "officer", "final": "cpc", "building": "cpc"}[r["stage"]]]:
+        for who in r["turns"]:
             waiting[who] = waiting.get(who, 0) + 1
     return {"cases": rows, "late": sum(r["late"] for r in rows), "average_hours": round(sum(r["hours"] for r in rows) / len(rows), 1) if rows else 0, "released": released, "target": round(target * 10_000_000) if target else None, "waiting": waiting}
+
+
+def turns(x: dict) -> set[str]:
+    """Roles with something to do on one row of the case list."""
+    out = set(x["waiting_for"]) | set(x["account_waiting_for"])
+    if x["stage"] == "credit" and not x["checks_left"] or x["stage"] == "senior":
+        out.add(x["stage"])
+    if x["stage"] == "terms":
+        out.add("officer")
+    if x["stage"] == "final" or x["stage"] == "building" and "technical" not in out:
+        out.add("cpc")
+    return out
+
+
+def waiting() -> dict[str, int]:
+    """How many things wait for each role, for the first page. Only counts, no names."""
+    from kural import custom, dealer_desk, project_desk
+    n: dict[str, int] = {}
+    for roles in [turns(x) for x in sv.cases()] + [p["waiting_for"] for p in project_desk.listing() + dealer_desk.listing()] + [custom.turns()]:
+        for r in roles:
+            n[r] = n.get(r, 0) + 1
+    return n
 
 
 def desk_parts(c: dict, s: dict) -> bool:

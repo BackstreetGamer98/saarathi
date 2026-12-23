@@ -28,19 +28,20 @@ from workflow import ledger
 from workflow import state_machine as sm
 
 WEB = ROOT / "web"
-USERS = {  # practice people. There are no passwords: this is a demo sign-in, not real security.
-    "anitha": {"id": "anitha", "name": "Anitha", "role": "officer", "title": "Field officer"},
-    "karthik": {"id": "karthik", "name": "Karthik", "role": "credit", "title": "Credit manager"},
-    "meera": {"id": "meera", "name": "Meera", "role": "senior", "title": "Senior credit head"},
-    "suresh": {"id": "suresh", "name": "Suresh", "role": "cpc", "title": "CPC head"},
-    "lakshmi": {"id": "lakshmi", "name": "Lakshmi", "role": "expert", "title": "Policy expert"},
-    "divya": {"id": "divya", "name": "Divya", "role": "legal", "title": "Legal officer"},
-    "arjun": {"id": "arjun", "name": "Arjun", "role": "technical", "title": "Technical officer"},
-    "rohan": {"id": "rohan", "name": "Rohan", "role": "projects", "title": "Project and dealer finance officer"},
-    "kavya": {"id": "kavya", "name": "Kavya", "role": "service", "title": "Customer service officer"},
-    "vikram": {"id": "vikram", "name": "Vikram", "role": "collector", "title": "Collections officer"},
-    "nalini": {"id": "nalini", "name": "Nalini", "role": "collhead", "title": "Collections head"},
-}
+USERS = {u["id"]: u for u in (  # practice people, from the field officer up to the top. There are no passwords: this is a demo sign-in, not real security.
+    {"id": "anitha", "name": "Anitha", "role": "officer", "title": "Field officer", "level": 1, "does": "Meets the customer and fills in the loan form"},
+    {"id": "kavya", "name": "Kavya", "role": "service", "title": "Customer service officer", "level": 1, "does": "Helps customers whose loan is already running"},
+    {"id": "vikram", "name": "Vikram", "role": "collector", "title": "Collections officer", "level": 1, "does": "Calls and visits customers who missed an EMI"},
+    {"id": "divya", "name": "Divya", "role": "legal", "title": "Legal officer", "level": 2, "does": "Checks who owns the property"},
+    {"id": "arjun", "name": "Arjun", "role": "technical", "title": "Technical officer", "level": 2, "does": "Values the property and visits building sites"},
+    {"id": "rohan", "name": "Rohan", "role": "projects", "title": "Project and dealer finance officer", "level": 2, "does": "Looks after builders and vehicle dealers"},
+    {"id": "lakshmi", "name": "Lakshmi", "role": "expert", "title": "Policy expert", "level": 3, "does": "Adds circulars and answers policy questions"},
+    {"id": "suresh", "name": "Suresh", "role": "cpc", "title": "CPC head", "level": 3, "does": "Checks the papers and releases the money"},
+    {"id": "nalini", "name": "Nalini", "role": "collhead", "title": "Collections head", "level": 3, "does": "Decides on settlements and legal notices"},
+    {"id": "karthik", "name": "Karthik", "role": "credit", "title": "Credit manager", "level": 3, "does": "Approves or turns down loans"},
+    {"id": "meera", "name": "Meera", "role": "senior", "title": "Senior credit head", "level": 4, "does": "Signs second on anything outside policy"},
+)}
+LEVELS = [{"level": 1, "label": "Meet the customer"}, {"level": 2, "label": "Check the facts"}, {"level": 3, "label": "Decide"}, {"level": 4, "label": "Final word"}]
 MAX_UPLOAD = 15 * 1024 * 1024
 state: dict = {}
 
@@ -138,8 +139,13 @@ async def _file(f: UploadFile) -> bytes:
 
 @app.get("/api/setup")
 async def setup():
-    return {"users": list(USERS.values()), "languages": LANGS, "speech_tags": SPEECH_TAG, "consent": CONSENT, "loans": [{"key": x.key, "label": x.label, "group": x.group} for x in LOANS.values()], "brain": state["brain"].name,
+    return {"users": list(USERS.values()), "levels": LEVELS, "languages": LANGS, "speech_tags": SPEECH_TAG, "consent": CONSENT, "loans": [{"key": x.key, "label": x.label, "group": x.group} for x in LOANS.values()], "brain": state["brain"].name,
             "speech": speech.available(), "policy": state["policy"]}
+
+
+@app.get("/api/waiting")
+async def waiting():
+    return overview.waiting()
 
 
 class Login(BaseModel):

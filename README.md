@@ -122,7 +122,7 @@ All 32 are covered. `tests/kural/test_last_four.py` checks this against the cata
 | Sanction letter | Link on an approved case. Saarathi doesn't send messages |
 | New kinds of request without code | **Requests**. Lakshmi sets one up, Meera turns it on. A rule with no circular always needs two people |
 | History, how good the suggestions are, trying a different limit, state of the system | **Records** |
-| Short help for presenting | **Guide**, in the top bar |
+| Short help for presenting | On every page: what it is for, what is happening, whose turn it is, and **Words used here** |
 
 Not copied: Decision Command's local Gemma model files, about 800 MB. Notes and speech are read by built-in rules instead.
 

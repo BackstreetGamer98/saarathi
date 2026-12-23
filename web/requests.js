@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, header } from '/web/kural.js';
+import { $, h, api, toast, go, header, story, path, sec, words, grouped, empty, holder } from '/web/kural.js';
 import { box, grid, read, rows, steps } from '/web/items.js';
 const user = await header(), setup = await api('/setup'), who = id => setup.users.find(u => u.id === id)?.name ?? id;
 let S = await api('/setups'), open = location.hash.slice(1), p = null;
@@ -6,17 +6,17 @@ const boss = ['expert', 'senior'].includes(user.role), STATE = { waiting: ['Wait
 const kindOf = f => ({ ...f, kind: f.kind === 'yesno' ? 'choice' : f.kind });
 async function list() {
   const all = await api('/requests'); S = await api('/setups');
-  all.sort((a, b) => (b.turn === user.role) - (a.turn === user.role));
   const can = S.setups.filter(s => s.state === 'on' && s.fills === user.role);
-  $('#list').replaceChildren(...all.map(x => h('button', { className: 'row' + (x.id === open ? ' on' : ''), onclick: go(() => pick(x.id)) }, h('span', {}, x.about, h('span', { className: 'soft small' }, h('br'), x.name)), h('span', { className: 'small v ' + (x.turn === user.role ? 'warn' : 'soft') }, x.turn === user.role ? 'To do' : { open: 'Open', approved: 'Approved', declined: 'Declined' }[x.state]))),
-    ...can.map(s => h('button', { className: 'row', style: 'color:var(--accent)', onclick: () => start(s) }, 'New: ' + s.name)), ...(boss ? S.setups.map(s => h('button', { className: 'row' + (s.code === open ? ' on' : ''), onclick: () => about(s) }, h('span', {}, s.name, h('span', { className: 'soft small' }, h('br'), 'Kind of request')), h('span', { className: 'small v ' + STATE[s.state][1] }, STATE[s.state][0]))) : []),
-    user.role === 'expert' ? h('button', { className: 'row', style: 'color:var(--accent)', onclick: build }, 'Set up a new kind of request') : '', !all.length && !can.length && !boss ? h('p', { className: 'row soft' }, 'No requests for you yet.') : '');
+  const box = $('#list');
+  grouped(box, all.map(x => ({ mine: x.turn === user.role, over: x.state !== 'open', el: h('button', { className: 'row' + (x.id === open ? ' on' : ''), onclick: go(() => pick(x.id)) }, h('span', {}, x.about, h('span', { className: 'soft small' }, h('br'), x.name)), h('span', { className: 'small v ' + (x.turn === user.role ? 'warn' : 'soft') }, x.turn === user.role ? 'To do' : { open: `With ${holder(x.turn).name}`, approved: 'Approved', declined: 'Declined' }[x.state])) })), can.length ? 'No requests yet. Start one below.' : 'No requests for you yet.');
+  if (can.length) box.append(h('p', { className: 'group' }, 'Start a new one'), h('div', { className: 'list' }, can.map(s => h('button', { className: 'row', style: 'color:var(--accent)', onclick: () => start(s) }, s.name))));
+  if (boss) box.append(h('p', { className: 'group' }, 'Kinds of request'), h('div', { className: 'list' }, S.setups.map(s => h('button', { className: 'row' + (s.code === open ? ' on' : ''), onclick: () => about(s) }, h('span', {}, s.name, h('span', { className: 'soft small' }, h('br'), `${holder(s.fills).name} fills it in`)), h('span', { className: 'small v ' + STATE[s.state][1] }, STATE[s.state][0]))), user.role === 'expert' ? h('button', { className: 'row', style: 'color:var(--accent)', onclick: build }, 'Set up a new kind of request') : ''));
 }
 const act = fn => go(async () => { try { p = await fn(); } catch (e) { if (p) { p = await api('/requests/' + p.id).catch(() => p); draw(); } throw e; } open = p.id; await list(); draw(); });
 async function pick(id) { p = await api('/requests/' + id); open = id; await list(); draw(); }
 function draw() {
   history.replaceState(null, '', '#' + open); const k = p.kinds[0];
-  $('#case').replaceChildren(h('h1', {}, p.about), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${k.label}, ${p.id}`), steps(k, { p, url: '/requests/' + p.id, user, who, act, back: () => {}, hint: () => '', noPractice: true, release: { key: k.key } }) || h('p', { className: 'note soft' }, 'Nothing to show.'));
+  $('#case').replaceChildren(h('h1', {}, p.about), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${k.label}, ${p.id}`), story(p.story, p.id), steps(k, { p, url: '/requests/' + p.id, user, who, act, back: () => {}, hint: () => '', noPractice: true, release: { key: k.key } }) || '', sec('How this goes', 'Who does what', false, path(k.path, p.items[k.key]?.state ?? ''))); words($('#case'));
 }
 function start(s) {
   p = null; open = ''; const i = {}, name = h('input', { 'aria-label': 'Who or what it is about' });
@@ -44,4 +44,4 @@ function build() {
     h('h2', { style: 'margin:8px 0 0' }, 'Boxes on the form'), boxes, h('div', {}, h('button', { onclick: () => { F.push({ label: '', kind: 'text' }); paint(); } }, 'Add a box')), h('h2', { style: 'margin:8px 0 0' }, 'Rules'), h('p', { className: 'soft small', style: 'margin:0' }, 'Name the circular each rule comes from. Without one, two people must always sign. “Must” means nobody can sign it away.'), rules, h('div', {}, h('button', { onclick: () => { R.push({ field: '', op: '<=', value: '', circular: '', must: false }); paint(); } }, 'Add a rule')),
     h('div', {}, h('button', { className: 'main', onclick: go(async () => { const r = await api('/setups', { name: name.value, fills: fills.value, decides: decides.value, fields: F, rules: R }); toast('Saved. The senior credit head can now turn it on.'); await list(); about(S.setups.find(s => s.code === r.code)); }) }, 'Save'))));
 }
-await go(async () => { await list(); if (open.startsWith('Q-')) await pick(open); else $('#case').append(h('p', { className: 'soft' }, boss ? 'Choose a request, or a kind of request.' : 'Choose a request.')); })();
+await go(async () => { open = open.split('/')[0]; await list(); if (open.startsWith('Q-')) await pick(open); else $('#case').append(empty('Choose a request', 'It will show what was asked, the rules it is checked against and who decides.')); })();

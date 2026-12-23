@@ -416,7 +416,10 @@ async def case_view(case_id: str) -> dict:
         if d["pre_disbursement_checklist"]:
             out["terms"] = terms(c, s)
             out["fee"] = c["stage_meta"].get("fee")
-    return out
+    from kural import explain
+    given = c["committed"] and out["sanction"].get("sanctioned_amount")  # after approval, explain the loan that was approved
+    a = attributes({**s, "fields": {**s["fields"], "loan_amount": {"value": out["sanction"]["sanctioned_amount"]}, "tenure_months": {"value": out["sanction"]["tenure_months"]}}}) if given else attributes(s)
+    return out | {"story": explain.case(out, inr), "numbers": explain.numbers(a, (c["result"] or {}).get("caps") or {})}
 
 
 OWN = "OWN_TERMS"

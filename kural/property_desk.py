@@ -12,6 +12,7 @@ import time
 from datetime import date
 
 from config.db import get_db, locked
+from kural import explain as ex
 from kural import property as pr
 from kural import service as sv
 from kural import store
@@ -277,7 +278,7 @@ def view(c: dict, s: dict) -> list[dict]:
     loan, out = sv.loan_of(s), []
     for k in pr.needed(loan, s):
         m = _meta(c, k)
-        out.append({"key": k.key, "label": k.label, "role": k.role, "open": _is_open(c, s, k), "before_approval": k.before_approval, "state": m.get("state", "todo"), "rev": m.get("rev", 0), "data": m.get("data"), "result": m.get("result"),
+        out.append({"key": k.key, "label": k.label, "about": ex.ABOUT.get(k.key, ""), "role": k.role, "open": _is_open(c, s, k), "before_approval": k.before_approval, "state": m.get("state", "todo"), "rev": m.get("rev", 0), "data": m.get("data"), "result": m.get("result"),
                     "fields": [{"key": f, "label": pr.label(k, f, text, loan), "kind": kind, "options": pr.choices(k, f, given, loan)} for f, text, kind, given in k.fields],
                     "actions": [{"name": n, "label": text, "kind": kind} for n, text, kind in k.actions], "action": next((t for n, t, _ in k.actions if n == m.get("action")), ""),
                     "turn": _turn(c, k) if _is_open(c, s, k) else None, "reason": m.get("reason", ""), "decided_by": m.get("decided_by"), "second": m.get("second"), "accepted": m.get("accepted")})

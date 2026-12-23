@@ -18,6 +18,7 @@ Loan assistant for Sundaram Finance, demo version. README.md explains what it do
 - `kural/projects.py` builder projects and their sums; `kural/project_desk.py` who does what, stopping and restarting. Home loans link to a project in `property_desk.py`.
 - `kural/dealers.py` dealers and their sums; `kural/dealer_desk.py` who does what. `kural/signoff.py` the signing steps shared by projects and dealers, and `web/items.js` their screens.
 - `kural/evidence.py` customer papers and visit notes: they fill empty boxes and point out differences, and never change a confirmed value. `kural/overview.py` the overview, history and what-if: it only shows things. `kural/custom.py` requests set up on screen: a rule with no circular is never a pass, and the senior head turns each one on.
+- `kural/explain.py` the plain words on every record. It only describes; when a step or request is added, add its sentence there.
 - `kural/service.py` the loan's rules; `kural/extract.py` understanding speech; `kural/english.py` names in English letters; `web/` the screens.
 - `policy_brain/taxonomy.json` policy categories and their names; `policy_brain/ontology.py` connects rules to them. It explains only: no limit, decision or signature may depend on it.
 - `sf_intelligence/` SF Intelligence, run in Docker by `start.sh` (port 8610); `kural/intelligence.py` is the only way in. Its tests: `tests/intelligence/run.sh`. The user's original one is on port 8000: never stop or change it.
@@ -27,7 +28,8 @@ Loan assistant for Sundaram Finance, demo version. README.md explains what it do
 - No circular is never a pass: keep `not_covered` in `service.py` in every loan check and decision.
 - Everything on screen is in English. Tamil, Telugu and Hindi are only listened to and read aloud.
 - Laptop and PC only. No phone layout.
-- Look: plain, white and grey, one blue, lots of space, one main button per screen.
+- Look: like an Apple app. White and grey, one blue, large titles, lots of space, one main button per screen. Shared parts are in `web/kural.css` and `web/kural.js`.
+- A field officer must understand every screen. Each record starts with its story: what is happening, whose turn it is, what comes next. Every row opens; if it is someone else's job, say whose and why. Never switch a row off without a reason.
 - Made-up customers and circulars only.
 - Never let software approve a loan, skip consent, or release money without the checks in `service.py`.
 - Text goes to an AI model only through `kural/redaction.py`.

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from config.db import get_db
+from kural import explain as ex
 from kural import intelligence as brain
 from kural import service as sv
 from kural.property import HOLD, Check, read_fields
@@ -190,9 +191,16 @@ def view(user: dict, pid: str) -> dict:
     if not _may_see(user, p):
         raise sv.Problem("This request is for other people.", 403)
     s = p["setup"]
-    kind = {"key": s["code"], "label": s["name"], "role": s["decides"], "filled_by": s["fills"], "open": DESK.is_open(p, s["code"]), "fields": [f | {"kind": "choice" if f["kind"] == "yesno" else f["kind"]} for f in s["fields"]], "actions": [{"name": n, "label": t, "kind": k} for n, t, k in ACTIONS]}
+    kind = {"key": s["code"], "label": s["name"], "about": "A kind of request set up by the policy expert.", "path": ex.path(s["fills"], s["decides"]), "role": s["decides"], "filled_by": s["fills"], "open": DESK.is_open(p, s["code"]), "fields": [f | {"kind": "choice" if f["kind"] == "yesno" else f["kind"]} for f in s["fields"]], "actions": [{"name": n, "label": t, "kind": k} for n, t, k in ACTIONS]}
     items = {k: it | {"action": next((t for n, t, _ in ACTIONS if n == it.get("action")), "")} for k, it in p["items"].items()}
-    return p | {"items": items, "kinds": [kind], "turn": _turn(p)}
+    turn, last = _turn(p), next(iter(p["items"].values()), {})
+    now = {"approved": "This request was approved.", "declined": ex.end(f"This request was turned down. {last.get('reason') or ''}")}.get(p["state"]) or {"checked": "The form is checked and ready for a decision.", "first": "One person has signed. It needs a second signature, because a rule is broken or no circular covers it.", "waiting": ex.end(f"It was sent back: {last.get('reason') or ''}")}.get(last.get("state"), "The form still has to be filled in.")
+    then = "Nothing more happens here." if p["state"] != "open" else "If the senior credit head agrees, it is approved." if last.get("state") == "first" else "If a rule is broken or has no circular, the senior credit head must also sign."
+    return p | {"items": items, "kinds": [kind], "turn": turn, "story": ex.desk({"kinds": [kind], "items": p["items"]}, [turn] if turn else [], now, then, {})}
+
+
+def turns() -> list[str]:
+    return [t for p in map(DESK.load, DESK.ids()) if (t := _turn(p))]
 
 
 def listing(user: dict) -> list[dict]:
