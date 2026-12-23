@@ -1,6 +1,6 @@
 # Sundaram Saarathi
 
-Saarathi listens to a loan conversation in Tamil, Telugu, Hindi or English, fills the form in English, checks policy as it goes, and lets people decide. This version handles **used commercial vehicle loans**, from the first conversation to the release step. It is a demo: every customer, circular, credit score and past case in it is made up.
+Saarathi listens to a loan conversation in Tamil, Telugu, Hindi or English, fills the form in English, checks policy as it goes, and lets people decide. It handles fourteen loans, with the most depth in **Sundaram Home Finance**, from the first conversation to the release step. It is a demo: every customer, circular, credit score and past case in it is made up.
 
 ## Start it
 
@@ -10,14 +10,14 @@ To use the microphone, run `./start.sh --voice` once. It installs speech reading
 
 ## Show it in five minutes
 
-1. **Field officer:** choose a language, tap *Practise without a customer*, then *Play a practice conversation*.
+1. **Field officer:** choose a loan and a language. *Home loan* is a good first one; the steps below use *Commercial vehicle loan*. Then tap *Practise without a customer*, then *Play a practice conversation*.
 2. The meter says the loan is outside policy. Change *Loan needed* to 13,50,000 and it passes.
 3. Confirm, add the credit score, and send.
 4. **Credit manager:** approve. Leave the loan at 14,00,000 instead to show that two people must sign.
 5. **Field officer:** open the case and read the terms aloud.
 6. **CPC head:** try *Practice papers with a mistake*. The chassis number differs by two swapped digits, and the release stays locked.
 7. **Policy map:** open it from the top of any screen after signing in. Choose *Loan to value* to see its rule, who approves more, and what it is worked out from. Each case also has *Why these rules apply*.
-8. **Ask about policy:** also at the top. Ask *What is the highest loan to value for a used truck?*, then the same for a tractor. No circular covers tractors, so the second goes to the policy expert.
+8. **Ask about policy:** also at the top. Ask *What is the highest loan to value for a used truck?*, then the same for a gold loan. No circular covers gold loans, so the second goes to the policy expert.
 9. **Policy expert:** answer that question, add a circular, or see blocked attempts.
 10. **Plug-in:** from the first page, open the new and old loan systems. On the old one, click a line in the panel and then its box; Saarathi remembers it.
 
@@ -32,6 +32,22 @@ They are in `.env`. Restart after changing one.
 | `OPENROUTER_API_KEY` | Empty (default): policy answers are quoted from the circulars. With a key, an AI model writes them, after names it recognises and numbers are hidden |
 
 An AI model only suggests values for empty fields. Names, phone and ID numbers are hidden first. It cannot spot the name of someone other than the customer, so use made-up customers with Claude.
+
+## The loans
+
+| Group | Loans |
+|---|---|
+| Sundaram Home Finance | Home (buy new, buy resale or build), affordable home, plot, home improvement, home extension, top-up, balance transfer, loan against property |
+| Vehicles and equipment | Commercial vehicle, car, tractor, construction equipment (each new or used) |
+| Business | Working capital, small business |
+
+Each has its own form, questions in four languages, limits, papers and release checklist, and a practice conversation. The home finance list follows the products on sundaramhome.in, read in December 2026. The limits are made up, even where they resemble published ones; Sundaram should confirm the products and give the real circulars.
+
+Home finance goes deeper: a co-applicant's income, limits by loan size (up to 30 lakh, 30 to 75 lakh, above 75 lakh), the cost of the work, the balance and months repaid on an existing home loan, and the customer's age when the loan ends. The final check compares the title or sale agreement, approved plan, encumbrance certificate (13 years), valuation, estimate and income papers with the form. For affordable homes it points out when the family may qualify for the PMAY subsidy; that is a pointer, not a check.
+
+- `kural/loans.py` defines every loan. `kural/languages.py` has the questions and practice conversations.
+- `policy_brain/domains.json` lists the policy areas, and `policy_brain/practice_circulars.json` the made-up circulars. New and used vehicles have separate areas, and so do homes and shops, so one's limit never applies to the other.
+- Besides the four main limits, Saarathi checks the customer's or vehicle's age when the loan ends, the loan amount, the loan against yearly sales, and years in business, where the circulars state them.
 
 ## SF Intelligence inside Saarathi
 

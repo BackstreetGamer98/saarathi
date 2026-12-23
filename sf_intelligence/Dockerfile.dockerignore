@@ -2,5 +2,6 @@
 !sf_intelligence/**
 !kural/*.py
 !policy_brain/practice_circulars.json
+!policy_brain/domains.json
 **/__pycache__
 **/.env

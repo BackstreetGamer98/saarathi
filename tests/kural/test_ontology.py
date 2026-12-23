@@ -4,8 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from kural.extract import FIELDS, VEHICLES
-from kural.papers import PAPERS
+from kural.loans import CHECKS, FIELDS, LOANS, VEHICLES
 from policy_brain import classifier, local
 from policy_brain.ontology import ONTOLOGY as O, Ontology, branch
 from tests.kural.test_flow import as_, sent, talk, web  # noqa: F401
@@ -22,7 +21,8 @@ def policy(*texts, title="Circular", side="against", **extra):
 def test_taxonomy_matches_the_rest_of_kural():
     labels = lambda b: {O.label(c) for c in O.concepts if branch(c) == b}
     assert {c.split(".")[1]: O.label(c) for c in O.concepts if branch(c) == "detail"} == {k: f[0] for k, f in FIELDS.items()}
-    assert set(VEHICLES) <= labels("vehicle") and set(PAPERS.values()) <= labels("paper")
+    assert set(VEHICLES) <= labels("vehicle") and all(O.find(p) for x in LOANS.values() for v in x.variants.values() for p in v.papers.papers.values())
+    assert all(v.product in O.concepts for x in LOANS.values() for v in x.variants.values()) and set(CHECKS) <= set(O.limit_of)
     assert {k for k, _ in classifier._CAPS + classifier._LAP_SPLIT} == set(O.limit_of)  # every limit SF Intelligence can read has a place
 
 
@@ -53,8 +53,8 @@ def test_a_wrong_edit_is_caught(break_it):
 
 
 def test_every_practice_circular_is_sorted_and_every_fact_fits():
-    m = O.map([local.evaluate("commercial_vehicle")])
-    assert len(m["rules"]) == 5 and all(r["sorted"] for r in m["rules"])
+    m = O.map([local.evaluate("commercial_vehicle_used")])
+    assert len(m["rules"]) == 6 and all(r["sorted"] for r in m["rules"])
     for a, rel, b in m["facts"]:
         r = O.relations[rel]
         assert branch(a) in r["from"] and branch(b) in r["to"]
@@ -86,6 +86,12 @@ def test_unknown_and_replaced_rules_are_shown_not_dropped():
     assert w["other"][0]["replaced_by"] == "T/9" and not w["apply"]
 
 
+def test_loan_size_is_not_a_cash_limit():
+    text = "The maximum loan-to-value (LTV) ratio for home loans above Rs. 30 lakh and up to Rs. 75 lakh is 80% of the property value."
+    assert classifier.extract_hard_caps(text) == {"max_ltv": 80}
+    assert classifier.extract_hard_caps("Cash transactions above Rs. 10 lakh in a month must be reported.") == {"max_cash_txn_lakh": 10}
+
+
 def test_case_shows_why(web):  # noqa: F811
     cid, _ = sent(web)
     e = as_(web, "karthik").get(f"/api/cases/{cid}").json()["session"]["eligibility"]
@@ -108,5 +114,5 @@ def test_policy_map_needs_sign_in(web):  # noqa: F811
     web.cookies.clear()
     assert web.get("/api/policy-map").status_code == 401
     m = as_(web, "meera").get("/api/policy-map").json()
-    assert len(m["rules"]) == 8 and m["policy_source"] == "circulars"
+    assert len(m["rules"]) > 40 and all(r["sorted"] for r in m["rules"]) and m["policy_source"] == "circulars"
     assert web.get("/map").status_code == 200

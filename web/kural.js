@@ -33,11 +33,12 @@ export const MARK = { green: ['●', 'ok', 'Confirmed'], amber: ['●', 'warn', 
 export function meter(e) {
   const T = { pass: ['●', 'ok', 'Inside policy'], incomplete: ['○', 'soft', 'More details needed'], approval: ['▲', 'warn', 'Outside policy: needs senior approval'], blocked: ['▲', 'bad', 'Below the minimum rules'], uncovered: ['▲', 'warn', 'No circular covers this: needs senior approval'] }[e.status];
   return h('div', { className: 'note' }, h('p', { className: T[1] }, h('strong', {}, `${T[0]} ${T[2]}`)),
-    e.issues.map(i => h('div', { style: 'margin-top:8px' }, h('p', {}, `${i.what}: ${i.actual}${i.what === 'Credit score' ? '' : i.what === 'Loan period' ? ' years' : '%'} (limit ${i.limit})`),
+    e.issues.map(i => h('div', { style: 'margin-top:8px' }, h('p', {}, `${i.what}: ${i.actual}${i.unit} (limit ${i.limit}${i.unit})`),
       i.rule && h('p', { className: 'soft small' }, `${i.rule} ${i.circular}`), i.fix && h('p', { className: 'small' }, i.fix))),
     e.hard.map(x => h('p', { className: 'small', style: 'margin-top:6px' }, 'Not met: ' + x)),
     e.look.map(x => h('p', { className: 'small', style: 'margin-top:6px' }, 'The manager will look at: ' + x)),
     e.not_covered?.length > 0 && h('p', { className: 'warn small', style: 'margin-top:8px' }, 'No circular was found for: ' + e.not_covered.join(', ') + '. This is not a pass. Two people must sign.'),
+    e.subsidy && h('p', { className: 'small', style: 'margin-top:8px' }, e.subsidy),
     e.policy_source === 'fallback' && h('p', { className: 'bad small', style: 'margin-top:8px' }, 'The policy service is not answering. Backup limits are in use.'));
 }
 export function why(w) {
@@ -60,6 +61,6 @@ export function speak(text, tag) {
 export async function header(allowed) {
   const user = await api('/me').catch(() => null);
   if (!user || (allowed && !allowed.includes(user.role))) { location.href = '/'; return new Promise(() => {}); }
-  document.body.prepend(h('header', { className: 'top' }, h('a', { className: 'brand', href: '/' }, 'Saarathi'), h('span', { className: 'soft small' }, h('a', { href: '/ask', style: 'margin-right:20px' }, 'Ask about policy'), h('a', { href: '/map', style: 'margin-right:20px' }, 'Policy map'), `${user.name}, ${user.title.toLowerCase()} `, h('a', { href: '/' }, 'Switch'))));
+  document.body.prepend(h('header', { className: 'top' }, h('a', { className: 'brand', href: '/' }, 'Saarathi'), h('span', { className: 'soft small' }, h('a', { href: '/ask', style: 'margin-right:20px' }, 'Ask about policy'), h('a', { href: '/map', style: 'margin-right:20px' }, 'Policy map'), `${user.name}, ${user.title.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())} `, h('a', { href: '/' }, 'Switch'))));
   return user;
 }

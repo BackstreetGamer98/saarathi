@@ -3,8 +3,12 @@ import pytest
 
 import engine.policy_bridge as bridge
 from kural import intelligence as brain, service as sv
+from kural.loans import CHECKS, LOANS
 from policy_brain import local
 from tests.kural.test_flow import as_, sent, talk, web  # noqa: F401
+
+
+NEEDS = LOANS["cv"].variants["Used"].needs
 
 
 @pytest.fixture()
@@ -21,7 +25,7 @@ def test_no_circular_needs_two_people(web, pack):
     pack()
     u, _ = talk(web, "en")
     e = web.post(u + "/field", json={"key": "loan_amount", "value": 1000000}).json()["eligibility"]
-    assert e["status"] == "uncovered" and e["not_covered"] == list(sv.CAP_FIELD.values())
+    assert e["status"] == "uncovered" and e["not_covered"] == [CHECKS[k][0] for k in NEEDS]
     cid = web.post(u + "/send").json()["case_id"]
     c = as_(web, "karthik").get(f"/api/cases/{cid}").json()
     assert all(a["outside_policy"] for a in c["actions"] if a["kind"] != "reject")
@@ -34,7 +38,7 @@ def test_no_circular_needs_two_people(web, pack):
 
 
 def test_one_missing_limit_is_named(web, pack):
-    pack(commercial_vehicle=[c for c in local.PACK["commercial_vehicle"] if not c["id"].endswith("/03")])
+    pack(**local.PACK | {"commercial_vehicle_used": [c for c in local.PACK["commercial_vehicle_used"] if not c["id"].endswith("/03")]})
     u, _ = talk(web, "en")
     e = web.post(u + "/field", json={"key": "loan_amount", "value": 1000000}).json()["eligibility"]
     assert e["status"] == "uncovered" and e["not_covered"] == ["Loan period"]
@@ -42,13 +46,13 @@ def test_one_missing_limit_is_named(web, pack):
 
 @pytest.mark.parametrize("cid", ["DEFAULT/GENERIC/A1", "DEFAULT/CREDIT/A1", "FALLBACK/LOCAL/BASELINE"])
 def test_default_limits_are_not_circulars(cid):
-    p = {"policies_against": [{"circular_id": cid, "hard_caps": dict.fromkeys(sv.CAP_FIELD, 50)}]}
-    assert len(sv.not_covered(p)) == 4
+    p = {"policies_against": [{"circular_id": cid, "hard_caps": dict.fromkeys(CHECKS, 50)}]}
+    assert len(sv.not_covered(p, NEEDS)) == 5
 
 
 def test_replaced_circular_does_not_count():
-    rule = {"circular_id": "A/B/2026/1", "hard_caps": dict.fromkeys(sv.CAP_FIELD, 50)}
-    assert not sv.not_covered({"policies_against": [rule]}) and len(sv.not_covered({"policies_against": [rule | {"superseded": True}]})) == 4
+    rule = {"circular_id": "A/B/2026/1", "hard_caps": dict.fromkeys(CHECKS, 50)}
+    assert not sv.not_covered({"policies_against": [rule]}, NEEDS) and len(sv.not_covered({"policies_against": [rule | {"superseded": True}]}, NEEDS)) == 5
 
 
 def test_policy_screens_need_the_right_person(web):

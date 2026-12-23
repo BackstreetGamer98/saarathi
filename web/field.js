@@ -9,9 +9,13 @@ async function home() {
   s = null; heard = ''; editing = null; history.replaceState(null, '', '/field');
   const mine = await api('/cases');
   const STAGE = { credit: 'With credit manager', senior: 'With senior head', terms: 'Read the terms', final: 'Final check', released: 'Money released', rejected: 'Not approved' };
-  draw(h('div', { className: 'half' }, h('section', {}, h('h1', {}, 'New used truck loan'), h('p', { className: 'soft', style: 'margin:6px 0 20px' }, 'Which language does the customer speak?'),
-    h('div', { className: 'list' }, Object.entries(setup.languages).map(([k, v]) => h('button', { className: 'row', onclick: go(async () => { s = await api('/sessions', { language: k }); keep(); ask(); }) }, v, h('span', { className: 'soft' }, '›'))))),
-    h('section', {}, mine.length ? [h('h2', {}, 'Sent cases'), h('div', { className: 'list' }, mine.map(c => h('button', { className: 'row', onclick: go(() => caseScreen(c.case_id)) }, h('span', {}, c.name, h('br'), h('span', { className: 'soft small' }, money(c.amount))), h('span', { className: c.stage === 'terms' ? 'warn small' : 'soft small' }, STAGE[c.stage]))))] : null)));
+  const [first, ...rest] = [...Map.groupBy(setup.loans, l => l.group)].map(([g, ls]) => h('div', { style: 'margin-bottom:28px' }, h('h2', {}, g), h('div', { className: 'list' }, ls.map(l => h('button', { className: 'row', onclick: () => language(l) }, l.label, h('span', { className: 'soft' }, '›'))))));
+  draw(h('div', { className: 'half' }, h('section', {}, h('h1', { style: 'margin-bottom:20px' }, 'New loan'), first),
+    h('section', { style: 'padding-top:54px' }, mine.length ? [h('h2', {}, 'Sent cases'), h('div', { className: 'list', style: 'margin-bottom:28px' }, mine.map(c => h('button', { className: 'row', onclick: go(() => caseScreen(c.case_id)) }, h('span', {}, c.name, h('br'), h('span', { className: 'soft small' }, `${c.loan}, ${money(c.amount)}`)), h('span', { className: c.stage === 'terms' ? 'warn small' : 'soft small' }, STAGE[c.stage]))))] : null, rest)));
+}
+function language(loan) {
+  draw(h('div', { className: 'narrow' }, h('button', { style: 'padding-left:0', onclick: go(home) }, '‹ All loans'), h('h1', {}, loan.label), h('p', { className: 'soft', style: 'margin:6px 0 20px' }, 'Which language does the customer speak?'),
+    h('div', { className: 'list' }, Object.entries(setup.languages).map(([k, v]) => h('button', { className: 'row', onclick: go(async () => { s = await api('/sessions', { language: k, loan: loan.key }); keep(); ask(); }) }, v, h('span', { className: 'soft' }, '›'))))));
 }
 const keep = () => history.replaceState(null, '', '#' + s.id);
 
@@ -47,7 +51,7 @@ function talk(changed = []) {
   const hear = go(async () => { const t = box.value.trim(); if (t) said(await api(url('/said'), { text: t })); });
   const typing = document.activeElement?.getAttribute('aria-label') === BOX;
   const unsure = s.fields.some(f => f.state === 'amber' && f.heard == null);
-  const left_ = h('section', { className: 'stack stay' }, h('h1', {}, listening ? 'Conversation' : 'Loan form'),
+  const left_ = h('section', { className: 'stack stay' }, h('h1', {}, s.loan),
     !listening && h('p', { className: 'soft' }, 'Saarathi is not listening. Click each line to fill it in.'),
     listening && s.next.text && h('div', {}, h('p', { className: 'soft small' }, 'Ask next'), h('p', { style: 'font-size:22px' }, s.next.text), h('button', { onclick: () => speak(s.next.say, setup.speech_tags[s.language]) }, `Read it ${inLang()}`)),
     listening && heard && h('p', { className: 'note small', role: 'status' }, heard),
@@ -67,7 +71,7 @@ function line(f, fresh) {
 }
 function editor(f) {
   const start = f.heard ?? f.value ?? '';
-  const i = f.kind === 'vehicle' ? h('select', { 'data-edit': '' }, h('option', { value: '' }, 'Choose'), s.vehicles.map(v => h('option', { selected: v === start }, v))) : h('input', { 'data-edit': '', value: start, inputMode: f.kind === 'text' ? 'text' : 'decimal', 'aria-label': f.label });
+  const i = f.kind === 'choice' ? h('select', { 'data-edit': '', 'aria-label': f.label }, h('option', { value: '' }, 'Choose'), f.options.map(v => h('option', { selected: v === start }, v))) : h('input', { 'data-edit': '', value: start, inputMode: f.kind === 'text' ? 'text' : 'decimal', 'aria-label': f.label });
   const save = go(async () => { s = await api(url('/field'), { key: f.key, value: i.value }); editing = null; talk([f.key]); });
   i.onkeydown = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { editing = null; talk(); } };
   return h('div', { className: 'row', style: 'display:block' }, h('label', { className: 'soft small' }, f.label), i, h('div', { className: 'bar' }, h('button', { onclick: save }, h('strong', {}, 'Confirm')), h('button', { onclick: () => { editing = null; talk(); } }, 'Cancel')));
@@ -86,7 +90,7 @@ function said(r) { s = r.session; heard = r.understood.length ? `Understood: ${r
 async function play() {
   if (playing) { playing = false; return talk(); }
   playing = true; const id = s.id;
-  for (const t of setup.samples[s.language]) {
+  for (const t of await api(url('/practice'))) {
     const r = await api(url('/said'), { text: t }).catch(e => { playing = false; throw e; });
     if (!playing || s?.id !== id) return;
     said(r); await new Promise(ok => setTimeout(ok, 1500));
@@ -109,7 +113,7 @@ async function listen() {
 }
 async function caseScreen(id) {
   const c = await api('/cases/' + id), T = c.terms;
-  draw(h('div', { className: 'narrow' }, h('button', { onclick: go(home) }, '‹ Back'), h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, id),
+  draw(h('div', { className: 'narrow' }, h('button', { onclick: go(home) }, '‹ Back'), h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${c.session.loan}, ${id}`),
     ...(c.stage === 'terms' && T ? [h('h2', {}, 'Explain this to the customer'), h('p', { style: 'font-size:20px;line-height:1.6' }, T.en),
       h('div', { className: 'bar gap' }, h('button', { className: 'quiet', onclick: () => speak(T[T.language], setup.speech_tags[T.language]) }, `Read it aloud${T.language === 'en' ? '' : ` in ${setup.languages[T.language]}`}`), h('button', { className: 'main', onclick: go(async () => { await api(`/cases/${id}/heard`, {}); toast('Saved. The CPC team can now check the papers.'); await home(); }) }, 'The customer heard and understood'))]
       : [h('p', {}, { credit: 'The credit manager is looking at this case.', senior: 'This case is outside policy, so the senior credit head is looking at it.', final: 'The CPC team is checking the papers.', released: `The money has been released. Reference ${c.release_ref}.`, rejected: `Not approved. ${c.reason || ''}` }[c.stage])])));

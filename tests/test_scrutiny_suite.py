@@ -411,7 +411,8 @@ def test_ledger_tamper_evidence_and_sanitizer():
 
 
 def test_catalog_has_32_apps_and_all_clusters(client):
-    apps = [m for m in list_apps() if m.app_code != "INSURANCE_RENEWAL"]
+    from kural.loans import manifests  # the screens' own loans, added when their tests run first
+    apps = [m for m in list_apps() if m.app_code != "INSURANCE_RENEWAL" and m.app_code not in {x.app_code for x in manifests()}]
     assert len(apps) == 32 and {m.cluster for m in apps} == {"Origination", "Credit", "Legal & Tech", "CPC & Ops", "Servicing", "Collections"}
     for code in ("CV_UNDERWRITING", "HOME_LOAN_UW", "LAP_UW", "APF_TRANCHE", "CPC_FTR_ROUTING", "LEGAL_TITLE", "DEALER_TA", "ENACH_RECOVERY"):
         assert any(m.app_code == code for m in apps)

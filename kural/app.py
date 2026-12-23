@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import hmac
 import os
+import time
 from contextlib import asynccontextmanager
 from urllib.parse import quote
 
@@ -19,7 +20,8 @@ from config.db import get_db
 from config.settings import ROOT, settings
 from kural import intelligence as brain, papers, service as sv, speech, store
 from kural.brains import get_brain
-from kural.languages import CONSENT, LANGS, SAMPLES, SPEECH_TAG
+from kural.languages import CONSENT, LANGS, SPEECH_TAG, sample
+from kural.loans import LOANS, manifests
 from kural.service import Problem
 from policy_brain import local
 from workflow import ledger
@@ -38,8 +40,10 @@ state: dict = {}
 
 
 def prepare() -> None:
+    from engine import episodic_memory
     from engine.runtime import bootstrap_rl
-    from registry.app_manifest_engine import ensure_catalog, get_app, list_apps
+    from registry.app_manifest_engine import ensure_catalog, list_apps, register_app
+    from rl_core.trajectories import make_trajectories
     from seed.seed_data import seed_episodic, seed_oracle
     settings.llm_provider = settings.jev_mode = "offline_sim"
     state["brain"] = get_brain()  # stops here if the chosen brain is not set up
@@ -47,16 +51,22 @@ def prepare() -> None:
     if mode == "built_in":
         brain.use()
     bridge._bridge = bridge.PolicyBridge(transport={"practice": local.transport, "built_in": brain.Transport}.get(mode, lambda: None)())
-    if mode == "practice":
-        bridge._bridge.limiter = bridge.RateLimiter(1_000_000)
+    if mode != "sf_intelligence":  # a separate SF Intelligence allows only about 100 checks a minute
+        bridge._bridge.limiter = bridge.RateLimiter(2500)
     ensure_catalog()
-    get_app(sv.APP)
+    mine = manifests()
+    for m in mine:
+        register_app(m, builtin=True, overwrite=True)
     store.init()
     sm._init()
     ledger._init()
     if not get_db().execute("SELECT name FROM sqlite_master WHERE name='episodic_memory'").fetchone() or not get_db().execute("SELECT 1 FROM episodic_memory LIMIT 1").fetchone():
         seed_oracle()
         seed_episodic(list_apps())
+    have = {r["app_code"] for r in get_db().execute("SELECT DISTINCT app_code FROM episodic_memory")}
+    for i, t in enumerate(make_trajectories([m for m in mine if m.app_code not in have], 30, seed=7)):  # made-up history for the newer loans
+        o = t["outcome"]
+        episodic_memory.add(f"HIST-{t['app_code']}-{i:04d}", t["app_code"], t["attrs"], t["action"]["name"], t["action"]["kind"], t["reward"], "seed", propensity=t["propensity"], ftr_7d=o["ftr_7d"], dpd_90d=o["dpd_90d"], ts=time.time() - 200 * 86400)
     bootstrap_rl(use_cache=True)
 
 
@@ -118,8 +128,8 @@ async def _file(f: UploadFile) -> bytes:
 
 @app.get("/api/setup")
 async def setup():
-    return {"users": list(USERS.values()), "languages": LANGS, "speech_tags": SPEECH_TAG, "consent": CONSENT, "samples": SAMPLES, "brain": state["brain"].name,
-            "speech": speech.available(), "policy": state["policy"], "papers": papers.PAPERS, "ids": papers.IDS}
+    return {"users": list(USERS.values()), "languages": LANGS, "speech_tags": SPEECH_TAG, "consent": CONSENT, "loans": [{"key": x.key, "label": x.label, "group": x.group} for x in LOANS.values()], "brain": state["brain"].name,
+            "speech": speech.available(), "policy": state["policy"]}
 
 
 class Login(BaseModel):
@@ -141,11 +151,12 @@ async def who(user: dict = Depends(me)):
 
 class Start(BaseModel):
     language: str
+    loan: str = "cv"
 
 
 @app.post("/api/sessions", status_code=201)
 async def session_start(b: Start, user: dict = role("officer")):
-    return await sv.view(sv.start(user, b.language))
+    return await sv.view(sv.start(user, b.language, b.loan))
 
 
 @app.get("/api/sessions/{sid}")
@@ -157,6 +168,13 @@ async def session_get(sid: str, user: dict = role("officer")):
 async def session_consent(sid: str, agreed: bool = Form(), method: str = Form(pattern="^(voice|practice)$"), clip: UploadFile | None = File(None), user: dict = role("officer")):
     s = sv.mine(user, sid)
     return await sv.view(sv.consent(user, s, agreed, method, await _file(clip) if clip and agreed else b""))
+
+
+@app.get("/api/sessions/{sid}/practice")
+async def session_practice(sid: str, user: dict = role("officer")):
+    """What the made-up customer says, for practice conversations."""
+    s = sv.mine(user, sid, editing=False)
+    return sample(s["loan"], s["language"])
 
 
 class Said(BaseModel):

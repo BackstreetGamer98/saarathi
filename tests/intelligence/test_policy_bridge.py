@@ -58,7 +58,7 @@ async def test_policy_bridge_health():
 @pytest.mark.asyncio
 async def test_evaluate_returns_contract_with_hard_caps_and_citations():
     async with Client(timeout=30.0) as client:
-        resp = await evaluate(client)
+        resp = await evaluate(client, domain="home_loan_middle")
         assert resp.status_code == 200
         body = resp.json()
         assert_schema(body)

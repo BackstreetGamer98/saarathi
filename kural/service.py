@@ -1,4 +1,4 @@
-"""One used commercial vehicle loan, from the first conversation to the release of money.
+"""One loan of any kind, from the first conversation to the release of money.
 
 The AI fills and checks. People decide:
   field officer    confirms every value and sends the case
@@ -7,25 +7,23 @@ The AI fills and checks. People decide:
   CPC              releases, only after the terms were read out and the papers match"""
 from __future__ import annotations
 
+import asyncio
 import time
 
+import engine.policy_bridge as bridge
 from config.db import get_db
-from engine.policy_bridge import get_bridge
 from kural import papers, store
 from kural.brains import BrainError, RedactionError
 from kural.english import INDIC
-from kural.extract import FIELDS, REQUIRED, VEHICLES, Found, clean, extract
-from kural.languages import ASK, CHANGED, CONSENT, LANGS, TERMS
+from kural.extract import Found, clean, extract
+from kural.languages import CHANGED, CONSENT, LANGS, TERMS, ask
+from kural.loans import CHECKS, ENGINE_CHECKS, LOANS, RESIDENTIAL, VEHICLES, Loan, Variant
 from policy_brain.ontology import ONTOLOGY
 from registry.app_manifest_engine import evaluate_criteria, get_app
 from rl_core.policy_mask import PolicyLimits, violations
 from workflow import ledger
 from workflow import state_machine as sm
 from workflow.downstream import indicative_rate
-
-APP = "CV_UNDERWRITING"
-CAP_FIELD = {"max_ltv": "Loan to value", "max_foir": "Share of income going to EMIs", "min_credit_score": "Credit score", "max_tenure_years": "Loan period"}
-
 
 class Problem(Exception):
     """Something the person can fix. The text is shown to them."""
@@ -49,12 +47,30 @@ def emi(amount: float, yearly_rate: float, months: int) -> float:
     return amount * r * (1 + r) ** months / ((1 + r) ** months - 1) if r else amount / months
 
 
+def values(s: dict) -> dict:
+    return {k: f["value"] for k, f in s["fields"].items()}
+
+
+def loan_of(s: dict) -> Loan:
+    return LOANS[s["loan"]]
+
+
+def variant_of(s: dict) -> Variant | None:
+    return loan_of(s).variant(values(s))
+
+
+def wanted(s: dict) -> list[str]:
+    return loan_of(s).asks(values(s))
+
+
 # ---------------------------------------------------------------- the conversation
-def start(user: dict, language: str) -> dict:
+def start(user: dict, language: str, loan: str = "cv") -> dict:
     if language not in LANGS:
         raise Problem("Choose Tamil, Telugu, Hindi or English.", 422)
-    s = store.create(user["id"], language)
-    ledger.append(s["id"], "SESSION_STARTED", {"language": language}, actor=user["id"])
+    if loan not in LOANS:
+        raise Problem("Choose a loan from the list.", 422)
+    s = store.create(user["id"], language, loan)
+    ledger.append(s["id"], "SESSION_STARTED", {"language": language, "loan": loan}, actor=user["id"])
     return s
 
 
@@ -102,7 +118,7 @@ def _apply(s: dict, found: list[Found], source: str) -> list[str]:
 
 
 def _move_on(s: dict) -> None:
-    s["asked"] = next((k for k in REQUIRED if k not in s["fields"]), None)
+    s["asked"] = next((k for k in wanted(s) if k not in s["fields"]), None)
 
 
 async def hear(user: dict, s: dict, text: str, brain) -> dict:
@@ -112,16 +128,17 @@ async def hear(user: dict, s: dict, text: str, brain) -> dict:
     if not text:
         return {"changed": [], "note": "", "understood": []}
     store.add_line(s["id"], text)
-    found = extract(text, s["asked"])
+    loan = loan_of(s)
+    found = extract(text, s["asked"], loan, set(s["fields"]))
     changed, note = _apply(s, found, "spoken"), ""
-    missing = [k for k in REQUIRED if k not in s["fields"]]
+    missing = [k for k in wanted(s) if k not in s["fields"]]
     if missing and brain.name != "offline":
         name = (s["fields"].get("applicant_name") or {}).get("value")
         try:
             spoken = s.get("spoken_name", "")
             if INDIC.search(text) and not INDIC.search(spoken):
                 raise RedactionError("the customer's name was not heard in this language, so it could not be hidden and nothing was sent")
-            more = await brain.suggest(text, missing, [n for n in (name, spoken) if n])
+            more = await brain.suggest(text, missing, [n for n in (name, spoken) if n], loan)
             found += more
             changed += _apply(s, more, brain.name)
         except (BrainError, RedactionError) as e:
@@ -129,20 +146,20 @@ async def hear(user: dict, s: dict, text: str, brain) -> dict:
     _move_on(s)
     store.save(s)
     ledger.append(s["id"], "FIELDS_HEARD", {"fields": changed, "brain": brain.name}, actor="kural")
-    return {"changed": changed, "note": note, "understood": [f"{FIELDS[f.key][0]}: {show(f.key, f.value)}" for f in found]}
+    return {"changed": changed, "note": note, "understood": [f"{loan.label_of(f.key)}: {show(loan, f.key, f.value)}" for f in found]}
 
 
-def show(key: str, value) -> str:
-    return inr(value) if FIELDS[key][1] == "money" else str(value)
+def show(loan: Loan, key: str, value) -> str:
+    return inr(value) if loan.spec(key)[1] == "money" else str(value)
 
 
 def set_field(user: dict, s: dict, key: str, value) -> dict:
     if s["status"] == "new":
         raise Problem("Ask the customer for consent first.")
-    if key not in FIELDS:
+    if key not in loan_of(s).fields:
         raise Problem("That field does not exist.", 422)
     try:
-        value = clean(key, value)
+        value = clean(key, value, loan_of(s))
     except ValueError as e:
         raise Problem(str(e), 422) from None
     old = s["fields"].get(key) or {}
@@ -164,15 +181,19 @@ def practice_bureau(user: dict, s: dict, score: int) -> dict:
 
 
 def attributes(s: dict) -> dict:
-    v = {k: f["value"] for k, f in s["fields"].items()}
+    v = values(s)
     a: dict = {}
     if v.get("applicant_name"):
         a["applicant_name"] = v["applicant_name"]
     if v.get("vehicle"):
-        a["vehicle_category"] = VEHICLES[v["vehicle"]]
-    if v.get("vehicle_year"):
+        a["vehicle_category"] = VEHICLES.get(v["vehicle"], v["vehicle"])
+    if v.get("condition") == "New":
+        a["vehicle_age_years"] = 0
+    elif v.get("vehicle_year"):
         a["vehicle_age_years"] = max(0, time.localtime().tm_year - v["vehicle_year"])
-    for k in ("loan_amount", "asset_value", "experience_years"):
+    if v.get("property_kind"):
+        a["property_type"] = RESIDENTIAL.get(v["property_kind"], "residential")
+    for k in ("loan_amount", "asset_value", "experience_years", "yearly_sales", "land_acres", "owns_home", "purpose", "work", "business_kind", "home_use", "old_balance", "months_paid"):
         if v.get(k) is not None:
             a[k] = v[k]
     if s["bureau"]:
@@ -180,63 +201,113 @@ def attributes(s: dict) -> dict:
     if v.get("tenure_months"):
         a["tenure_years"] = round(v["tenure_months"] / 12, 2)
     if a.get("loan_amount") and a.get("asset_value"):
-        a["ltv"] = round(100 * a["loan_amount"] / a["asset_value"], 1)
-    if a.get("loan_amount") and v.get("tenure_months") and v.get("monthly_income") and v.get("existing_emi") is not None:
+        behind = v.get("old_balance") or 0 if s["loan"] == "topup" else 0  # a top-up sits on top of the loan already there
+        a["ltv"] = round(100 * (a["loan_amount"] + behind) / a["asset_value"], 1)
+    if a.get("loan_amount"):
+        a["loan_lakh"] = round(a["loan_amount"] / 100_000, 2)
+        if v.get("work_cost"):
+            a["cost_pct"] = round(100 * a["loan_amount"] / v["work_cost"], 1)
+        if s["loan"] == "takeover" and v.get("old_balance"):
+            a["over_balance_pct"] = max(0, round(100 * a["loan_amount"] / v["old_balance"] - 100, 1))
+        if a.get("yearly_sales"):
+            a["turnover_pct"] = round(100 * a["loan_amount"] / a["yearly_sales"], 1)
+    if a.get("tenure_years"):
+        if "vehicle_age_years" in a:
+            a["asset_age_at_end"] = round(a["vehicle_age_years"] + a["tenure_years"], 1)
+        if v.get("age_years"):
+            a["age_at_maturity"] = round(v["age_years"] + a["tenure_years"], 1)
+    if a.get("loan_amount") and v.get("tenure_months") and v.get("monthly_income") and v.get("existing_emi") is not None and ("joint_income" not in loan_of(s).fields or v.get("joint_income") is not None):
         new = emi(a["loan_amount"], indicative_rate(a), v["tenure_months"])
-        a["foir"] = round(100 * (v["existing_emi"] + new) / v["monthly_income"], 1)
+        a["foir"] = round(100 * (v["existing_emi"] + new) / (v["monthly_income"] + (v.get("joint_income") or 0)), 1)
     return a
 
 
-def not_covered(policy: dict) -> list[str]:
+def subsidy_note(s: dict) -> str:
+    """A pointer for the officer, from the public PMAY-U 2.0 figures. It is not a check and changes nothing."""
+    v = values(s)
+    if s["loan"] != "affordable" or any(v.get(k) is None for k in ("monthly_income", "joint_income", "loan_amount", "asset_value", "owns_home")):
+        return ""
+    fits = 12 * (v["monthly_income"] + v["joint_income"]) <= 900_000 and v["loan_amount"] <= 2_500_000 and v["asset_value"] <= 3_500_000 and v["owns_home"] == "No"
+    return "This family may qualify for the PMAY home subsidy. Check the current scheme rules, the town and the carpet area." if fits else ""
+
+
+def not_covered(policy: dict, needs: tuple | list) -> list[str]:
     """The checks no real circular sets a limit for. Default and backup limits don't count: a missing rule is never a pass."""
     found = {k for p in policy["policies_against"] if not p.get("superseded") and not str(p.get("circular_id", "")).startswith(("DEFAULT/", "FALLBACK/")) for k in p.get("hard_caps") or {}}
-    return [label for cap, label in CAP_FIELD.items() if cap not in found]
+    return [CHECKS[cap][0] for cap in needs if cap not in found]
+
+
+def breaches(a: dict, caps: dict) -> list[dict]:
+    """Every limit this loan breaks: the engine's four, then the ones circulars state but the engine doesn't look at."""
+    out = [{"cap": v["cap"], "actual": v["actual"], "limit": v["limit"]} for v in violations(a, PolicyLimits.from_caps(caps))]
+    for cap, limit in caps.items():
+        if cap in CHECKS and cap not in ENGINE_CHECKS and a.get(CHECKS[cap][1]) is not None:
+            actual = a[CHECKS[cap][1]]
+            if actual > limit if cap.startswith("max_") else actual < limit:
+                out.append({"cap": cap, "actual": actual, "limit": limit})
+    return out
+
+
+def two_signatures(c: dict, s: dict, action: dict) -> bool:
+    """Outside policy, or not covered by a circular. Rejecting never needs a second person."""
+    if action["kind"] == "reject":
+        return False
+    res = c["result"]
+    extra = [b for b in breaches(res["attrs"], res["caps"]) if b["cap"] not in ENGINE_CHECKS]  # a smaller loan is no cure we can be sure of
+    return not action["allowed"] or bool(extra or not_covered(res["policy"], variant_of(s).needs))
 
 
 async def eligibility(s: dict) -> dict:
-    a = attributes(s)
-    m = get_app(APP)
-    policy = await get_bridge().evaluate(m, "Used commercial vehicle loan", a, "employee")
-    caps, issues = policy["hard_caps"], []
-    rules = policy["policies_against"]
-    for v in violations(a, PolicyLimits.from_caps(caps)):
-        cap = v["cap"]
-        src = next((p for p in rules if p.get("hard_caps", {}).get(cap) == v["limit"]), {})
-        issue = {"what": CAP_FIELD[cap], "actual": round(v["actual"], 1), "limit": v["limit"], "circular": src.get("circular_id", ""), "rule": src.get("rule", ""), "fix": ""}
-        if cap == "max_ltv" and a.get("asset_value"):
-            issue["fix"] = f"A loan of {inr(a['asset_value'] * v['limit'] / 100 // 1000 * 1000)} or less would pass."
+    a, loan, v = attributes(s), loan_of(s), variant_of(s)
+    m = get_app((v or next(iter(loan.variants.values()))).app)
+    if not v:  # new or used is not known yet: only the rules shared by both apply so far
+        m = m.model_copy(update={"sf_intel_domain": loan.domain})
+    policy = await bridge.get_bridge().evaluate(m, loan.label, a, "employee")
+    caps, issues, rules = policy["hard_caps"], [], policy["policies_against"]
+    for b in breaches(a, caps):
+        cap, (what, _, unit) = b["cap"], CHECKS[b["cap"]]
+        src = next((p for p in rules if p.get("hard_caps", {}).get(cap) == b["limit"]), {})
+        issue = {"what": what, "actual": round(b["actual"], 1), "limit": b["limit"], "unit": unit, "circular": src.get("circular_id", ""), "rule": src.get("rule", ""), "fix": ""}
+        worth = {"max_ltv": (a.get("asset_value") or 0) * b["limit"] / 100, "max_turnover_pct": (a.get("yearly_sales") or 0) * b["limit"] / 100, "max_loan_lakh": b["limit"] * 100_000, "max_cost_pct": (s["fields"].get("work_cost") or {}).get("value", 0) * b["limit"] / 100}.get(cap)
+        if cap == "max_ltv" and s["loan"] == "topup":
+            worth = max(0, worth - (a.get("old_balance") or 0))
+        if worth:
+            issue["fix"] = f"A loan of {inr(worth // 1000 * 1000)} or less would pass this check."
         issues.append(issue)
-    hard = [r["label"] for r in evaluate_criteria(m, a)["results"] if r["status"] == "FAIL"]
-    look = [r["label"] for r in evaluate_criteria(m, a)["results"] if r["status"] == "FLAG" and r["actual"] is not None and r["field"] not in ("ltv", "tenure_years")]
-    missing = [FIELDS[k][0] for k in REQUIRED if k not in s["fields"]] + ([] if s["bureau"] else ["Credit score"])
-    gaps = not_covered(policy)
+    results = evaluate_criteria(m, a)["results"]
+    hard = [r["label"] for r in results if r["status"] == "FAIL"]
+    look = [r["label"] for r in results if r["status"] == "FLAG" and r["actual"] is not None]
+    missing = [loan.label_of(k) for k in wanted(s) if k not in s["fields"]] + ([] if s["bureau"] else ["Credit score"])
+    gaps = not_covered(policy, v.needs) if v else []
     status = "blocked" if hard else "approval" if issues else "uncovered" if gaps else "incomplete" if missing else "pass"
-    return {"status": status, "issues": issues, "not_covered": gaps, "hard": hard, "look": look, "missing": missing, "ltv": a.get("ltv"), "foir": a.get("foir"),
+    return {"status": status, "issues": issues, "not_covered": gaps, "hard": hard, "look": look, "missing": missing, "ltv": a.get("ltv"), "foir": a.get("foir"), "turnover_pct": a.get("turnover_pct"), "subsidy": subsidy_note(s),
             "policy_source": "fallback" if policy.get("source") == "fallback" else "circulars",
-            "why": ONTOLOGY.explain(policy, a, (s["fields"].get("vehicle") or {}).get("value"))}  # explains only; status above never reads it
+            "why": ONTOLOGY.explain(policy, a, (s["fields"].get("vehicle") or {}).get("value"), v.product if v else next(iter(loan.variants.values())).product)}  # explains only; status above never reads it
 
 
 async def policy_map() -> dict:
-    m = get_app(APP)
-    found = [await get_bridge().evaluate(x, "Used commercial vehicle loan", {}, "employee") for x in (m, m.model_copy(update={"sf_intel_domain": "credit"}))]
+    apps = [get_app(v.app) for x in LOANS.values() for v in x.variants.values()]
+    apps.append(apps[0].model_copy(update={"sf_intel_domain": "credit"}))
+    found = await asyncio.gather(*(bridge.get_bridge().evaluate(m, "Loan", {}, "employee") for m in apps))
     return ONTOLOGY.map(found) | {"policy_source": "fallback" if any(p.get("source") == "fallback" for p in found) else "circulars"}
 
 
 async def view(s: dict) -> dict:
-    fields = [{"key": k, "label": FIELDS[k][0], "kind": FIELDS[k][1], **(s["fields"].get(k) or {"value": None, "state": "grey"})} for k in REQUIRED]
-    ask = ASK.get(s["asked"] or "", {})
-    return {"id": s["id"], "language": s["language"], "status": s["status"], "case_id": s["case_id"], "bureau": s["bureau"], "fields": fields, "vehicles": list(VEHICLES),
-            "next": {"key": s["asked"], "text": ask.get("en", ""), "say": ask.get(s["language"], "")}, "eligibility": await eligibility(s)}
+    loan = loan_of(s)
+    fields = [{"key": k, "label": loan.label_of(k), "kind": loan.spec(k)[1], "options": loan.options(k), **(s["fields"].get(k) or {"value": None, "state": "grey"})} for k in wanted(s)]
+    question = ask(loan.key, s["asked"])
+    return {"id": s["id"], "loan": loan.label, "language": s["language"], "status": s["status"], "case_id": s["case_id"], "bureau": s["bureau"], "fields": fields,
+            "next": {"key": s["asked"], "text": question.get("en", ""), "say": question.get(s["language"], "")}, "eligibility": await eligibility(s)}
 
 
 async def send(user: dict, s: dict) -> str:
-    unsure = [FIELDS[k][0] for k in REQUIRED if (s["fields"].get(k) or {}).get("state") != "green" or "heard" in s["fields"][k]]
+    unsure = [loan_of(s).label_of(k) for k in wanted(s) if (s["fields"].get(k) or {}).get("state") != "green" or "heard" in s["fields"][k]]
     if unsure:
         raise Problem("Confirm these first: " + ", ".join(unsure) + ".")
     if not s["bureau"]:
         raise Problem("Add the credit score first.")
     a = attributes(s)
-    c = sm.create_case(APP, "CHN001", a, a["applicant_name"], user_role="employee")
+    c = sm.create_case(variant_of(s).app, "CHN001", a, a["applicant_name"], user_role="employee")
     s["case_id"], s["status"] = c["case_id"], "sent"
     s.pop("spoken_name", None)
     store.save(s)
@@ -269,27 +340,26 @@ def stage(c: dict) -> str:
 
 def cases() -> list[dict]:
     out = []
-    for r in get_db().execute("SELECT case_id FROM kural_sessions WHERE case_id IS NOT NULL ORDER BY updated_at DESC LIMIT 200"):
+    for r in get_db().execute("SELECT case_id, json_extract(body, '$.loan') AS loan FROM kural_sessions WHERE case_id IS NOT NULL ORDER BY updated_at DESC LIMIT 200"):
         c = sm.get_case(r["case_id"], include_docs=False)
-        out.append({"case_id": c["case_id"], "name": c["applicant_name"], "amount": c["base_attrs"].get("loan_amount"), "stage": stage(c), "at": c["created_at"]})
+        out.append({"case_id": c["case_id"], "name": c["applicant_name"], "loan": LOANS[r["loan"] or "cv"].label, "amount": c["base_attrs"].get("loan_amount"), "stage": stage(c), "at": c["created_at"]})
     return out
 
 
 async def case_view(case_id: str) -> dict:
     c, s = _case(case_id)
     rl = (c["result"] or {}).get("rl") or {}
-    gaps = not_covered(c["result"]["policy"]) if rl else []
-    actions = [{"name": a["name"], "label": a.get("label") or a["name"].replace("_", " ").capitalize(), "kind": a["kind"], "outside_policy": not a["allowed"] or bool(gaps and a["kind"] != "reject")}
+    actions = [{"name": a["name"], "label": a.get("label") or a["name"].replace("_", " ").capitalize(), "kind": a["kind"], "outside_policy": two_signatures(c, s, a)}
                for a in rl.get("actions", []) if a["kind"] != "escalate"]
     rec = rl.get("recommended") or {}
     out = {"case_id": case_id, "name": c["applicant_name"], "stage": stage(c), "version": c["version"], "session": await view(s), "actions": actions,
            "suggested": None if rec.get("kind") == "escalate" else rec.get("name"), "suggest_senior": rec.get("kind") == "escalate",
            "similar": [{"action": p["action"].replace("_", " ").lower(), "similarity": p["similarity"], "outcome": p.get("outcome_summary", "")} for p in ((c["result"] or {}).get("precedents") or [])[:3]],
-           "first_signature": c["stage_meta"].get("first_signature"), "terms_heard": c["stage_meta"].get("terms_heard"), "papers": papers.check(c["stage_meta"].get("papers"), s),
+           "first_signature": c["stage_meta"].get("first_signature"), "terms_heard": c["stage_meta"].get("terms_heard"), "papers": papers.check(c["stage_meta"].get("papers"), s) | {"shape": papers.shape(s)},
            "history": [{"at": e["ts"], "who": e["actor"], "what": e["event_type"].replace("_", " ").capitalize()} for e in ledger.entries(case_id, 60)]}
     if c["committed"]:
         d = c["committed"]["downstream"]
-        out |= {"sanction": d["sanction_letter_summary"], "checklist": d["pre_disbursement_checklist"], "decided_by": c["committed"]["reviewer"], "reason": c["committed"]["reason_text"], "release_ref": d.get("disbursement_ref")}
+        out |= {"sanction": d["sanction_letter_summary"], "checklist": checklist(c, s), "decided_by": c["committed"]["reviewer"], "reason": c["committed"]["reason_text"], "release_ref": d.get("disbursement_ref")}
         if d["pre_disbursement_checklist"]:
             out["terms"] = terms(c, s)
     return out
@@ -308,7 +378,7 @@ def decide(user: dict, case_id: str, action: str, version: int, reason: str) -> 
     if version != c["version"]:
         raise Problem("This case changed while you were looking at it. Reload and check it again.")
     first, reason = c["stage_meta"].get("first_signature"), " ".join(reason.split())[:400]
-    outside = not chosen["allowed"] or bool(chosen["kind"] != "reject" and not_covered(c["result"]["policy"]))  # no circular: two people sign
+    outside = two_signatures(c, s, chosen)
     if not first and user["role"] != "credit":
         raise Problem("The credit manager decides first.", 403)
     if first and user["role"] != "senior":
@@ -325,12 +395,17 @@ def decide(user: dict, case_id: str, action: str, version: int, reason: str) -> 
     if action == rl["recommended"]["name"] and not first:
         sm.approve(case_id, version, user["id"])
         return
-    m = get_app(APP)
+    m = get_app(c["app_code"])
     tokens = sm.decision_tokens(m, c["result"]["attrs"], {"name": action, "kind": chosen["kind"]}, c["result"]["caps"], c["result"]["policy"], reason)
     sm.override(case_id, version, user["id"], action, sm.fill_form(m, c["result"]["attrs"], tokens), tags, reason)
 
 
 # ---------------------------------------------------------------- after approval
+def checklist(c: dict, s: dict) -> list[dict]:
+    """The engine keeps the ticks; the words come from the loan, because a home has no RC."""
+    return [i | {"label": label} for i, label in zip(c["committed"]["downstream"]["pre_disbursement_checklist"], loan_of(s).checklist, strict=True)] if c["committed"]["downstream"]["pre_disbursement_checklist"] else []
+
+
 def terms(c: dict, s: dict) -> dict:
     letter = c["committed"]["downstream"]["sanction_letter_summary"]
     amount, rate, months = letter["sanctioned_amount"], letter["rate_pct"], letter["tenure_months"]
@@ -353,7 +428,7 @@ def save_papers(user: dict, case_id: str, data: dict) -> dict:
     c, s = _case(case_id)
     if stage(c) not in ("terms", "final"):
         raise Problem("Papers are checked after approval and before the money is released.")
-    data = papers.tidy(data)
+    data = papers.tidy(data, s)
     result = papers.check(data, s)
     sm.set_meta(case_id, {"papers": data})
     ledger.append(case_id, "PAPERS_CHECKED", {"passed": result["passed"], "problems": [p["what"] for p in result["checks"] if not p["ok"]]}, actor=user["id"])
@@ -376,7 +451,7 @@ def release(user: dict, case_id: str) -> None:
         raise Problem("Someone who sent or approved this loan can't also release it.", 403)
     if not papers.check(c["stage_meta"].get("papers"), s)["passed"]:
         raise Problem("The papers don't match yet, so the money can't be released.")
-    left = [i["label"] for i in c["committed"]["downstream"]["pre_disbursement_checklist"] if not i["done"]]
+    left = [i["label"] for i in checklist(c, s) if not i["done"]]
     if left:
         raise Problem("Still to finish: " + ", ".join(left) + ".")
     sm.complete_downstream(case_id, actor=user["id"])
@@ -385,7 +460,6 @@ def release(user: dict, case_id: str) -> None:
 # ---------------------------------------------------------------- the plug-in
 async def plugin_fields(case_id: str) -> list[dict]:
     c, s = _case(case_id)
-    v = {k: f["value"] for k, f in s["fields"].items()}
-    a = attributes(s)
-    rows = [(FIELDS[k][0], k, v.get(k)) for k in REQUIRED] + [("Credit score", "credit_score", s["bureau"]["score"]), ("Loan to value %", "ltv", a.get("ltv")), ("Case number", "case_id", case_id)]
+    v, a, loan = values(s), attributes(s), loan_of(s)
+    rows = [("Loan", "loan", loan.label)] + [(loan.label_of(k), k, v.get(k)) for k in wanted(s)] + [("Credit score", "credit_score", s["bureau"]["score"]), ("Loan to value %", "ltv", a.get("ltv")), ("Case number", "case_id", case_id)]
     return [{"label": label, "key": k, "value": "" if value is None else str(value)} for label, k, value in rows]

@@ -409,7 +409,7 @@ async def policy_evaluate(
     to labelled defaults so callers always get the same schema."""
     identity = get_identity(request)
     redis_client = request.app.state.redis
-    await enforce_rate_limit(redis_client, f"policy:{identity.ip}", limit_per_min=120)
+    await enforce_rate_limit(redis_client, f"policy:{identity.ip}", limit_per_min=3000)  # one conversation makes about 40 checks, and every officer comes through Saarathi
 
     if len(payload.attributes) > 50 or len(json.dumps(payload.attributes, default=str)) > 4000:
         raise HTTPException(status_code=400, detail="attributes is too large (max 50 keys / 4,000 characters)")

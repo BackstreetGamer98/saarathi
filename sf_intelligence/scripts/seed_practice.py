@@ -34,14 +34,14 @@ async def main() -> None:
     added = 0
     for domain, cfg in DOMAINS.items():
         for c in PACK.get(domain, []):
-            text, tier = f"{c['title']}\n{c['text']}", c.get("tier", "general")
-            sha = hashlib.sha256(json.dumps([c["id"], text, tier]).encode()).hexdigest()
+            text, tier, dept = f"{c['title']}\n{c['text']}", c.get("tier", "general"), cfg["departments"][0]
+            sha = hashlib.sha256(json.dumps([c["id"], text, tier, dept]).encode()).hexdigest()
             if await pg.fetchval("SELECT 1 FROM document_registry WHERE file_sha256 = $1 AND ingest_status = 'INDEXED'", sha):
                 continue
             if await pg.fetchval("SELECT 1 FROM document_registry WHERE circular_number = $1 AND policy_status = 'SUPERSEDED'", c["id"]):
                 continue
             dense, (idx, val) = await get_dense_embedding(text), compute_sparse_bm25_vector(text)
-            doc, dept = str(uuid.uuid5(uuid.NAMESPACE_URL, "kural-practice:" + c["id"])), cfg["departments"][0]
+            doc = str(uuid.uuid5(uuid.NAMESPACE_URL, "kural-practice:" + c["id"]))
             await qd.upsert(coll, wait=True, points=[models.PointStruct(id=doc, vector={"dense": dense, "bm25": models.SparseVector(indices=idx, values=val)}, payload={
                 "doc_id": doc, "chunk_index": 0, "circular_number": c["id"], "department": dept, "access_tier": tier, "policy_status": "ACTIVE", "source": "document", "text": text})])
             async with pg.transaction():

@@ -11,11 +11,12 @@ import httpx
 
 import engine.policy_bridge as bridge
 from config.settings import ROOT, settings
+from policy_brain.local import DOMAINS
 from workflow import ledger
 
 KEYS = ROOT / "data" / "sf_intelligence.env"
 NAMES = ("KURAL_SFI_KEY", "KURAL_SFI_ADMIN", "KURAL_SFI_MANAGER", "KURAL_SFI_LITELLM")
-AREAS = ["Commercial Vehicles", "Home Loans", "LAP", "e-NACH Mandates", "KYC/AML", "Credit Appraisal", "Collections", "Operations"]
+AREAS = [v["area"] for v in DOMAINS.values()] + ["Operations"]
 READS_MANAGER = ("credit", "senior", "expert")
 OFF = "The policy service is not running. Open Docker Desktop, then start Saarathi again."
 

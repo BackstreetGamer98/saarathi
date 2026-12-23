@@ -1,9 +1,10 @@
 import pytest
 
 from kural.extract import clean, extract
-from kural.languages import SAMPLES
+from kural.languages import EXAMPLE, LANGS, SAMPLES, ask, sample
+from kural.loans import LOANS
 
-EXPECT = {"vehicle": "Tipper", "vehicle_year": 2021, "asset_value": 1850000, "loan_amount": 1400000, "tenure_months": 48, "monthly_income": 120000, "existing_emi": 18000, "experience_years": 8}
+EXPECT = {"vehicle": "Tipper", "condition": "Used", "vehicle_year": 2021, "asset_value": 1850000, "loan_amount": 1400000, "tenure_months": 48, "monthly_income": 120000, "existing_emi": 18000, "experience_years": 8}
 
 
 @pytest.mark.parametrize("lang", ["en", "ta", "te", "hi"])
@@ -54,3 +55,44 @@ def test_typed_values_are_checked():
     for key, bad in [("loan_amount", "abc"), ("loan_amount", "-5"), ("vehicle", "Rocket"), ("applicant_name", " ")]:
         with pytest.raises(ValueError):
             clean(key, bad)
+
+
+@pytest.mark.parametrize("lang", list(LANGS))
+@pytest.mark.parametrize("loan", [k for k in LOANS if k != "cv"])
+def test_every_loan_is_understood_in_every_language(loan, lang):
+    x, got = LOANS[loan], {}
+    for line in sample(loan, lang):
+        asked = next((k for k in x.asks(got) if k not in got), None)
+        for f in extract(line, asked, x, set(got)):
+            got[f.key] = f.value
+    assert len(got.pop("applicant_name").split()) == 2 and got == EXAMPLE[loan]
+
+
+@pytest.mark.parametrize("loan", list(LOANS))
+def test_every_question_exists_in_every_language(loan):
+    for key in LOANS[loan].fields:
+        assert set(ask(loan, key)) == set(LANGS) and all(ask(loan, key).values()), key
+
+
+@pytest.mark.parametrize("text,asked,loan,want", [
+    ("I am 35 years old", None, "home", {"age_years": 35}),
+    ("I am a farmer", None, "tractor", {}),
+    ("naaku 5 ekaralu undi", "land_acres", "tractor", {"land_acres": 5}),
+    ("yes", "owns_home", "affordable", {"owns_home": "Yes"}),
+    ("yes", "loan_amount", "affordable", {}),
+    ("turnover 2 crore", None, "wc", {"yearly_sales": 20000000}),
+    ("the price is 60 lakh and I am 40 years old", None, "car", {"asset_value": 6000000}),  # a car loan doesn't ask for age
+    ("I want a new tractor", None, "car", {"condition": "New"}),  # not something a car loan can be for
+])
+def test_only_what_this_loan_asks(text, asked, loan, want):
+    assert {f.key: f.value for f in extract(text, asked, LOANS[loan])} == want
+
+
+def test_a_choice_on_the_form_is_not_replaced_by_a_passing_word():
+    assert extract("my brother has a house there", None, LOANS["home"], {"property_kind"}) == []
+
+
+def test_family_income_is_kept_apart():
+    got = {f.key: f.value for f in extract("I earn 60 thousand, my wife earns 25 thousand", None, LOANS["home"])}
+    assert got == {"monthly_income": 60000, "joint_income": 25000}
+    assert {f.key: f.value for f in extract("the property is worth 50 lakh, the work will cost 8 lakh", None, LOANS["improve"])} == {"asset_value": 5000000, "work_cost": 800000}

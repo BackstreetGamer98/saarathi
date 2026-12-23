@@ -1,4 +1,4 @@
-"""Rule classifier copied unchanged from SF Intelligence (core/policy_bridge.py, core/rag_engine.py): the parts that need no database."""
+"""Rule classifier copied from SF Intelligence, and kept the same as it (core/policy_bridge.py, core/rag_engine.py): the parts that need no database."""
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -57,7 +57,13 @@ _CAPS: List[Tuple[str, "re.Pattern"]] = [(k, re.compile(rx, re.IGNORECASE)) for 
     ("min_independent_references", rf"at least\s+{_N}\s+independent contacts"),
     ("min_business_continuity_years", rf"at least\s+{_N}\s+years of business continuity"),
     ("max_str_filing_days", rf"fiu-ind within\s+{_N}\s+days"),
-    ("max_cash_txn_lakh", rf"above rs\.?\s?{_N}\s+lakh"),
+    ("max_cash_txn_lakh", rf"cash[^.]{{0,40}}?above rs\.?\s?{_N}\s+lakh"),
+    # Added for Saarathi
+    ("max_asset_age_at_end", rf"age of the (?:vehicle|car|tractor|machine)[^.]{{0,60}}?exceed\s+{_N}\s+years"),
+    ("max_cost_pct", rf"exceed\s+{_N}\s?% of the cost of the work"),
+    ("min_months_repaid", rf"at least\s+{_N}\s+months of regular repayment"),
+    ("max_loan_lakh", rf"loan amount[^.]{{0,40}}?exceed\s+rs\.?\s?{_N}\s+lakh"),
+    ("max_turnover_pct", rf"exceed\s+{_N}\s?% of (?:the )?(?:yearly sales|annual turnover|turnover)"),
 ]]
 _LAP_SPLIT = [("max_ltv_residential", re.compile(rf"residential[^.]{{0,40}}?\bis\s+{_N}\s?%", re.IGNORECASE)),
               ("max_ltv_commercial", re.compile(rf"commercial[^.]{{0,40}}?\bis\s+{_N}\s?%", re.IGNORECASE))]

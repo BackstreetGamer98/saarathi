@@ -4,8 +4,10 @@ No LLM is involved. Retrieval reuses the chat hybrid retriever (`hybrid_retrieve
 filter, then retrieved rule sentences are classified by fixed patterns, so the same input always gives the same
 output. Nothing here writes to Qdrant, Postgres or the embedding cache."""
 import asyncio
+import json
 import re
 import time
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import asyncpg
@@ -23,17 +25,14 @@ MAX_VARIANTS = 3
 # Domains. The corpus has no `domain` payload field, so a domain resolves to a set of circulars via the
 # document registry (file-name prefix of seeded circulars, or the department label of uploaded/taught ones).
 # ---------------------------------------------------------------------------------------------
+_AREAS = json.loads((Path(__file__).parent.parent / "domains.json").read_text(encoding="utf-8"))
 DOMAINS: Dict[str, Dict[str, Any]] = {
-    "commercial_vehicle": {"label": "Commercial Vehicle", "prefixes": ["commercial\\_vehicle\\_%"], "departments": ["Commercial Vehicles"]},
-    "home_loan": {"label": "Home Loans", "prefixes": ["home\\_loans\\_%"], "departments": ["Home Loans"]},
-    "lap": {"label": "Loan Against Property", "prefixes": ["lap\\_%"], "departments": ["LAP"]},
-    "enach": {"label": "e-NACH Mandates", "prefixes": ["enach\\_%"], "departments": ["e-NACH Mandates"]},
-    "kyc_aml": {"label": "KYC AML", "prefixes": ["kyc\\_aml\\_%"], "departments": ["KYC/AML", "Compliance"]},
-    "credit": {"label": "Credit Appraisal", "prefixes": ["credit\\_appraisal\\_%"], "departments": ["Credit Appraisal", "Credit"]},
-    "collections": {"label": "Collections", "prefixes": ["collections\\_%"], "departments": ["Collections"]},
+    k: {"label": v["label"], "prefixes": [v["prefix"].replace("_", "\\_") + "%"] if "prefix" in v else [],
+        "departments": [v["area"], *v.get("old_areas", []), *(_AREAS[x]["area"] for x in v.get("also", []))]}
+    for k, v in _AREAS.items() if k != "note"
 }
 _ALIASES = {
-    "commercial_vehicle": ["commercial_vehicle", "commercial_vehicles", "cv", "used_commercial_vehicle"],
+    "commercial_vehicle": ["commercial_vehicles", "cv"],
     "home_loan": ["home_loan", "home_loans", "homeloan", "home", "housing", "housing_loan", "hl", "retail_lending"],
     "lap": ["lap", "loan_against_property", "property_loan", "mortgage"],
     "enach": ["enach", "e_nach", "nach", "mandate", "mandates", "e_nach_mandates", "ecs"],
@@ -46,6 +45,8 @@ _ALIASES = {
 def resolve_domain(domain: str) -> Optional[str]:
     """Map a free-form domain string to a known domain key, or None for an unknown/synthetic domain."""
     norm = re.sub(r"[^a-z0-9]+", "_", domain.strip().lower()).strip("_")
+    if norm in DOMAINS:
+        return norm
     for key, names in _ALIASES.items():
         if norm in names or norm == key:
             return key
@@ -85,7 +86,8 @@ async def circulars_for_domain(pg: asyncpg.Pool, key: str) -> List[str]:
 # ---------------------------------------------------------------------------------------------
 _ATTR_TERMS = {
     "ltv": "LTV loan-to-value ratio", "foir": "FOIR fixed obligation to income ratio", "dscr": "DSCR debt service coverage ratio",
-    "cibil": "credit bureau score", "cibil_score": "credit bureau score", "dpd_24m_max": "days past due", "experience_years": "operators years in the business",
+    "cibil": "credit bureau score", "cibil_score": "credit bureau score", "dpd_24m_max": "days past due", "experience_years": "operators years in the business continuity", "age_at_maturity": "age at maturity",
+    "asset_age_at_end": "age at the end of the loan", "loan_lakh": "loan amount lakh", "turnover_pct": "yearly sales turnover", "cost_pct": "cost of the work", "months_paid": "months of regular repayment",
     "credit_score": "credit bureau score", "bureau_score": "credit bureau score", "score": "credit bureau score",
     "tenure": "tenure years", "tenure_years": "tenure years", "age": "age at maturity", "dpd": "days past due overdue",
     "income": "net monthly income salaried", "employment": "salaried self-employed applicants", "loan_amount": "loan amount lakh",
@@ -143,7 +145,13 @@ _CAPS: List[Tuple[str, "re.Pattern"]] = [(k, re.compile(rx, re.IGNORECASE)) for 
     ("min_independent_references", rf"at least\s+{_N}\s+independent contacts"),
     ("min_business_continuity_years", rf"at least\s+{_N}\s+years of business continuity"),
     ("max_str_filing_days", rf"fiu-ind within\s+{_N}\s+days"),
-    ("max_cash_txn_lakh", rf"above rs\.?\s?{_N}\s+lakh"),
+    ("max_cash_txn_lakh", rf"cash[^.]{{0,40}}?above rs\.?\s?{_N}\s+lakh"),
+    # Added for Saarathi
+    ("max_asset_age_at_end", rf"age of the (?:vehicle|car|tractor|machine)[^.]{{0,60}}?exceed\s+{_N}\s+years"),
+    ("max_cost_pct", rf"exceed\s+{_N}\s?% of the cost of the work"),
+    ("min_months_repaid", rf"at least\s+{_N}\s+months of regular repayment"),
+    ("max_loan_lakh", rf"loan amount[^.]{{0,40}}?exceed\s+rs\.?\s?{_N}\s+lakh"),
+    ("max_turnover_pct", rf"exceed\s+{_N}\s?% of (?:the )?(?:yearly sales|annual turnover|turnover)"),
 ]]
 _LAP_SPLIT = [("max_ltv_residential", re.compile(rf"residential[^.]{{0,40}}?\bis\s+{_N}\s?%", re.IGNORECASE)),
               ("max_ltv_commercial", re.compile(rf"commercial[^.]{{0,40}}?\bis\s+{_N}\s?%", re.IGNORECASE))]
@@ -316,6 +324,7 @@ _FALLBACK: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
 
 def fallback_rules(domain: str) -> Tuple[List[Dict], List[Dict]]:
     fam = domain_family(domain)
+    fam = fam if fam in _FALLBACK else "generic"
     data = _FALLBACK[fam]
     tag = fam.upper()
     pol_for = [{"circular_id": f"DEFAULT/{tag}/F{i}", "title": f"Default {DOMAINS.get(fam, {}).get('label', 'lending')} guidance",
@@ -378,7 +387,7 @@ async def evaluate_policy(
             # on its own and none is crowded out. All use the same shared hybrid retriever and RBAC tier filter.
             queries = [(f"{core_query} {applicant_summary} policy rule limit cap approval permitted eligible", 12)]
             # The limits every loan is checked against are always searched, whatever was sent and in whatever order.
-            for k in dict.fromkeys(["ltv", "foir", "credit_score", "tenure_years", *list(attributes)[:6]]):
+            for k in dict.fromkeys(["ltv", "foir", "credit_score", "tenure_years", "asset_age_at_end", "age_at_maturity", "loan_lakh", "turnover_pct", "cost_pct", "months_paid", *list(attributes)[:6]]):
                 norm = re.sub(r"[^a-z0-9]+", "_", str(k).lower()).strip("_")
                 queries.append((f"{label} {_ATTR_TERMS.get(norm, norm.replace('_', ' '))} maximum minimum limit", 8))
 

@@ -1,15 +1,288 @@
 {
  "note": "MADE-UP circulars for demos. None of this is Sundaram policy.",
- "commercial_vehicle": [
+ "home_loan": [
   {
-   "id": "PRACTICE/CV/2026/01",
-   "title": "Used commercial vehicle loan to value",
-   "text": "The maximum loan-to-value (LTV) ratio for used commercial vehicles is 75% of the valuation. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
+   "id": "PRACTICE/HL/2026/02",
+   "title": "Home loan period",
+   "text": "Home loan tenure must not exceed 25 years, and the borrower's age at maturity must not exceed 65 years."
   },
+  {
+   "id": "PRACTICE/HL/2026/03",
+   "title": "Home loan repayment capacity",
+   "text": "The FOIR for home loans must not exceed 50% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/HL/2026/04",
+   "title": "Home loan credit score",
+   "text": "The minimum credit bureau score for home loans is 725."
+  },
+  {
+   "id": "PRACTICE/HL/2026/05",
+   "title": "Home loan fees",
+   "text": "The processing fee for home loans is 0.5% of the sanctioned amount plus GST. Pre-closure of floating-rate home loans taken by individuals attracts no pre-payment charge."
+  },
+  {
+   "id": "PRACTICE/HL/2026/06",
+   "title": "Building a home",
+   "text": "Money for building a home is released in stages, and each stage is permitted only after a technical valuer certifies the work."
+  },
+  {
+   "id": "PRACTICE/HL/2026/07",
+   "title": "Co-applicants",
+   "text": "The income of a spouse, parent or adult child who joins the loan may be added, and is permitted only with their own income papers."
+  },
+  {
+   "id": "PRACTICE/HL/2026/08",
+   "title": "Encumbrance certificate",
+   "text": "An encumbrance certificate covering at least 13 years is mandatory for every home loan."
+  }
+ ],
+ "home_loan_small": [
+  {
+   "id": "PRACTICE/HL/2026/01",
+   "title": "Home loan to value, up to 30 lakh",
+   "text": "The maximum loan-to-value (LTV) ratio for home loans up to Rs. 30 lakh is 90% of the property value. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  }
+ ],
+ "home_loan_middle": [
+  {
+   "id": "PRACTICE/HL/2026/09",
+   "title": "Home loan to value, above 30 lakh and up to 75 lakh",
+   "text": "The maximum loan-to-value (LTV) ratio for home loans above Rs. 30 lakh and up to Rs. 75 lakh is 80% of the property value. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  }
+ ],
+ "home_loan_large": [
+  {
+   "id": "PRACTICE/HL/2026/10",
+   "title": "Home loan to value, above 75 lakh",
+   "text": "The maximum loan-to-value (LTV) ratio for home loans above Rs. 75 lakh is 75% of the property value. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  }
+ ],
+ "affordable_housing": [
+  {
+   "id": "PRACTICE/AH/2026/01",
+   "title": "Affordable housing loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for affordable housing loans is 85% of the property price. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/AH/2026/02",
+   "title": "Affordable housing loan amount",
+   "text": "The loan amount must not exceed Rs. 25 lakh for affordable housing."
+  },
+  {
+   "id": "PRACTICE/AH/2026/03",
+   "title": "Affordable housing loan period",
+   "text": "The loan tenure must not exceed 25 years for affordable housing loans. The borrower's age at maturity must not exceed 65 years for affordable housing loans."
+  },
+  {
+   "id": "PRACTICE/AH/2026/04",
+   "title": "Affordable housing repayment capacity",
+   "text": "The FOIR for affordable housing loans must not exceed 50% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/AH/2026/05",
+   "title": "Affordable housing credit score",
+   "text": "The minimum credit bureau score for affordable housing loans is 675."
+  },
+  {
+   "id": "PRACTICE/AH/2026/06",
+   "title": "Only home",
+   "text": "Affordable housing loans are permitted only if the family owns no other home."
+  }
+ ],
+ "plot_loan": [
+  {
+   "id": "PRACTICE/PLOT/2026/01",
+   "title": "Plot loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for plot loans is 70% of the plot value. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/PLOT/2026/02",
+   "title": "Plot loan period",
+   "text": "The loan tenure must not exceed 15 years for plot loans. The borrower's age at maturity must not exceed 65 years for plot loans."
+  },
+  {
+   "id": "PRACTICE/PLOT/2026/03",
+   "title": "Plot loan repayment capacity",
+   "text": "The FOIR for plot loans must not exceed 50% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/PLOT/2026/04",
+   "title": "Plot loan credit score",
+   "text": "The minimum credit bureau score for plot loans is 725."
+  },
+  {
+   "id": "PRACTICE/PLOT/2026/05",
+   "title": "Approved layouts",
+   "text": "Plot loans are permitted only for plots in an approved layout."
+  }
+ ],
+ "home_improvement": [
+  {
+   "id": "PRACTICE/HI/2026/01",
+   "title": "Home improvement loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for home improvement loans is 70% of the property value. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/HI/2026/02",
+   "title": "Home improvement loan period",
+   "text": "The loan tenure must not exceed 15 years for home improvement loans. The borrower's age at maturity must not exceed 65 years for home improvement loans."
+  },
+  {
+   "id": "PRACTICE/HI/2026/03",
+   "title": "Home improvement loan repayment capacity",
+   "text": "The FOIR for home improvement loans must not exceed 50% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/HI/2026/04",
+   "title": "Home improvement loan credit score",
+   "text": "The minimum credit bureau score for home improvement loans is 700."
+  },
+  {
+   "id": "PRACTICE/HI/2026/05",
+   "title": "Home improvement loan against the cost of the work",
+   "text": "A home improvement loan must not exceed 85% of the cost of the work. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/HI/2026/06",
+   "title": "What home improvement loans cover",
+   "text": "Home improvement loans are allowed only for the building and fixed fittings, and loose furniture is not covered."
+  }
+ ],
+ "home_extension": [
+  {
+   "id": "PRACTICE/HE/2026/01",
+   "title": "Home extension loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for home extension loans is 70% of the property value. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/HE/2026/02",
+   "title": "Home extension loan period",
+   "text": "The loan tenure must not exceed 20 years for home extension loans. The borrower's age at maturity must not exceed 65 years for home extension loans."
+  },
+  {
+   "id": "PRACTICE/HE/2026/03",
+   "title": "Home extension loan repayment capacity",
+   "text": "The FOIR for home extension loans must not exceed 50% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/HE/2026/04",
+   "title": "Home extension loan credit score",
+   "text": "The minimum credit bureau score for home extension loans is 700."
+  },
+  {
+   "id": "PRACTICE/HE/2026/05",
+   "title": "Home extension loan against the cost of the work",
+   "text": "A home extension loan must not exceed 85% of the cost of the work. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/HE/2026/06",
+   "title": "Plan for home extensions",
+   "text": "An approved plan for the added space is mandatory for home extension loans."
+  }
+ ],
+ "top_up": [
+  {
+   "id": "PRACTICE/TU/2026/01",
+   "title": "Top-up loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for top-up loans is 70% of the property value, counting the balance of the home loan. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/TU/2026/02",
+   "title": "Top-up loan period",
+   "text": "The loan tenure must not exceed 15 years for top-up loans. The borrower's age at maturity must not exceed 65 years for top-up loans."
+  },
+  {
+   "id": "PRACTICE/TU/2026/03",
+   "title": "Top-up loan repayment capacity",
+   "text": "The FOIR for top-up loans must not exceed 50% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/TU/2026/04",
+   "title": "Top-up loan credit score",
+   "text": "The minimum credit bureau score for top-up loans is 725."
+  },
+  {
+   "id": "PRACTICE/TU/2026/05",
+   "title": "When a top-up is allowed",
+   "text": "Top-up loans are permitted only after 12 months of regular repayment on the home loan."
+  }
+ ],
+ "balance_transfer": [
+  {
+   "id": "PRACTICE/BT/2026/01",
+   "title": "Balance transfer loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for balance transfer loans is 80% of the property value. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/BT/2026/02",
+   "title": "Balance transfer loan period",
+   "text": "The loan tenure must not exceed 25 years for balance transfer loans. The borrower's age at maturity must not exceed 65 years for balance transfer loans."
+  },
+  {
+   "id": "PRACTICE/BT/2026/03",
+   "title": "Balance transfer loan repayment capacity",
+   "text": "The FOIR for balance transfer loans must not exceed 50% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/BT/2026/04",
+   "title": "Balance transfer loan credit score",
+   "text": "The minimum credit bureau score for balance transfer loans is 725."
+  },
+  {
+   "id": "PRACTICE/BT/2026/05",
+   "title": "Repayment record for balance transfers",
+   "text": "Balance transfer loans need at least 12 months of regular repayment with the present lender."
+  }
+ ],
+ "lap": [
+  {
+   "id": "PRACTICE/LAP/2026/02",
+   "title": "Loan against property period",
+   "text": "The loan tenure must not exceed 12 years for loans against property. The borrower's age at maturity must not exceed 65 years for loans against property."
+  },
+  {
+   "id": "PRACTICE/LAP/2026/03",
+   "title": "Use of the money",
+   "text": "Loan proceeds must not be used for speculative activity or capital market investment."
+  },
+  {
+   "id": "PRACTICE/LAP/2026/04",
+   "title": "Title and mortgage",
+   "text": "A legal search report covering at least 30 years of title history is mandatory before sanction."
+  },
+  {
+   "id": "PRACTICE/LAP/2026/05",
+   "title": "Loan against property capacity and score",
+   "text": "The FOIR for loan against property must not exceed 50% of net monthly income. The minimum credit bureau score for loan against property is 725."
+  }
+ ],
+ "lap_residential": [
+  {
+   "id": "PRACTICE/LAP/2026/01",
+   "title": "Loan to value for residential property",
+   "text": "The maximum loan-to-value (LTV) ratio for loans against residential property is 60% of the market value. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
+  }
+ ],
+ "lap_commercial": [
+  {
+   "id": "PRACTICE/LAP/2026/06",
+   "title": "Loan to value for commercial property",
+   "text": "The maximum loan-to-value (LTV) ratio for loans against commercial property is 50% of the market value. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
+  }
+ ],
+ "commercial_vehicle": [
   {
    "id": "PRACTICE/CV/2026/02",
    "title": "Repayment capacity of vehicle operators",
    "text": "The FOIR for commercial vehicle operators must not exceed 55% of net monthly income."
+  }
+ ],
+ "commercial_vehicle_used": [
+  {
+   "id": "PRACTICE/CV/2026/01",
+   "title": "Used commercial vehicle loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for used commercial vehicles is 75% of the valuation. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
   },
   {
    "id": "PRACTICE/CV/2026/03",
@@ -30,60 +303,220 @@
    "id": "PRACTICE/CV/2026/06",
    "title": "Commercial vehicle fees",
    "text": "The processing fee for used commercial vehicle loans is 1% of the sanctioned amount plus GST. Closing the loan early attracts a charge of 3% of the balance."
+  },
+  {
+   "id": "PRACTICE/CV/2026/07",
+   "title": "Age of used commercial vehicles",
+   "text": "The age of the vehicle at the end of the loan must not exceed 12 years for used commercial vehicles."
   }
  ],
- "home_loan": [
+ "commercial_vehicle_new": [
   {
-   "id": "PRACTICE/HL/2026/01",
-   "title": "Home loan to value",
-   "text": "The maximum loan-to-value (LTV) ratio for home loans is 80% of the property value. A higher amount needs approval from the Regional Credit Manager (RCM)."
+   "id": "PRACTICE/CV/2026/08",
+   "title": "New commercial vehicle loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for new commercial vehicles is 85% of the price. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
   },
   {
-   "id": "PRACTICE/HL/2026/02",
-   "title": "Home loan period",
-   "text": "Home loan tenure must not exceed 25 years, and the borrower's age at maturity must not exceed 65 years."
+   "id": "PRACTICE/CV/2026/09",
+   "title": "New commercial vehicle loan period",
+   "text": "The loan tenure must not exceed 6 years for new commercial vehicles."
   },
   {
-   "id": "PRACTICE/HL/2026/03",
-   "title": "Home loan repayment capacity",
-   "text": "The FOIR for home loans must not exceed 50% of net monthly income."
-  },
-  {
-   "id": "PRACTICE/HL/2026/04",
-   "title": "Home loan credit score",
-   "text": "The minimum credit bureau score for home loans is 725."
-  },
-  {
-   "id": "PRACTICE/HL/2026/05",
-   "title": "Home loan fees",
-   "text": "The processing fee for home loans is 0.5% of the sanctioned amount plus GST. Pre-closure of floating-rate home loans taken by individuals attracts no pre-payment charge."
+   "id": "PRACTICE/CV/2026/10",
+   "title": "New commercial vehicle credit score",
+   "text": "The minimum credit bureau score for new commercial vehicle loans is 700."
   }
  ],
- "lap": [
+ "car": [
   {
-   "id": "PRACTICE/LAP/2026/01",
-   "title": "Loan against property to value",
-   "text": "The maximum LTV for loan against property on residential property is 60% and on commercial property is 50% of the market value. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
+   "id": "PRACTICE/CAR/2026/01",
+   "title": "Car loan repayment capacity",
+   "text": "The FOIR for car loans must not exceed 50% of net monthly income."
   },
   {
-   "id": "PRACTICE/LAP/2026/02",
-   "title": "Loan against property period",
-   "text": "Loan against property tenure must not exceed 12 years."
+   "id": "PRACTICE/CAR/2026/02",
+   "title": "Car loan credit score",
+   "text": "The minimum credit bureau score for car loans is 700."
   },
   {
-   "id": "PRACTICE/LAP/2026/03",
-   "title": "Use of the money",
-   "text": "Loan proceeds must not be used for speculative activity or capital market investment."
+   "id": "PRACTICE/CAR/2026/03",
+   "title": "Car loan fees",
+   "text": "The processing fee for car loans is 1% of the sanctioned amount plus GST. Closing a car loan early attracts a charge of 3% of the balance."
+  }
+ ],
+ "car_used": [
+  {
+   "id": "PRACTICE/CAR/2026/04",
+   "title": "Used car loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for used cars is 75% of the price. A higher amount needs approval from the Regional Credit Manager (RCM)."
   },
   {
-   "id": "PRACTICE/LAP/2026/04",
-   "title": "Title and mortgage",
-   "text": "A legal search report covering at least 30 years of title history is mandatory before sanction."
+   "id": "PRACTICE/CAR/2026/05",
+   "title": "Used car loan period",
+   "text": "The loan tenure must not exceed 5 years for used cars."
   },
   {
-   "id": "PRACTICE/LAP/2026/05",
-   "title": "Loan against property capacity and score",
-   "text": "The FOIR for loan against property must not exceed 50% of net monthly income. The minimum credit bureau score for loan against property is 725."
+   "id": "PRACTICE/CAR/2026/06",
+   "title": "Age of used cars",
+   "text": "The age of the car at the end of the loan must not exceed 10 years for used cars."
+  }
+ ],
+ "car_new": [
+  {
+   "id": "PRACTICE/CAR/2026/07",
+   "title": "New car loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for new cars is 90% of the price. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/CAR/2026/08",
+   "title": "New car loan period",
+   "text": "The loan tenure must not exceed 7 years for new cars."
+  }
+ ],
+ "tractor": [
+  {
+   "id": "PRACTICE/TRAC/2026/01",
+   "title": "Tractor loan repayment capacity",
+   "text": "The FOIR for tractor loans must not exceed 50% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/TRAC/2026/02",
+   "title": "Tractor loan credit score",
+   "text": "The minimum credit bureau score for tractor loans is 675."
+  },
+  {
+   "id": "PRACTICE/TRAC/2026/03",
+   "title": "Farm land",
+   "text": "Farmers with three or more acres of farm land are eligible for tractor loans."
+  }
+ ],
+ "tractor_used": [
+  {
+   "id": "PRACTICE/TRAC/2026/04",
+   "title": "Used tractor loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for used tractors is 70% of the price. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/TRAC/2026/05",
+   "title": "Used tractor loan period",
+   "text": "The loan tenure must not exceed 5 years for used tractors."
+  },
+  {
+   "id": "PRACTICE/TRAC/2026/06",
+   "title": "Age of used tractors",
+   "text": "The age of the tractor at the end of the loan must not exceed 12 years for used tractors."
+  }
+ ],
+ "tractor_new": [
+  {
+   "id": "PRACTICE/TRAC/2026/07",
+   "title": "New tractor loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for new tractors is 80% of the price. A higher amount needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/TRAC/2026/08",
+   "title": "New tractor loan period",
+   "text": "The loan tenure must not exceed 7 years for new tractors."
+  }
+ ],
+ "construction_equipment": [
+  {
+   "id": "PRACTICE/CE/2026/01",
+   "title": "Construction equipment repayment capacity",
+   "text": "The FOIR for construction equipment loans must not exceed 55% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/CE/2026/02",
+   "title": "Construction equipment credit score",
+   "text": "The minimum credit bureau score for construction equipment loans is 700."
+  },
+  {
+   "id": "PRACTICE/CE/2026/03",
+   "title": "Construction equipment operators",
+   "text": "Contractors with two or more years in the business are eligible for construction equipment loans."
+  }
+ ],
+ "construction_equipment_used": [
+  {
+   "id": "PRACTICE/CE/2026/04",
+   "title": "Used construction equipment loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for used construction equipment is 70% of the price. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/CE/2026/05",
+   "title": "Used construction equipment loan period",
+   "text": "The loan tenure must not exceed 4 years for used construction equipment."
+  },
+  {
+   "id": "PRACTICE/CE/2026/06",
+   "title": "Age of used construction equipment",
+   "text": "The age of the machine at the end of the loan must not exceed 10 years for used construction equipment."
+  }
+ ],
+ "construction_equipment_new": [
+  {
+   "id": "PRACTICE/CE/2026/07",
+   "title": "New construction equipment loan to value",
+   "text": "The maximum loan-to-value (LTV) ratio for new construction equipment is 80% of the price. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/CE/2026/08",
+   "title": "New construction equipment loan period",
+   "text": "The loan tenure must not exceed 5 years for new construction equipment."
+  }
+ ],
+ "working_capital": [
+  {
+   "id": "PRACTICE/WC/2026/01",
+   "title": "Working capital loan against yearly sales",
+   "text": "A working capital loan must not exceed 20% of yearly sales. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/WC/2026/02",
+   "title": "Working capital loan period",
+   "text": "The loan tenure must not exceed 3 years for working capital loans."
+  },
+  {
+   "id": "PRACTICE/WC/2026/03",
+   "title": "Working capital loan repayment capacity",
+   "text": "The FOIR for working capital loans must not exceed 50% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/WC/2026/04",
+   "title": "Working capital loan credit score",
+   "text": "The minimum credit bureau score for working capital loans is 700."
+  },
+  {
+   "id": "PRACTICE/WC/2026/05",
+   "title": "Working capital loan business record",
+   "text": "Applicants for working capital loans must have at least 3 years of business continuity."
+  }
+ ],
+ "small_business": [
+  {
+   "id": "PRACTICE/SBL/2026/01",
+   "title": "Small business loan against yearly sales",
+   "text": "A small business loan must not exceed 25% of yearly sales. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/SBL/2026/02",
+   "title": "Small business loan period",
+   "text": "The loan tenure must not exceed 5 years for small business loans."
+  },
+  {
+   "id": "PRACTICE/SBL/2026/03",
+   "title": "Small business loan repayment capacity",
+   "text": "The FOIR for small business loans must not exceed 50% of net monthly income."
+  },
+  {
+   "id": "PRACTICE/SBL/2026/04",
+   "title": "Small business loan credit score",
+   "text": "The minimum credit bureau score for small business loans is 700."
+  },
+  {
+   "id": "PRACTICE/SBL/2026/05",
+   "title": "Small business loan business record",
+   "text": "Applicants for small business loans must have at least 2 years of business continuity."
   }
  ],
  "enach": [

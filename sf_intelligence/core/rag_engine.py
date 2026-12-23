@@ -101,17 +101,19 @@ def _stems(text: str) -> set:
 _LOANS = {k: re.compile(rx, re.IGNORECASE) for k, rx in {
     "commercial vehicle": r"\b(?:commercial vehicles?|trucks?|lorry|lorries|tippers?|bus|buses|vans?)\b",
     "tractor": r"\b(?:tractors?|harvesters?|farm equipment)\b",
-    "construction equipment": r"\b(?:construction equipment|excavators?|backhoes?|cranes?)\b",
+    "construction equipment": r"\b(?:construction equipment|excavators?|backhoes?|cranes?|jcbs?|road rollers?)\b",
     "car": r"\b(?:cars?|passenger vehicles?)\b",
     "two-wheeler": r"\b(?:two.?wheelers?|motorcycles?|scooters?|bikes?)\b",
-    "home": r"\b(?:home loans?|housing)\b",
+    "affordable housing": r"\baffordable\b",
+    "plot": r"\bplots?\b", "home improvement": r"\b(?:home improvement|renovat\w*)\b", "home extension": r"\bhome extensions?\b", "top-up": r"\btop.?ups?\b", "balance transfer": r"\b(?:balance transfers?|take.?over)\b",
+    "home": r"\b(?:home loans?|(?<!affordable )housing)\b",
     "property": r"\b(?:loans? against (?:\w+ )?property|lap)\b",
-    "business": r"\b(?:working capital|msme|sme loans?|(?:small )?business loans?)\b",
+    "working capital": r"\bworking capital\b", "business": r"\b(?:msme|sme loans?|(?:small )?business loans?)\b",
     "gold": r"\bgold loans?\b", "personal": r"\bpersonal loans?\b", "education": r"\b(?:education|student) loans?\b",
 }.items()}
 _SAME_WORDS = [(re.compile(rx, re.IGNORECASE), w) for rx, w in [
     (r"\b(?:highest|largest|biggest|max)\b", "maximum"), (r"\b(?:lowest|smallest|least|min)\b", "minimum"),
-    (r"\b(?:trucks?|lorry|lorries|tippers?)\b", "commercial vehicles"), (r"\b(?:loan period|repayment period)\b", "loan tenure")]]
+    (r"\b(?:trucks?|lorry|lorries|tippers?)\b", "commercial vehicles"), (r"\b(?:excavators?|backhoes?|cranes?|jcbs?|road rollers?)\b", "construction equipment"), (r"\b(?:loan period|repayment period)\b", "loan tenure")]]
 
 
 def loans_named(text: str) -> set:

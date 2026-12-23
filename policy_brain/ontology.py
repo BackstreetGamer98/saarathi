@@ -11,7 +11,7 @@ import json
 import re
 from pathlib import Path
 
-from rl_core.policy_mask import PolicyLimits, merge_caps, violations
+from rl_core.policy_mask import merge_caps
 
 SCOPE = ("product", "vehicle", "borrower")  # the branches that say who or what a rule is for
 _SIGN_OFF = re.compile(r"approv|deviation|sanction|sign", re.I)
@@ -138,20 +138,22 @@ class Ontology:
                 return False
         return answer
 
-    def loan(self, attrs: dict, vehicle: str | None) -> dict[str, str]:
-        have = {"product": "product.used_cv", "borrower": "borrower.operator"}
+    def loan(self, attrs: dict, vehicle: str | None, product: str = "product.used_cv") -> dict[str, str]:
+        have = {"product": product}
+        if "product.cv" in self.up(product):
+            have["borrower"] = "borrower.operator"
         if v := next((c for c in self.concepts if branch(c) == "vehicle" and self.label(c) == vehicle), None):
             have["vehicle"] = v
         for cid, c in self.concepts.items():
-            for key, (low, high) in c.get("when", {}).items():
+            for key, (low, high) in (c.get("when", {}) if branch(cid) != "borrower" or "borrower" in have else {}).items():
                 x = attrs.get(key)
                 if x is not None and (low is None or x >= low) and (high is None or x < high):
                     have[branch(cid)] = cid
         return have
 
-    def explain(self, policy: dict, attrs: dict, vehicle: str | None) -> dict:
+    def explain(self, policy: dict, attrs: dict, vehicle: str | None, product: str = "product.used_cv") -> dict:
         """Why each rule does or doesn't apply to one loan. Uses loan figures only, never names or numbers of people."""
-        have, ref = self.loan(attrs, vehicle), lambda c, extra="": {"id": c, "label": self.label(c) + extra}
+        have, ref = self.loan(attrs, vehicle, product), lambda c, extra="": {"id": c, "label": self.label(c) + extra}
         out: dict[str, list] = {"apply": [], "unsure": [], "other": [], "unsorted": []}
         for r in self.rules(policy):
             row = {k: r[k] for k in ("circular", "title", "text", "counted", "replaced_by")} | {"path": [], "checks": []}
@@ -166,7 +168,7 @@ class Ontology:
                 field = self.concepts[x["topic"]].get("value")
                 if fits and field and attrs.get(field) is not None:
                     row["checks"].append({"label": self.label(x["topic"]), "actual": f"{attrs[field]:g}{self.limit_of[x['key']][1]}",
-                                          "ok": not violations(attrs, PolicyLimits.from_caps({x["key"]: x["value"]}))})
+                                          "ok": attrs[field] <= x["value"] if x["key"].startswith("max_") else attrs[field] >= x["value"]})
             out["apply" if fits else "unsure" if fits is None else "other"].append(row)
         return out
 

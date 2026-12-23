@@ -9,11 +9,12 @@ import httpx
 
 from policy_brain.classifier import classify_hits
 
+DOMAINS = {k: v for k, v in json.loads((Path(__file__).parent / "domains.json").read_text(encoding="utf-8")).items() if k != "note"}
 PACK = json.loads((Path(__file__).parent / "practice_circulars.json").read_text(encoding="utf-8"))
 
 
 def evaluate(domain: str) -> dict:
-    rows = PACK.get(domain, [])
+    rows = [c for d in (domain, *DOMAINS.get(domain, {}).get("also", [])) for c in PACK.get(d, [])]
     hits = [{"text": f"{c['title']}\n{c['text']}", "circular_number": c["id"]} for c in rows if c.get("tier") != "manager"]
     pol_for, pol_against = classify_hits(hits, set())
     return {"policies_for": pol_for, "policies_against": pol_against, "confidence": 1.0 if hits else 0.0, "rbac_filtered": len(hits) < len(rows)}

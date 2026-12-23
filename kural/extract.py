@@ -11,28 +11,16 @@ from dataclasses import dataclass
 
 from kural._detect import normalize
 from kural.english import to_english
+from kural.loans import FIELDS, LOANS, VEHICLES, Loan
 
 L = r"\wऀ-ൿ"  # letters plus the vowel signs that \w leaves out
-
-FIELDS = {  # key: (label, kind, low, high)
-    "applicant_name": ("Customer name", "text", 0, 0),
-    "vehicle": ("Vehicle", "vehicle", 0, 0),
-    "vehicle_year": ("Model year", "year", 1995, 2100),
-    "asset_value": ("Vehicle price", "money", 50_000, 50_000_000),
-    "loan_amount": ("Loan needed", "money", 50_000, 50_000_000),
-    "tenure_months": ("Repay over (months)", "months", 6, 120),
-    "monthly_income": ("Monthly income", "money", 5_000, 10_000_000),
-    "existing_emi": ("EMIs paid now", "money", 0, 5_000_000),
-    "experience_years": ("Years in business", "years", 0, 60),
-}
-REQUIRED = list(FIELDS)
-VEHICLES = {"Tipper": "HCV", "Truck": "HCV", "Mini truck": "SCV", "Van": "LCV", "Bus": "Bus"}
 
 _UNITS = {
     1e7: r"crores?|కోట్ల|కోటి|கோடி|करोड़|करोड़|koti|kodi|karod",
     1e5: r"laksh|latch|lakhs?|lacs?|లక్షల|లక్ష|லட்ச|लाख",
     1e3: r"thousand|velu|vela|veyyi|aayiram|ayiram|hazaar|hazar|hajar|వేల|వెయ్యి|ஆயிர|हज़ार|हज़ार|हजार",
     "year": r"years?|yrs?|samvatsar|varush|varud|aandu|andu|saal|సంవత్సర|ఏళ్ల|ఏళ్ళ|ఏళ్|ஆண்டு|வருட|வருஷ|साल|वर्ष",
+    "acre": r"acres?|ekaraa?l?u?|ekaram|yekar|aekar|ఎకరా|ఎకర|ஏக்கர்|एकड़|एकड़",
     "month": r"months?|nela|maasa|masam|maadham|mahin|నెల|மாத|महीन|माह",
 }
 _NUM_WORDS = {
@@ -50,17 +38,43 @@ WORD_VALUE.update({w: v for v, ws in {1: "okati ondru ek", 2: "rendu irandu", 3:
                                           6: "aaru chhe", 7: "yedu edu ezhu saat", 8: "enimidi ettu aath", 9: "tommidi thommidi onbathu onbadhu nau", 10: "padi pathu patthu das"}.items() for w in ws.split()})  # typed in English letters
 
 _KEYS = {
+    "joint_income": r"(?:co.?applicant|wife|husband|bhaarya|manaivi|patni|భార్య|భర్త|மனைவி|கணவ|पत्नी|पति)[^\d]{0,40}",
+    "work_cost": r"(?:the )?(?:building )?work will cost|cost of (?:the )?(?:work|building)|estimate|kharchu|selavu|kharch|ఖర్చు|செலவு|खर्च|लागत",
+    "old_balance": r"balance|outstanding|baaki|paakki|bakaya|బాకీ|மீதி|பாக்கி|बाकी|बकाया",
     "existing_emi": r"\bemis?\b|instal?ments?|kisti|kist\b|ఈఎంఐ|ఇఎంఐ|కిస్తీ|வாயிதா|தவணை|இஎம்ஐ|ईएमआई|किस्त",
     "asset_value": r"price|cost|worth|value|dhara\b|vilai|keemat|kimat|daam\b|ధర|విలువ|ఖరీదు|விலை|மதிப்பு|कीमत|क़ीमत|दाम",
     "loan_amount": r"\bloan\b|\bappu\b|kadan\b|karz|లోన్|అప్పు|రుణ|கடன்|லோன்|लोन|कर्ज|ऋण",
-    "monthly_income": r"income|earn|aadaya|adaya|sampad|varumana|sambala|kamai|kamaata|ఆదాయ|సంపాద|வருமான|சம்பாதி|कमाई|कमाता|कमाती|आमदनी",
+    "monthly_income": r"income|earn|profit|labham|laabam|munafa|లాభ|லாப|लाभ|मुनाफ|aadaya|adaya|sampad|varumana|sambala|kamai|kamaata|ఆదాయ|సంపాద|வருமான|சம்பாதி|कमाई|कमाता|कमाती|आमदनी",
     "experience_years": r"experience|in this business|anubha|anubava|అనుభవ|అనుభవం|அனுபவ|अनुभव",
     "tenure_months": r"repay|tenure|pay back|kadatha|kadtha|kattuv|chuka|కడతా|తిరిగి|కట్టే|கட்டுவே|திருப்பி|चुका|अवधि",
+    "yearly_sales": r"\bsales\b|turnover|vikray|ammakaa?l|virpanai|vitpanai|bikri|టర్నోవర్|అమ్మక|விற்பனை|டர்ன்|बिक्री|टर्नओवर",
+    "age_years": r"\bage\b|years old|vayas|vayadh?u|umar|umr\b|వయస|வயது|उम्र|आयु",
+    "land_acres": r"\bland\b|\bacres?|polam|nilam|zameen|పొలం|భూమి|நிலம்|ज़मीन|ज़मीन|जमीन|खेत",
     "vehicle_year": r"model|మోడల్|மாடல்|मॉडल",
 }
 _NONE = r"\bno\b|\bnone\b|\bnothing\b|\bledu\b|\billai\b|\bnahi\b|\bnahin\b|లేదు|లేవు|இல்லை|नहीं|कोई नहीं"
-_VEHICLE = {"Tipper": r"tipper|టిప్పర్|டிப்பர்|टिपर", "Mini truck": r"mini truck|మినీ ట్రక్|மினி டிரக்|मिनी ट्रक", "Truck": r"truck|lorry|లారీ|ట్రక్|லாரி|டிரக்|ट्रक|लॉरी",
-            "Van": rf"(?<![{L}])(?:van|వ్యాన్|வேன்|वैन)(?![{L}])", "Bus": rf"(?<![{L}])(?:bus|బస్సు?|பஸ்|பேருந்து|बस)(?![{L}])"}
+_W = rf"(?<![{L}])(?:%s)(?![{L}])"  # a whole word, for short words that also sit inside others
+_CHOICE = {field: {option: re.compile(normalize(rx), re.I) for option, rx in options.items()} for field, options in {
+    "vehicle": {  # the first match wins, so longer names come first
+        "Tipper": r"tipper|టిప్పర్|டிப்பர்|टिपर", "Mini truck": r"mini truck|మినీ ట్రక్|மினி டிரக்|मिनी ट्रक", "Truck": r"truck|lorry|లారీ|ట్రక్|லாரி|டிரக்|ट्रक|लॉरी",
+        "Van": _W % "van|వ్యాన్|வேன்|वैन", "Bus": _W % "bus|బస్సు?|பஸ்|பேருந்து|बस",
+        "Hatchback": r"hatch\s?back|హ్యాచ్|హాచ్|ஹேட்ச்|हैचबैक", "Sedan": r"sedan|సెడాన్|செடான்|सेडान", "SUV": r"\bsuv\b|ఎస్\s?యూవీ|எஸ்\s?யூவி|एसयूवी", "MPV": r"\bm[pu]v\b|ఎంపీవీ|எம்பிவி|एमपीवी",
+        "Harvester": r"harvester|హార్వెస్టర్|ஹார்வெஸ்டர்|அறுவடை|हार्वेस्टर", "Power tiller": r"power tiller|పవర్ టిల్లర్|பவர் டில்லர்|पावर टिलर", "Tractor": r"tractor|ట్రాక్టర్|டிராக்டர்|ट्रैक्टर",
+        "Backhoe loader": r"back\s?hoe|\bjcb\b|జేసీబీ|ஜேசிபி|जेसीबी", "Excavator": r"excavator|ఎక్స్\s?కవేటర్|எக்ஸ்கவேட்டர்|एक्सकेवेटर|एक्सकैवेटर", "Crane": r"\bcranes?\b|క్రేన్|கிரேன்|क्रेन",
+        "Road roller": r"\broller|రోలర్|ரோலர்|रोलर", "Concrete mixer": r"mixer|మిక్సర్|மிக்சர்|मिक्सर"},
+    "condition": {"Used": r"\bused\b|second.?hand|(?<!years )\bold\b|paa?tha|pazhaya|palaya|purana|purani|పాత|செகண்ட்|பழைய|पुरान|सेकंड", "New": r"\bnew\b|kotha\b|puthu|pudhu|puthiya|pudhiya|\bnay[aei]\b|కొత్త|புதிய|புது|नया|नई|नए"},
+    "home_use": {"Build a home": r"construct|\bbuild\b|kattukova|kattanum|banwa|కట్టుకో|నిర్మి|கட்ட வேண்டும்|கட்டணும்|बनवा", "Buy a resale home": r"resale|second.?hand|(?<!years )\bold\b|paa?tha|pazhaya|purana|పాత|பழைய|पुरान",
+        "Buy a new home": r"\bnew\b|kotha\b|puthiya|\bnay[aei]\b|కొత్త|புதிய|புது|नया|नई"},
+    "property_kind": {"Flat": r"\bflat\b|apartment|ఫ్లాట్|అపార్ట్|பிளாட்|ஃப்ளாட்|அபார்ட்|फ्लैट|फ़्लैट|अपार्टमेंट", "Plot and building": r"\bplot\b|sthalam|\bmanai\b|స్థలం|మనை|மனை|प्लॉट",
+        "Factory": r"factory|ఫ్యాక్టరీ|தொழிற்சாலை|फैक्ट्री|फ़ैक्टरी|कारखान", "Office": r"\boffice\b|ఆఫీస్|ఆఫీసు|அலுவலக|ஆபீஸ்|ऑफिस|दफ़्तर|दफ्तर", "Shop": r"\bshop\b|dukaa?n|\bkadai\b|దుకాణ|షాపు?|கடை|दुकान",
+        "House": r"\bhouse\b|\bhome\b(?! loan)|\billu\b|\bveedu\b|\bghar\b|makaan|ఇల్లు|ఇంటి|வீடு|வீட்டை|வீட்டில்|घर|मकान"},
+    "business_kind": {"Manufacturing": r"manufactur|factory|తయారీ|ఫ్యాక్టరీ|உற்பத்தி|தொழிற்சாலை|बनाने|कारखान|फैक्ट्री|निर्माण", "Transport": r"transport|రవాణా|ట్రాన్స్|போக்குவரத்து|டிரான்ஸ்|ट्रांसपोर्ट|परिवहन",
+        "Shop or trading": r"\bshop\b|\bstore\b|trad(?:e|ing)|kirana|dukaa?n|\bkadai\b|దుకాణ|షాపు?|కిరాణా|கடை|வணிக|दुकान|किराना|व्यापारी", "Services": r"services?\b|repair|salon|hotel|సేవ|సర్వీస్|சேவை|சர்வீஸ்|सेवा|सर्विस"},
+    "purpose": {"Education": r"education|college|studies|school|చదువు|కాలేజ్|படிப்பு|கல்லூரி|पढ़ाई|पढ़ाई|कॉलेज", "Medical": r"medical|hospital|treatment|surgery|వైద్య|ఆసుపత్రి|மருத்துவ|इलाज|अस्पताल",
+        "Marriage": r"marriage|wedding|పెళ్లి|పెళ్ళి|திருமண|கல்யாண|शादी", "Business": r"business|వ్యాపార|வியாபார|தொழில்|व्यापार|बिज़नेस|बिजनेस|कारोबार|धंध"},
+    "work": {"Self-employed": r"self.?employed|own business|\bbusiness\b|farmer|స్వంత|సొంత|వ్యాపార|రైతు|சொந்த|வியாபார|விவசாய|அப்னா|अपना|व्यापार|बिज़नेस|किसान", "Salaried": r"salar|\bjob\b|employee|ఉద్యోగ|జీత|சம்பள|வேலை|नौकरी|वेतन|तनख्वाह"},
+    "owns_home": {"No": rf"{_NONE}|வேண்டாம்|వద్దు|\bnot?\b", "Yes": r"\byes\b|\bown\b|avunu|\baam\b|\bhaan?\b|అవును|ఉంది|ஆமாம்|ஆம்|இருக்கிறது|हाँ|हां|जी"},
+}.items()}
 _NAME = [r"(?:my name is|name is|i am|naa? peru|en peyar|en per|mera naam)\s+(.+)", r"(?:నా\s+పేరు)\s+(.+)", r"(?:என்\s+பெயர்)\s+(.+)", r"(?:मेरा\s+नाम)\s+(.+)"]
 _NAME_END = r"[,.;!?।\n]|\s(?:and|i want|i need|hai|है|और|మరియు|மற்றும்)(?=\s|$|[,.;])"
 
@@ -77,7 +91,7 @@ class Found:
 @dataclass
 class Num:
     value: float
-    unit: str  # "", money, year, month
+    unit: str  # "", money, year, month, acre
     start: int
     end: int
 
@@ -113,17 +127,22 @@ def numbers(text: str) -> list[Num]:
     return out
 
 
-def _fits(key: str, n: Num) -> object | None:
-    _, kind, low, high = FIELDS[key]
+def _fits(key: str, n: Num, loan: Loan) -> object | None:
+    _, kind, low, high = loan.spec(key)
     v = n.value
     if kind == "year":
         return int(v) if not n.unit and v.is_integer() and 1995 <= v <= time.localtime().tm_year + 1 else None
     if kind == "months":
         v = v * 12 if n.unit == "year" else v if n.unit == "month" else -1
-    elif kind == "years":
+    elif kind == "paid":
+        v = v * 12 if n.unit == "year" else v if n.unit in ("month", "") else -1
+    elif kind in ("years", "age"):
         if n.unit not in ("year", ""):
             return None
-    elif n.unit in ("year", "month"):
+    elif kind == "acres":
+        if n.unit not in ("acre", ""):
+            return None
+    elif kind != "money" or n.unit in ("year", "month", "acre"):
         return None
     if not low <= v <= high:
         return None
@@ -134,7 +153,22 @@ def _clauses(text: str) -> list[str]:
     return [c.strip() for c in re.split(r"(?<!\d),|,(?!\d)|[.;!?।\n]+(?!\d)", text) if c.strip()]
 
 
-def extract(text: str, asked: str | None = None) -> list[Found]:
+def _choices(text: str, loan: Loan, asked: str | None, known: set) -> list[tuple[str, str]]:
+    """Choices named in the sentence. One already on the form is not replaced: "my other house" must not turn a flat into a house."""
+    out = []
+    for key in loan.fields:
+        options = loan.options(key)
+        if not options or key in known or (key == "owns_home") != (asked == "owns_home"):  # yes or no means something only as an answer
+            continue
+        if key == "work" and asked != "work" and not re.search(r"salar|self.?employ|\bjob\b|ఉద్యోగ|சம்பள|नौकरी", text, re.I):  # "to grow my business" is not about work
+            continue
+        hit = next((o for o, rx in _CHOICE[key].items() if o in options and rx.search(text)), None)
+        if hit:
+            out.append((key, hit))
+    return out
+
+
+def extract(text: str, asked: str | None = None, loan: Loan = LOANS["cv"], known: set | frozenset = frozenset()) -> list[Found]:
     text = _digits(normalize(text).strip())
     found: dict[str, Found] = {}
 
@@ -146,47 +180,48 @@ def extract(text: str, asked: str | None = None) -> list[Found]:
 
     for rx in _NAME:
         m = re.search(rx, text, re.I)
-        if m:
+        if m and not re.match(r"\s*(?:\d|an?\b|the\b|in\b|not\b|salar|self)", m.group(1), re.I):  # "I am 35", "I am a farmer"
             add("applicant_name", " ".join(re.split(_NAME_END, m.group(1), maxsplit=1, flags=re.I)[0].split()[:4]), 0.9, text)
             break
     else:
         if asked == "applicant_name" and 1 <= len(text.split()) <= 4 and not re.search(r"\d|[?]", text):
             add("applicant_name", text.strip(" .,।"), 0.6, text)
-    for label, rx in _VEHICLE.items():
-        if re.search(rx, text, re.I):
-            add("vehicle", label, 0.9, text)
-            break
+    for key, option in _choices(text, loan, asked, set(known)):
+        add(key, option, 0.9, text)
 
     for clause in _clauses(text):
-        spots = [(key, m.start(), m.end()) for key, rx in _KEYS.items() for m in re.finditer(rx, clause, re.I)]
+        spots = [(key, m.start(), m.end()) for key, rx in _KEYS.items() if key in loan.fields for m in re.finditer(rx, clause, re.I)]
+        spots = [x for x in spots if not any(y is not x and y[1] <= x[1] and x[2] <= y[2] and y[2] - y[1] > x[2] - x[1] for y in spots)]  # "my wife earns" is about the wife
         nums = numbers(clause)
         for n in nums:
             options = []
             for key, s, e in spots:
-                value = _fits(key, n)
+                value = _fits(key, n, loan)
                 if value is not None:
                     options.append((max(s - n.end, n.start - e, 0), key, value))
             if options:
                 _, key, value = min(options)
                 add(key, value, 0.9, clause)
-            elif asked in FIELDS and not spots:
-                add(asked, _fits(asked, n), 0.7, clause)
+            elif asked in loan.fields and not spots:
+                add(asked, _fits(asked, n, loan), 0.7, clause)
         if not nums and re.search(_NONE, clause, re.I) and (asked == "existing_emi" or any(k == "existing_emi" for k, _, _ in spots)):
             add("existing_emi", 0, 0.8, clause)
+        elif not nums and asked == "joint_income" and re.search(_NONE, clause, re.I):
+            add("joint_income", 0, 0.8, clause)
     return list(found.values())
 
 
-def clean(key: str, value) -> object:
+def clean(key: str, value, loan: Loan = LOANS["cv"]) -> object:
     """Checks a value typed by the officer. Raises ValueError with a sentence to show."""
-    label, kind, low, high = FIELDS[key]
+    label, kind, low, high = loan.spec(key)
     if kind == "text":
         value = to_english(value)[:80]
         if len(value) < 2:
             raise ValueError(f"Enter the {label.lower()}.")
         return value
-    if kind == "vehicle":
-        if value not in VEHICLES:
-            raise ValueError("Choose a vehicle from the list.")
+    if kind == "choice":
+        if value not in loan.options(key):
+            raise ValueError(f"{label}: choose one from the list.")
         return value
     try:
         v = float(str(value).replace(",", "").replace("₹", "").strip())

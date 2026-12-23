@@ -41,16 +41,24 @@ def init() -> None:
     get_db().execute("CREATE TABLE IF NOT EXISTS kural_maps(host TEXT NOT NULL, field TEXT NOT NULL, selector TEXT NOT NULL, by_user TEXT, PRIMARY KEY(host, field))")
 
 
-def create(officer: str, language: str) -> dict:
+def create(officer: str, language: str, loan: str) -> dict:
     now = time.time()
-    s = {"id": "S-" + uuid.uuid4().hex[:8].upper(), "officer": officer, "language": language, "status": "new", "case_id": None, "bureau": None, "asked": "applicant_name", "fields": {}}
+    s = {"id": "S-" + uuid.uuid4().hex[:8].upper(), "officer": officer, "language": language, "loan": loan, "status": "new", "case_id": None, "bureau": None, "asked": "applicant_name", "fields": {}}
     get_db().execute("INSERT INTO kural_sessions(id,officer,body,created_at,updated_at) VALUES(?,?,?,?,?)", (s["id"], officer, json.dumps(s), now, now))
+    return s
+
+
+def _read(r) -> dict | None:
+    s = json.loads(r["body"]) if r else None
+    if s and "loan" not in s:  # from before there was more than one loan: always a used commercial vehicle
+        s["loan"] = "cv"
+        s["fields"].setdefault("condition", {"value": "Used", "state": "amber" if not s["case_id"] else "green", "source": "typed"})
     return s
 
 
 def load(sid: str) -> dict | None:
     r = get_db().execute("SELECT body FROM kural_sessions WHERE id=?", (sid,)).fetchone()
-    return json.loads(r["body"]) if r else None
+    return _read(r)
 
 
 def save(s: dict) -> None:
@@ -59,7 +67,7 @@ def save(s: dict) -> None:
 
 def for_case(case_id: str) -> dict | None:
     r = get_db().execute("SELECT body FROM kural_sessions WHERE case_id=?", (case_id,)).fetchone()
-    return json.loads(r["body"]) if r else None
+    return _read(r)
 
 
 def add_line(sid: str, text: str) -> None:

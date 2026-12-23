@@ -3,8 +3,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app PYTHONWARNINGS=
 WORKDIR /app
 COPY --chown=1000:1000 sf_intelligence/ ./
 # Saarathi's own name and number hiding, so nothing reaches an AI model without it
-COPY --chown=1000:1000 kural/__init__.py kural/_detect.py kural/english.py kural/extract.py kural/redaction.py ./kural/
-COPY --chown=1000:1000 policy_brain/practice_circulars.json ./
+COPY --chown=1000:1000 kural/__init__.py kural/_detect.py kural/english.py kural/extract.py kural/loans.py kural/redaction.py ./kural/
+COPY --chown=1000:1000 policy_brain/practice_circulars.json policy_brain/domains.json ./
 RUN mkdir -p data/incoming_docs data/processed_docs data/quarantine && chown -R 1000:1000 data
 USER 1000
 EXPOSE 8000

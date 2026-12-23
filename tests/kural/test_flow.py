@@ -6,7 +6,8 @@ from fastapi.testclient import TestClient
 import engine.policy_bridge as bridge
 from kural import app as kapp
 from kural.english import INDIC
-from kural.languages import SAMPLES
+from kural.languages import EXAMPLE, SAMPLES, sample
+from kural.loans import LOANS
 
 
 @pytest.fixture(scope="module")
@@ -213,3 +214,147 @@ def test_name_said_in_telugu_is_hidden_from_the_model(web, monkeypatch):
     assert "skipped" in web.post(u + "/said", json={"text": "రమేష్ మాట్లాడుతున్నాను"}).json()["note"] and not sent  # only the English spelling is known
     web.post(u + "/said", json={"text": "నా పేరు రమేష్ నాయుడు"})
     assert sent and "రమేష్" not in sent[0] and "నాయుడు" not in sent[0]
+
+
+# ---------------------------------------------------------------- every loan
+def form(web, loan, lang="en", **change):
+    """A finished form for one loan, the way an officer fills it."""
+    as_(web, "anitha")
+    s = web.post("/api/sessions", json={"language": lang, "loan": loan}).json()
+    u = f"/api/sessions/{s['id']}"
+    web.post(u + "/consent", data={"agreed": "true", "method": "practice"})
+    for line in web.get(u + "/practice").json():
+        s = web.post(u + "/said", json={"text": line}).json()["session"]
+    for k, v in change.items():
+        s = web.post(u + "/field", json={"key": k, "value": v}).json()
+    for f in s["fields"]:
+        assert f["value"] is not None, f
+        r = web.post(u + "/field", json={"key": f["key"], "value": f["value"]})
+        assert r.status_code == 200, r.text
+    return u, web.post(u + "/bureau", json={"score": 780}).json()
+
+
+OTHER = {"cv": {"condition": "New", "loan_amount": 1350000}, "car": {"condition": "Used", "vehicle_year": 2023, "loan_amount": 800000}, "tractor": {"condition": "Used", "vehicle_year": 2022, "loan_amount": 550000},
+         "ce": {"condition": "New"}, "lap": {"property_kind": "Shop"},
+         "home": {"home_use": "Build a home", "work_cost": 4000000}}
+EVERY = [(k, {} if k != "cv" else {"loan_amount": 1350000}) for k in LOANS] + list(OTHER.items())
+
+
+@pytest.mark.parametrize("loan,change", EVERY)
+def test_every_loan_from_talk_to_release(web, loan, change):
+    u, s = form(web, loan, **change)
+    e = s["eligibility"]
+    assert e["status"] == "pass" and not e["not_covered"] and e["policy_source"] == "circulars", e
+    assert not e["why"]["unsorted"] and e["why"]["apply"]
+    seen = json.dumps({k: v for k, v in s.items() if k != "next"}, ensure_ascii=False)
+    assert not INDIC.search(seen)
+    cid = web.post(u + "/send").json()["case_id"]
+    c = as_(web, "karthik").get(f"/api/cases/{cid}").json()
+    assert not next(a for a in c["actions"] if a["name"] == "APPROVE_AS_APPLIED")["outside_policy"]
+    c = web.post(f"/api/cases/{cid}/decide", json={"action": "APPROVE_AS_APPLIED", "version": c["version"]}).json()
+    want = next(f["value"] for f in s["fields"] if f["key"] == "loan_amount")
+    assert c["stage"] == "terms" and c["sanction"]["sanctioned_amount"] == want and len(c["checklist"]) == 4
+    as_(web, "anitha").post(f"/api/cases/{cid}/heard")
+    as_(web, "suresh")
+    bad = web.post(f"/api/cases/{cid}/practice-papers?matching=false").json()
+    p = web.post(f"/api/cases/{cid}/papers", json=bad).json()["papers"]
+    assert not p["passed"] and sum(not x["ok"] for x in p["checks"]) == 1
+    p = web.post(f"/api/cases/{cid}/papers", json=web.post(f"/api/cases/{cid}/practice-papers").json()).json()["papers"]
+    assert p["passed"], p
+    for i in c["checklist"]:
+        web.post(f"/api/cases/{cid}/tick", json={"item": i["id"], "done": True})
+    assert web.post(f"/api/cases/{cid}/release").json()["stage"] == "released"
+
+
+@pytest.mark.parametrize("loan,change,what,circular", [
+    ("car", {"loan_amount": 1190000}, "Loan to value", "PRACTICE/CAR/2026/07"),
+    ("car", {"condition": "Used", "vehicle_year": 2023}, None, None),
+    ("car", {"condition": "Used", "vehicle_year": 2015, "loan_amount": 800000}, "Age of the vehicle or machine when the loan ends", "PRACTICE/CAR/2026/06"),
+    ("home", {"asset_value": 11000000, "loan_amount": 8500000, "monthly_income": 300000}, "Loan to value", "PRACTICE/HL/2026/10"),
+    ("home", {"asset_value": 3000000, "loan_amount": 2600000}, None, None),  # 87% is fine up to 30 lakh
+    ("home", {"loan_amount": 5000000}, "Loan to value", "PRACTICE/HL/2026/09"),
+    ("home", {"joint_income": 0, "monthly_income": 95000}, "Share of income going to EMIs", "PRACTICE/HL/2026/03"),
+    ("improve", {"loan_amount": 900000}, "Loan against the cost of the work", "PRACTICE/HI/2026/05"),
+    ("extend", {"loan_amount": 1800000}, "Loan against the cost of the work", "PRACTICE/HE/2026/05"),
+    ("topup", {"months_paid": 8}, "Months repaid so far", "PRACTICE/TU/2026/05"),
+    ("topup", {"old_balance": 4500000}, "Loan to value", "PRACTICE/TU/2026/01"),  # the loan already there counts
+    ("takeover", {"months_paid": 6}, "Months repaid so far", "PRACTICE/BT/2026/05"),
+    ("plot", {"loan_amount": 2200000}, "Loan to value", "PRACTICE/PLOT/2026/01"),
+    ("home", {"age_years": 50}, "Customer's age when the loan ends", "PRACTICE/HL/2026/02"),
+    ("affordable", {"loan_amount": 2600000, "asset_value": 4000000, "monthly_income": 90000}, "Loan amount", "PRACTICE/AH/2026/02"),
+    ("lap", {"property_kind": "Shop", "loan_amount": 4400000}, "Loan to value", "PRACTICE/LAP/2026/06"),
+    ("lap", {"loan_amount": 4400000}, None, None),  # 55% is fine for a house, not for a shop
+    ("wc", {"yearly_sales": 8000000}, "Loan against yearly sales", "PRACTICE/WC/2026/01"),
+    ("business", {"experience_years": 1}, "Years in business", "PRACTICE/SBL/2026/05"),
+])
+def test_each_loan_has_its_own_limits(web, loan, change, what, circular):
+    u, s = form(web, loan, **change)
+    issues = s["eligibility"]["issues"]
+    if not what:
+        assert s["eligibility"]["status"] == "pass", s["eligibility"]
+        return
+    assert [(i["what"], i["circular"]) for i in issues] == [(what, circular)] and s["eligibility"]["status"] == "approval"
+    cid = web.post(u + "/send").json()["case_id"]
+    c = as_(web, "karthik").get(f"/api/cases/{cid}").json()
+    assert next(a for a in c["actions"] if a["name"] == "APPROVE_AS_APPLIED")["outside_policy"]
+    c = web.post(f"/api/cases/{cid}/decide", json={"action": "APPROVE_AS_APPLIED", "version": c["version"], "reason": "Strong record"}).json()
+    assert c["stage"] == "senior"  # two people, whichever limit it breaks
+
+
+def test_new_vehicle_is_not_asked_its_year_and_unknown_loans_are_refused(web):
+    _, s = form(web, "car")
+    assert "vehicle_year" not in [f["key"] for f in s["fields"]]
+    assert web.post("/api/sessions", json={"language": "en", "loan": "gold"}).status_code == 422
+    s = web.post("/api/sessions", json={"language": "en", "loan": "car"}).json()
+    assert s["eligibility"]["status"] == "incomplete" and not s["eligibility"]["not_covered"]  # new or used is not known yet
+    web.post(f"/api/sessions/{s['id']}/consent", data={"agreed": "false", "method": "practice"})
+    assert web.post(f"/api/sessions/{s['id']}/field", json={"key": "land_acres", "value": 4}).status_code == 422
+
+
+def test_name_on_the_deed_must_be_the_customer(web):
+    from kural import papers
+    s = {"loan": "lap", "fields": {k: {"value": v} for k, v in (EXAMPLE["lap"] | {"applicant_name": "Ramesh Naidu"}).items()}}
+    good = papers.practice(s, True)
+    assert papers.check(good, s)["passed"]
+    good["title"]["owner"] = "NAIDU, Ramesh"
+    assert papers.check(good, s)["passed"]
+    good["title"]["owner"] = "Suresh Naidu"
+    assert not papers.check(good, s)["passed"]
+    good["title"]["owner"], good["valuation"]["amount"] = "Ramesh Naidu", "70,00,000"
+    assert [c["what"] for c in papers.check(good, s)["checks"] if not c["ok"]] == ["Valuation report: value in the report"]
+
+
+def _papers(loan, **change):
+    from kural import papers
+    s = {"loan": loan, "fields": {k: {"value": v} for k, v in (EXAMPLE[loan] | {"applicant_name": "Ramesh Naidu"} | change).items()}}
+    return papers, s, papers.practice(s, True)
+
+
+@pytest.mark.parametrize("loan,change,paper,key,value,what", [
+    ("home", {}, "ec", "years", "12", "Encumbrance certificate: years it covers"),
+    ("home", {}, "income", "amount", "1,00,000", "Income papers (salary slips or tax returns): monthly income on the papers, with any co-applicant"),
+    ("home", {"home_use": "Build a home", "work_cost": 4000000}, "estimate", "amount", "3500000", "Builder's estimate: cost in the estimate"),
+    ("home", {}, "plan", "survey", "1182B", "Survey number"),
+    ("takeover", {}, "lender", "balance", "3900000", "Letter from the present lender: balance in the letter"),
+    ("topup", {}, "statement", "months", "9", "Home loan statement: months repaid without a miss"),
+])
+def test_home_papers_catch_what_does_not_match(loan, change, paper, key, value, what):
+    papers, s, good = _papers(loan, **change)
+    good = papers.tidy(good, s)
+    assert papers.check(good, s)["passed"], papers.check(good, s)
+    good[paper][key] = value
+    assert [c["what"] for c in papers.check(papers.tidy(good, s), s)["checks"] if not c["ok"]] == [what]
+
+
+def test_building_a_home_asks_for_the_cost_and_other_papers(web):
+    _, s = form(web, "home", home_use="Build a home", work_cost=4000000)
+    assert "work_cost" in [f["key"] for f in s["fields"]] and "work_cost" not in [f["key"] for f in form(web, "home")[1]["fields"]]
+
+
+def test_subsidy_is_only_a_pointer(web):
+    _, s = form(web, "affordable")
+    assert "PMAY" in s["eligibility"]["subsidy"] and s["eligibility"]["status"] == "pass"
+    for change in ({"owns_home": "Yes"}, {"monthly_income": 80000}, {"asset_value": 3600000}):
+        _, s = form(web, "affordable", **change)
+        assert not s["eligibility"]["subsidy"]
+    assert not form(web, "home")[1]["eligibility"]["subsidy"]
