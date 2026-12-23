@@ -16,7 +16,7 @@ const act = fn => go(async () => { c = await fn(); await list(); draw(); });
 function draw() {
   const s = c.session, e = s.eligibility;
   $('#case').replaceChildren(h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${s.loan}, ${c.case_id}, ${(c.checks_left.length && c.stage === 'credit' ? 'Property checks' : WAIT[c.stage]).toLowerCase()}`), ...[
-    sign(), step(), property(), h('div', { className: 'gap' }, h('h2', {}, 'Policy'), meter(e)), why(e.why),
+    c.project_problem && h('p', { className: 'note bad', style: 'margin-bottom:16px' }, '▲ ' + c.project_problem), sign(), step(), property(), h('div', { className: 'gap' }, h('h2', {}, 'Policy'), meter(e)), why(e.why),
     h('div', { className: 'gap' }, h('h2', {}, `Customer's details, spoken in ${setup.languages[s.language]}`), h('div', { className: 'list' }, s.fields.map(f => h('div', { className: 'row' }, h('span', {}, f.label, h('span', { className: 'soft small' }, h('br'), f.source === 'typed' ? 'Typed by the officer' : 'Said by the customer, confirmed by the officer')), h('span', { className: 'v' }, show(f)))),
       h('div', { className: 'row' }, 'Credit score (practice)', h('span', { className: 'v' }, String(s.bureau.score))), e.ltv != null && h('div', { className: 'row' }, 'Loan to value', h('span', { className: 'v' }, e.ltv + '%')), e.foir != null && h('div', { className: 'row' }, 'Share of income going to EMIs', h('span', { className: 'v' }, e.foir + '%')), e.turnover_pct != null && h('div', { className: 'row' }, 'Loan against yearly sales', h('span', { className: 'v' }, e.turnover_pct + '%')))),
     c.similar.length > 0 && h('div', { className: 'gap' }, h('h2', {}, 'Similar past cases'), h('p', { className: 'soft small', style: 'margin:-8px 0 10px' }, 'Computer-made practice history, not real loans.'), h('div', { className: 'list' }, c.similar.map(p => h('div', { className: 'row small' }, h('span', {}, p.action[0].toUpperCase() + p.action.slice(1)), h('span', { className: 'soft v' }, p.outcome))))),
@@ -25,7 +25,7 @@ function draw() {
 function property() {
   if (!c.checks.length) return null;
   return h('div', { className: 'gap' }, h('h2', {}, 'Property checks'), h('div', { className: 'list' }, c.checks.map(k => { const [t, cls] = checkState(k); return h('details', { className: 'row', style: 'display:block' }, h('summary', { style: 'cursor:pointer' }, `${k.label} `, h('span', { className: 'small ' + cls }, t)), h('div', { style: 'margin-top:12px' }, checkDetails(k, who))); }),
-    c.valued && h('div', { className: 'row' }, 'Accepted value', h('span', { className: 'v' }, money(c.valued)))));
+    c.project && h('div', { className: 'row' }, "Builder's project", h('span', { className: 'v' }, c.project)), c.valued && h('div', { className: 'row' }, 'Accepted value', h('span', { className: 'v' }, money(c.valued)))));
 }
 function sign() {
   const k = user.role === 'senior' && c.checks.find(k => k.state === 'first' && k.open);
@@ -78,6 +78,6 @@ function final() {
 function payments(ready = true) {
   const next = c.parts.find(p => !p.paid);
   return h('div', { className: 'stack' }, h('div', { className: 'list' }, c.parts.map(p => h('div', { className: 'row' }, h('span', {}, p.name, h('span', { className: 'soft small' }, h('br'), p.work ? `${p.work.done}% of the work certified, ${p.work_needed}% needed` : `Needs ${p.work_needed}% of the work done`)), h('span', { className: 'v' }, money(p.amount), h('br'), h('span', { className: 'small ' + (p.paid ? 'ok' : p.ready ? 'warn' : 'soft') }, p.paid ? '● Released' : p.ready ? 'Ready to release' : 'Not yet'))))),
-    next && h('div', {}, h('button', { className: 'main', disabled: !ready || !next.ready, onclick: () => confirm(`Release ${money(next.amount)} for ${c.name}?`) && act(() => api(`/cases/${c.case_id}/release?part=${next.part}`, {}))() }, `Release ${money(next.amount)}`)), next && !next.ready && h('p', { className: 'soft small' }, `The technical officer certifies the ${next.name.toLowerCase()} first.`));
+    next && h('div', {}, h('button', { className: 'main', disabled: !ready || !next.ready, onclick: () => confirm(`Release ${money(next.amount)} for ${c.name}?`) && act(() => api(`/cases/${c.case_id}/release?part=${next.part}`, {}))() }, `Release ${money(next.amount)}`)), next && !next.ready && h('p', { className: 'soft small' }, `The technical officer certifies the ${next.name.toLowerCase()} first${c.project ? ", on the builder's project" : ''}.`));
 }
 await go(async () => { await list(); if (open) await pick(open); else $('#case').append(h('p', { className: 'soft' }, 'Choose a case.')); })();

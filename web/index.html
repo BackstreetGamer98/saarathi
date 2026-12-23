@@ -6,7 +6,7 @@
 <script type="module">
 import {$,h,api,go} from '/web/kural.js';
 const s = await api('/setup');
-const later = ['service', 'collector', 'collhead'], row = u => h('button',{className:'row',onclick:go(async()=>{await api('/login',{user:u.id});location.href={officer:'/field',expert:'/expert',legal:'/checks',technical:'/checks',service:'/accounts',collector:'/accounts',collhead:'/accounts'}[u.role]||'/desk'})},h('span',{},u.title,h('br'),h('span',{className:'soft small'},u.name)),h('span',{className:'soft'},'›'));
+const later = ['service', 'collector', 'collhead'], row = u => h('button',{className:'row',onclick:go(async()=>{await api('/login',{user:u.id});location.href={officer:'/field',expert:'/expert',legal:'/checks',technical:'/checks',service:'/accounts',projects:'/projects',collector:'/accounts',collhead:'/accounts'}[u.role]||'/desk'})},h('span',{},u.title,h('br'),h('span',{className:'soft small'},u.name)),h('span',{className:'soft'},'›'));
 $('#people').append(...s.users.filter(u => !later.includes(u.role)).map(row)); $('#after').append(...s.users.filter(u => later.includes(u.role)).map(row));
 $('#about').textContent = `Practice version. Every person${s.policy==='practice'?', circular':''} and credit score is made up, and there are no passwords yet. ${s.brain==='offline'?'No AI service is connected.':s.brain==='claude'?'Claude helps with sentences the built-in rules miss.':'The company model helps with sentences the built-in rules miss.'}`;
 </script></body></html>

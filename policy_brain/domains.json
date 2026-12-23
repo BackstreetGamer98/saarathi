@@ -17,6 +17,7 @@
   "valuation": {"label": "Property Valuation", "area": "Property Valuation"},
   "rera": {"label": "RERA", "area": "RERA"},
   "mortgage": {"label": "Mortgage and CERSAI", "area": "Mortgage and CERSAI"},
+  "builder_project": {"label": "Builder Projects", "area": "Builder Projects"},
   "foreclosure": {"label": "Closing a Loan Early", "area": "Closing a Loan Early"},
   "reschedule": {"label": "Changing EMIs", "area": "Changing EMIs"},
   "rate_reset": {"label": "Interest Rate Changes", "area": "Interest Rate Changes"},

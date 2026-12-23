@@ -307,7 +307,7 @@ async def eligibility(s: dict) -> dict:
 
 async def policy_map() -> dict:
     apps = [get_app(v.app) for x in LOANS.values() for v in x.variants.values()]
-    apps += [apps[0].model_copy(update={"sf_intel_domain": d}) for d in dict.fromkeys(("credit", *(k.domain for k in pr.CHECKS.values()), *(k.domain for k in KINDS.values()), *(k.domain for k in STEPS.values())))]
+    apps += [apps[0].model_copy(update={"sf_intel_domain": d}) for d in dict.fromkeys(("credit", *(k.domain for k in pr.CHECKS.values()), *(k.domain for k in KINDS.values()), *(k.domain for k in STEPS.values()), "builder_project"))]
     found = await asyncio.gather(*(bridge.get_bridge().evaluate(m, "Loan", {}, "employee") for m in apps))
     return ONTOLOGY.map(found) | {"policy_source": "fallback" if any(p.get("source") == "fallback" for p in found) else "circulars"}
 
@@ -390,7 +390,8 @@ async def case_view(case_id: str) -> dict:
            "similar": [{"action": p["action"].replace("_", " ").lower(), "similarity": p["similarity"], "outcome": p.get("outcome_summary", "")} for p in ((c["result"] or {}).get("precedents") or [])[:3]],
            "first_signature": c["stage_meta"].get("first_signature"), "terms_heard": c["stage_meta"].get("terms_heard"), "papers": papers.check(c["stage_meta"].get("papers"), s) | {"shape": papers.shape(s)},
            "history": [{"at": e["ts"], "who": e["actor"], "what": e["event_type"].replace("_", " ").capitalize()} for e in ledger.entries(case_id, 60)]}
-    out |= {"checks": desk().view(c, s), "checks_left": [k.label for k in desk().left(c, s)], "conditions": desk().conditions(c, s), "parts": desk().parts(c, s), "valued": s.get("valued")}
+    out |= {"checks": desk().view(c, s), "checks_left": [k.label for k in desk().left(c, s)], "conditions": desk().conditions(c, s), "parts": desk().parts(c, s), "valued": s.get("valued"),
+            "project": desk().pd().load(c["stage_meta"]["project"])["name"] if c["stage_meta"].get("project") else None, "project_problem": desk().project_problem(c), "can_link": desk().can_link(c, s)}
     if c["committed"]:
         d = c["committed"]["downstream"]
         out |= {"sanction": d["sanction_letter_summary"], "checklist": checklist(c, s), "decided_by": c["committed"]["reviewer"], "reason": c["committed"]["reason_text"], "release_ref": d.get("disbursement_ref")}
@@ -411,6 +412,8 @@ def decide(user: dict, case_id: str, action: str, version: int, reason: str) -> 
         raise Problem("Choose one of the listed decisions.", 422)
     if version != c["version"]:
         raise Problem("This case changed while you were looking at it. Reload and check it again.")
+    if chosen["kind"] != "reject" and desk().project_problem(c):
+        raise Problem(desk().project_problem(c))
     waiting = desk().left(c, s)
     if waiting and chosen["kind"] != "reject":
         raise Problem("These property checks must be cleared first: " + ", ".join(k.label.lower() if k.key != "rera" else k.label for k in waiting) + ".")
@@ -496,6 +499,8 @@ def release(user: dict, case_id: str, part: int | None = None) -> None:
     unmet = [x["label"] for x in desk().conditions(c, s) if not x["done"]]
     if unmet:
         raise Problem("These conditions are not met yet: " + "; ".join(unmet) + ".")
+    if desk().project_problem(c):
+        raise Problem(desk().project_problem(c))
     if desk().mortgage_missing(c, s) and s["loan"] not in pr.LAST_AT_LENDER:
         raise Problem("The legal officer has not confirmed the mortgage yet, so the money can't be released.")
     plan = desk().parts(c, s)

@@ -344,6 +344,38 @@
    "text": "CERSAI filing must not be more than 30 days after the mortgage."
   }
  ],
+ "builder_project": [
+  {
+   "id": "PRACTICE/BP/2026/01",
+   "title": "Size of a project loan",
+   "text": "A project loan must not exceed 60% of the value of the project. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/BP/2026/02",
+   "title": "Builder's record",
+   "text": "A builder must have finished at least 2 projects before a project loan. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/BP/2026/03",
+   "title": "Flats sold",
+   "text": "Money is paid to a builder only if at least 50% of the flats are sold. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/BP/2026/04",
+   "title": "Cover from buyers' money",
+   "text": "The money in the RERA account and still to come from buyers must be at least 1.2 times the project loan paid out. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/BP/2026/05",
+   "title": "Checking RERA again",
+   "text": "RERA must have been checked not more than 90 days before each payment to a builder."
+  },
+  {
+   "id": "PRACTICE/BP/2026/06",
+   "title": "Payments match the work",
+   "text": "The share of a project loan paid out must not exceed the share of the building work that is done."
+  }
+ ],
  "foreclosure": [
   {
    "id": "PRACTICE/FC/2026/01",

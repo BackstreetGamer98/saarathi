@@ -68,6 +68,19 @@ These come from Decision Command's five Legal & Tech apps. They apply to all eig
 
 To try it: send a home loan, sign in as Divya and Arjun, and use *Practice details in order* or *with a problem*.
 
+## Builder projects
+
+This comes from Decision Command's APF project finance app. Open **Builder projects** as Rohan, the project finance officer.
+
+1. Rohan adds the project. The legal officer clears its title, legal opinion and RERA once, with the same rules as a home loan.
+2. The credit manager decides the project loan, if the builder wants one.
+3. The technical officer certifies the building work and what it is worth now.
+4. Rohan asks for each payment. The credit manager decides it and the CPC team releases it.
+
+- Payments never run ahead of the certified work, and RERA must have been checked recently. Flats sold and buyers' money are checked against circulars; a broken limit also needs the senior credit head.
+- Legal, technical, project, credit and senior staff can stop a project at once. That blocks payments already signed. Only the senior credit head can restart it, and not if they stopped it themself.
+- For a home loan on a new flat, the legal officer can use the project's checks. They are checked again for that loan. The loan is then paid in the same four stages, as the building goes up, and stops if the project stops.
+
 ## After the loan
 
 These come from Decision Command's five Servicing apps. Every loan gets an account when its money has been released. Open **Loan accounts** as Kavya, the customer service officer.

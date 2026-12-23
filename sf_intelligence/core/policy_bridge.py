@@ -186,6 +186,11 @@ _CAPS: List[Tuple[str, "re.Pattern"]] = [(k, re.compile(rx, re.IGNORECASE)) for 
     ("min_notice_balance_lakh", rf"legal notice[^.]{{0,40}}?at least\s+{_N}\s+lakh"),
     ("max_bounces_6m", rf"at most\s+{_N}\s+failed emis? in six months"),
     ("max_broken_promises", rf"at most\s+{_N}\s+broken promises?"),
+    ("max_project_ltv", rf"project loan[^.]{{0,40}}?exceed\s+{_N}\s?% of the value of the project"),
+    ("min_builder_projects", rf"finished at least\s+{_N}\s+projects?"),
+    ("min_presales_pct", rf"at least\s+{_N}\s?% of the flats"),
+    ("min_escrow_cover", rf"at least\s+{_N}\s+times the project loan"),
+    ("max_rera_check_days", rf"rera[^.]{{0,60}}?not more than\s+{_N}\s+days before each payment"),
     ("max_loan_lakh", rf"loan amount[^.]{{0,40}}?exceed\s+rs\.?\s?{_N}\s+lakh"),
     ("max_turnover_pct", rf"exceed\s+{_N}\s?% of (?:the )?(?:yearly sales|annual turnover|turnover)"),
 ]]

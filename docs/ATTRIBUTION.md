@@ -8,4 +8,5 @@
 | `kural/property.py` | The five Legal & Tech apps in SF Decision Command: their rules and answers, rewritten for Saarathi's screens | Your own project |
 | `kural/servicing.py` | The five Servicing apps in SF Decision Command: their rules and answers, rewritten for Saarathi's screens | Your own project |
 | `kural/recovery.py` | The five Collections apps in SF Decision Command: their rules and answers, rewritten for Saarathi's screens | Your own project |
+| `kural/projects.py` | The APF project finance app in SF Decision Command: its rules and answers, rewritten for Saarathi's screens | Your own project |
 | `kural/_detect.py` | Venus, `src/venus/redact/detect.py`; Venus is built on Freefall | MIT, see `docs/FREEFALL_LICENSE` |

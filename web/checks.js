@@ -17,12 +17,18 @@ function draw() {
   const k = c.checks.find(x => x.key === key), part = c.parts.find(p => !p.paid), f = n => c.session.fields.find(x => x.key === n)?.value;
   if (k) return $('#case').replaceChildren(h('button', { style: 'padding-left:0', onclick: () => { key = null; draw(); } }, '‹ ' + c.name), h('h1', { style: 'margin-bottom:20px' }, k.label), k.role === user.role && k.open && k.state !== 'first' ? form(k) : checkDetails(k, who));
   if (key === 'work' && part) return $('#case').replaceChildren(h('button', { style: 'padding-left:0', onclick: () => { key = null; draw(); } }, '‹ ' + c.name), h('h1', { style: 'margin-bottom:6px' }, `${part.name}: building work`), work(part));
-  const working = user.role === 'technical' && part && ['final', 'building'].includes(c.stage);
-  $('#case').replaceChildren(h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${c.session.loan}, ${c.case_id}`),
+  const working = user.role === 'technical' && part && !c.project && ['final', 'building'].includes(c.stage);
+  $('#case').replaceChildren(...[h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${c.session.loan}, ${c.case_id}`),
     h('div', { className: 'list' }, ...[['Property', f('property_kind')], ['Value given by the customer', money(f('asset_value'))], ['Loan asked for', money(f('loan_amount'))]].filter(x => x[1]).map(([a, b]) => h('div', { className: 'row' }, a, h('span', { className: 'v' }, b)))),
+    c.project && h('p', { className: 'note ' + (c.project_problem ? 'bad' : 'soft'), style: 'margin-top:16px' }, c.project_problem || `Part of the project ${c.project}. Its building work is certified on the project.`), user.role === 'legal' && c.can_link && link(),
     h('h2', { className: 'gap' }, 'Checks'),
     h('div', { className: 'list' }, c.checks.map(x => { const [t, cls] = checkState(x); return h('button', { className: 'row', onclick: () => { key = x.key; draw(); } }, h('span', {}, x.label, x.role !== user.role && h('span', { className: 'soft small' }, h('br'), `Done by the ${x.role} officer`)), h('span', { className: 'small ' + cls }, t)); }),
-      working ? h('button', { className: 'row', onclick: () => { key = 'work'; draw(); } }, h('span', {}, 'Building work', h('span', { className: 'soft small' }, h('br'), `Next: ${part.name.toLowerCase()}, ${part.work_needed}% of the work`)), h('span', { className: 'small ' + (part.ready ? 'soft' : 'warn') }, part.ready ? 'Certified' : 'To do')) : ''));
+      working ? h('button', { className: 'row', onclick: () => { key = 'work'; draw(); } }, h('span', {}, 'Building work', h('span', { className: 'soft small' }, h('br'), `Next: ${part.name.toLowerCase()}, ${part.work_needed}% of the work`)), h('span', { className: 'small ' + (part.ready ? 'soft' : 'warn') }, part.ready ? 'Certified' : 'To do')) : '')].filter(Boolean));
+}
+function link() {
+  const pick = h('select', { 'aria-label': 'Project' }, h('option', { value: '' }, 'Choose')), d = h('details', { style: 'margin-top:16px' }, h('summary', { style: 'cursor:pointer' }, "This flat is in a builder's project"), h('div', { className: 'bar', style: 'margin-top:10px;flex-wrap:nowrap' }, pick, h('button', { className: 'quiet', style: 'white-space:nowrap', onclick: act(async () => { const r = await api(`/cases/${open}/project`, { project: pick.value }); toast('The project\'s title, opinion and RERA were checked for this loan.'); return r; }) }, 'Use its checks')));
+  go(async () => pick.append(...(await api('/projects')).filter(x => x.ready).map(x => h('option', { value: x.id }, `${x.name}, ${x.builder}`))))();
+  return d;
 }
 function form(k) {
   const inputs = {}, d = k.data || {};

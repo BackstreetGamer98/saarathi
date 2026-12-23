@@ -18,7 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import engine.policy_bridge as bridge
 from config.db import get_db
 from config.settings import ROOT, settings
-from kural import intelligence as brain, papers, property as pr, property_desk, service as sv, service_desk, speech, store
+from kural import intelligence as brain, papers, project_desk, projects as pj, property as pr, property_desk, service as sv, service_desk, speech, store
 from kural.brains import get_brain
 from kural.languages import CONSENT, LANGS, SPEECH_TAG, sample
 from kural.loans import LOANS, manifests
@@ -36,6 +36,7 @@ USERS = {  # practice people. There are no passwords: this is a demo sign-in, no
     "lakshmi": {"id": "lakshmi", "name": "Lakshmi", "role": "expert", "title": "Policy expert"},
     "divya": {"id": "divya", "name": "Divya", "role": "legal", "title": "Legal officer"},
     "arjun": {"id": "arjun", "name": "Arjun", "role": "technical", "title": "Technical officer"},
+    "rohan": {"id": "rohan", "name": "Rohan", "role": "projects", "title": "Project finance officer"},
     "kavya": {"id": "kavya", "name": "Kavya", "role": "service", "title": "Customer service officer"},
     "vikram": {"id": "vikram", "name": "Vikram", "role": "collector", "title": "Collections officer"},
     "nalini": {"id": "nalini", "name": "Nalini", "role": "collhead", "title": "Collections head"},
@@ -64,6 +65,7 @@ def prepare() -> None:
         register_app(m, builtin=True, overwrite=True)
     store.init()
     service_desk.init()
+    project_desk.init()
     sm._init()
     ledger._init()
     if not get_db().execute("SELECT name FROM sqlite_master WHERE name='episodic_memory'").fetchone() or not get_db().execute("SELECT 1 FROM episodic_memory LIMIT 1").fetchone():
@@ -397,6 +399,93 @@ async def account_papers(cid: str, b: Returned, user: dict = role("cpc")):
     return service_desk.view(cid)
 
 
+# ---------------------------------------------------------------- builder projects
+team = ("projects", "legal", "technical", "credit", "senior", "cpc")
+
+
+@app.get("/api/projects")
+async def projects(user: dict = role(*team)):
+    return project_desk.listing()
+
+
+@app.post("/api/projects", status_code=201)
+async def project_add(b: dict, user: dict = role("projects")):
+    return project_desk.view(project_desk.add(user, b))
+
+
+@app.get("/api/projects/{pid}")
+async def project(pid: str, user: dict = role(*team)):
+    return project_desk.view(pid)
+
+
+@app.get("/api/projects/{pid}/practice/{kind}")
+async def project_practice(pid: str, kind: str, good: bool = True, user: dict = role("projects", "legal", "technical")):
+    if kind != "work":
+        project_desk._kind(kind)
+    return pj.practice(kind, project_desk.load(pid), good)
+
+
+@app.post("/api/projects/{pid}/items/{kind}")
+async def project_fill(pid: str, kind: str, b: dict, user: dict = role("projects", "legal")):
+    await project_desk.fill(user, pid, kind, b)
+    return project_desk.view(pid)
+
+
+class ProjectDecision(BaseModel):
+    action: str
+    rev: int
+    reason: str = Field("", max_length=1000)
+    value: int | None = None
+
+
+@app.post("/api/projects/{pid}/items/{kind}/decide")
+async def project_decide(pid: str, kind: str, b: ProjectDecision, user: dict = role("legal", "credit", "senior")):
+    await project_desk.decide(user, pid, kind, b.action, b.rev, b.reason, b.value)
+    return project_desk.view(pid)
+
+
+@app.post("/api/projects/{pid}/work")
+async def project_work(pid: str, b: dict, user: dict = role("technical")):
+    await project_desk.certify(user, pid, b)
+    return project_desk.view(pid)
+
+
+class Rev(BaseModel):
+    rev: int
+
+
+@app.post("/api/projects/{pid}/release")
+async def project_release(pid: str, b: Rev, user: dict = role("cpc")):
+    await project_desk.release(user, pid, b.rev)
+    return project_desk.view(pid)
+
+
+class Why(BaseModel):
+    reason: str = Field("", max_length=1000)
+
+
+@app.post("/api/projects/{pid}/stop")
+async def project_stop(pid: str, b: Why, user: dict = role(*project_desk.MAY_STOP)):
+    project_desk.stop(user, pid, b.reason)
+    return project_desk.view(pid)
+
+
+@app.post("/api/projects/{pid}/restart")
+async def project_restart(pid: str, b: Why, user: dict = role("senior")):
+    project_desk.restart(user, pid, b.reason)
+    return project_desk.view(pid)
+
+
+class Link(BaseModel):
+    project: str
+
+
+@app.post("/api/cases/{cid}/project")
+async def case_project(cid: str, b: Link, user: dict = role("legal")):
+    await property_desk.use_project(user, cid, b.project)
+    return await sv.case_view(cid)
+
+
 # ---------------------------------------------------------------- the property
 @app.post("/api/cases/{cid}/checks/{key}")
 async def check_save(cid: str, key: str, b: dict, user: dict = role("legal", "technical")):
@@ -579,6 +668,6 @@ async def plugin_teach(b: Teach, user: dict = Depends(me)):
     return {"ok": True}
 
 
-for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
+for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/projects": "projects", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
     app.add_api_route(path, (lambda p: (lambda: FileResponse(WEB / f"{p}.html", headers={"Cache-Control": "no-cache"})))(page), include_in_schema=False)
 app.mount("/web", StaticFiles(directory=WEB), name="web")

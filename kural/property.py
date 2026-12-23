@@ -82,7 +82,7 @@ def choices(check: Check, key: str, given: tuple, loan: Loan) -> list[str]:
     return [o for o in given if not (check.key == "rera" and loan.key in RERA_MUST and o.startswith("Not needed"))]
 
 
-LIMITS = {"number": (0, 200), "decimal": (0, 100), "money": (1000, 1_000_000_000), "money0": (0, 1_000_000_000)}
+LIMITS = {"number": (0, 200), "count": (0, 100_000), "decimal": (0, 100), "money": (1000, 1_000_000_000), "money0": (0, 1_000_000_000)}
 
 
 def read_fields(fields: list | tuple, data: dict, skip: set | frozenset = frozenset()) -> dict:

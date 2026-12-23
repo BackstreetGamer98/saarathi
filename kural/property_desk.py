@@ -41,7 +41,7 @@ def _is_open(c: dict, s: dict, check: pr.Check) -> bool:
 def waiting_for(c: dict, s: dict) -> list[str]:
     """Roles with something to do on this property now."""
     out = {"senior" if _meta(c, k).get("state") == "first" else k.role for k in pr.needed(sv.loan_of(s), s) if _is_open(c, s, k)}
-    part = next((p for p in parts(c, s) if not p["paid"]), None)
+    part = None if c["stage_meta"].get("project") else next((p for p in parts(c, s) if not p["paid"]), None)
     if part and not part["ready"] and sv.stage(c) in ("final", "building"):
         out.add("technical")
     return sorted(out)
@@ -141,16 +141,59 @@ async def _clear(user: dict, case_id: str, s: dict, check: pr.Check, new: dict) 
         await sm.run_pipeline(case_id, force=True)
 
 
+# ---------------------------------------------------------------- a flat in a builder's project
+def pd():
+    from kural import project_desk  # it builds on service.py, so it is loaded when first needed
+    return project_desk
+
+
+def can_link(c: dict, s: dict) -> bool:
+    return not c["committed"] and s["loan"] in ("home", "affordable") and any(k.key == "rera" for k in pr.needed(sv.loan_of(s), s)) and not c["stage_meta"].get("project")
+
+
+async def use_project(user: dict, case_id: str, pid: str) -> None:
+    """Uses the project's title, opinion and RERA details for one home loan. They are checked again, as they stand today."""
+    c, s = sv._case(case_id)
+    p, loan = pd().load(pid), sv.loan_of(s)
+    if not can_link(c, s):
+        raise sv.Problem("This loan can't be linked to a project now.")
+    if not pd().usable(p):
+        raise sv.Problem("Home loans can't use this project now, because it is stopped or not fully checked.")
+    new = {}
+    for k in pr.needed(loan, s):
+        if k.key in ("title", "opinion", "rera") and _is_open(c, s, k) and _meta(c, k).get("state") != "first":
+            data = pr.tidy(k, p["items"][k.key]["data"], loan)
+            result = await _judge(k, data)
+            new[f"check_{k.key}"] = {"state": "checked", "data": data, "result": result, "rev": _meta(c, k).get("rev", 0) + 1, "by": user["id"]}
+            if result["status"] == "pass" and not result["look"]:
+                new[f"check_{k.key}"] |= {"state": "cleared", "action": k.actions[0][0], "reason": f"From the project {p['name']}.", "decided_by": user["id"], "conditions": ""}
+    c, s = sv._case(case_id)
+    if not can_link(c, s) or not pd().usable(pd().load(pid)):
+        raise sv.Problem("Something changed while this was checked. Try again.")
+    sm.set_meta(case_id, new | {"project": pid, "project_stages": not p["work"] or p["work"]["done"] < 100})
+    ledger.append(case_id, "PROJECT_LINKED", {"project": pid, "cleared": [k for k, v in new.items() if v["state"] == "cleared"]}, actor=user["id"])
+
+
+def project_problem(c: dict) -> str:
+    """Why the builder's project stops this loan, if it does."""
+    pid = c["stage_meta"].get("project")
+    if not pid:
+        return ""
+    p = pd().load(pid)
+    return "" if pd().usable(p) else f"The builder's project {p['name']} is stopped or being checked again, so this loan can't go ahead now."
+
+
 # ---------------------------------------------------------------- building in stages
 def parts(c: dict, s: dict) -> list[dict]:
-    if not c["committed"] or not pr.in_stages(sv.loan_of(s), s) or sv.stage(c) == "rejected":
+    if not c["committed"] or not (pr.in_stages(sv.loan_of(s), s) or c["stage_meta"].get("project_stages")) or sv.stage(c) == "rejected":
         return []
+    built = pd().load(c["stage_meta"]["project"])["work"] if c["stage_meta"].get("project_stages") else None  # a flat goes up with its building
     amount, out, done, given = c["committed"]["downstream"]["sanction_letter_summary"]["sanctioned_amount"], [], 0, 0
     for i, (name, share) in enumerate(pr.STAGES):
         done += share
         pay = round(amount * done / 100) - given  # the last part takes up any rounding
         given += pay
-        cert = c["stage_meta"].get(f"part_{i}_work")
+        cert = built if c["stage_meta"].get("project_stages") else c["stage_meta"].get(f"part_{i}_work")
         out.append({"part": i, "name": name, "amount": pay, "work_needed": done, "work": cert, "ready": bool(cert and cert["done"] >= done), "paid": c["stage_meta"].get(f"part_{i}_paid")})
     return out
 
@@ -159,6 +202,8 @@ def certify(user: dict, case_id: str, part: int, done: int, visited: str) -> Non
     c, s = sv._case(case_id)
     if sv.stage(c) not in ("final", "building"):
         raise sv.Problem("Building work is certified after the loan is approved and the terms are read.")
+    if c["stage_meta"].get("project_stages"):
+        raise sv.Problem("The work on this flat is certified on the builder's project.")
     due = next((p for p in parts(c, s) if not p["paid"]), None)
     if not due or due["part"] != part:
         raise sv.Problem("That stage is not the next one. Reload and look again.")

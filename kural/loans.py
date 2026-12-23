@@ -92,6 +92,13 @@ CHECKS |= {  # limits on collecting missed EMIs, used by recovery.py
     "min_notice_balance_lakh": ("Balance for a legal notice", "balance_lakh", " lakh"),
     "min_repossession_notice_days": ("Days since the legal notice", "notice_days", " days"),
 }
+CHECKS |= {  # limits on builder projects, used by projects.py
+    "max_project_ltv": ("Project loan against the project's value", "project_ltv", "%"),
+    "min_builder_projects": ("Projects the builder has finished", "builder_projects", ""),
+    "min_presales_pct": ("Flats sold", "presales_pct", "%"),
+    "min_escrow_cover": ("Buyers' money against the loan paid out", "escrow_cover", " times"),
+    "max_rera_check_days": ("Days since RERA was checked", "rera_age_days", " days"),
+}
 ENGINE_CHECKS = ("max_ltv", "max_foir", "min_credit_score", "max_tenure_years")  # the engine enforces these itself
 BASIC = ["max_foir", "min_credit_score", "max_tenure_years"]
 
