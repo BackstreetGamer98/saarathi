@@ -47,6 +47,18 @@ CHECKS = {  # limit in a circular: (what it is, the loan's own figure, unit)
     "min_months_before_topup": ("Months repaid so far", "months_paid", " months"),
     "min_business_continuity_years": ("Years in business", "experience_years", " years"),
 }
+CHECKS |= {  # limits on the property itself, used by property.py
+    "min_title_years": ("Years of ownership traced", "chain_of_title_years", " years"),
+    "max_open_charges": ("Open charges on the property", "open_charges", ""),
+    "max_court_cases": ("Court cases pending", "litigation_count", ""),
+    "max_opinion_days": ("Age of the legal opinion", "opinion_age_days", " days"),
+    "max_open_conditions": ("Conditions still open in the opinion", "open_conditions", ""),
+    "max_open_complaints": ("Open RERA complaints", "open_complaints", ""),
+    "max_valuer_gap_pct": ("Difference between the two valuations", "valuer_variance_pct", "%"),
+    "max_site_visit_days": ("Age of the site visit", "site_visit_age_days", " days"),
+    "min_distress_pct": ("Quick-sale value against the valuation", "distress_pct", "%"),
+    "max_cersai_days": ("Days from the mortgage to CERSAI filing", "cersai_age_days", " days"),
+}
 ENGINE_CHECKS = ("max_ltv", "max_foir", "min_credit_score", "max_tenure_years")  # the engine enforces these itself
 BASIC = ["max_foir", "min_credit_score", "max_tenure_years"]
 
@@ -157,9 +169,9 @@ TRADING = Papers({"gst": "GST returns", "bank": "Bank statement", "udyam": "Udya
 
 VEHICLE_LIST = ("e-NACH mandate checked", "Loan noted on the RC", "Customer's own share received", "Insurance names Sundaram Finance")
 MACHINE_LIST = ("e-NACH mandate checked", "Loan noted on the machine's papers", "Customer's own share received", "Insurance names Sundaram Finance")
-PROPERTY_LIST = ("e-NACH mandate checked", "Mortgage registered (MODT)", "Legal opinion says the title is clear", "Property insurance received")
-PLOT_LIST = ("e-NACH mandate checked", "Mortgage registered (MODT)", "Legal opinion says the title is clear", "Plot boundary checked on site")
-TOPUP_LIST = ("e-NACH mandate updated", "Mortgage extended to cover the top-up", "Home is complete and occupied", "Property insurance is current")
+PROPERTY_LIST = ("e-NACH mandate checked", "Loan agreement signed", "Original title deeds received", "Property insurance received")
+PLOT_LIST = ("e-NACH mandate checked", "Loan agreement signed", "Original title deeds received", "Plot boundary checked on site")
+TOPUP_LIST = ("e-NACH mandate updated", "Top-up agreement signed", "Home is complete and occupied", "Property insurance is current")
 TAKEOVER_LIST = ("e-NACH mandate checked", "Payment made out to the present lender only", "Present lender agreed to hand over the title deeds", "Property insurance received")
 BUSINESS_LIST = ("e-NACH mandate checked", "Guarantor has signed", "Business bank account checked", "Loan agreement signed")
 

@@ -12,7 +12,7 @@ import time
 
 import engine.policy_bridge as bridge
 from config.db import get_db
-from kural import papers, store
+from kural import papers, property as pr, store
 from kural.brains import BrainError, RedactionError
 from kural.english import INDIC
 from kural.extract import Found, clean, extract
@@ -182,6 +182,8 @@ def practice_bureau(user: dict, s: dict, score: int) -> dict:
 
 def attributes(s: dict) -> dict:
     v = values(s)
+    if s.get("valued") and v.get("asset_value"):
+        v["asset_value"] = min(v["asset_value"], s["valued"])  # the accepted valuation, when it is lower than we were told
     a: dict = {}
     if v.get("applicant_name"):
         a["applicant_name"] = v["applicant_name"]
@@ -287,7 +289,7 @@ async def eligibility(s: dict) -> dict:
 
 async def policy_map() -> dict:
     apps = [get_app(v.app) for x in LOANS.values() for v in x.variants.values()]
-    apps.append(apps[0].model_copy(update={"sf_intel_domain": "credit"}))
+    apps += [apps[0].model_copy(update={"sf_intel_domain": d}) for d in dict.fromkeys(("credit", *(k.domain for k in pr.CHECKS.values())))]
     found = await asyncio.gather(*(bridge.get_bridge().evaluate(m, "Loan", {}, "employee") for m in apps))
     return ONTOLOGY.map(found) | {"policy_source": "fallback" if any(p.get("source") == "fallback" for p in found) else "circulars"}
 
@@ -326,6 +328,11 @@ def _case(case_id: str) -> tuple[dict, dict]:
     return sm.get_case(case_id, include_docs=False), s
 
 
+def desk():
+    from kural import property_desk  # it builds on this file, so it is loaded when first needed
+    return property_desk
+
+
 def stage(c: dict) -> str:
     done = c["committed"]
     if not done:
@@ -335,14 +342,17 @@ def stage(c: dict) -> str:
         return "released"
     if d["downstream_status"] != "PENDING_CPC_RELEASE":
         return "rejected"
+    if c["stage_meta"].get("part_0_paid"):
+        return "building"
     return "final" if c["stage_meta"].get("terms_heard") else "terms"
 
 
 def cases() -> list[dict]:
     out = []
-    for r in get_db().execute("SELECT case_id, json_extract(body, '$.loan') AS loan FROM kural_sessions WHERE case_id IS NOT NULL ORDER BY updated_at DESC LIMIT 200"):
-        c = sm.get_case(r["case_id"], include_docs=False)
-        out.append({"case_id": c["case_id"], "name": c["applicant_name"], "loan": LOANS[r["loan"] or "cv"].label, "amount": c["base_attrs"].get("loan_amount"), "stage": stage(c), "at": c["created_at"]})
+    for r in get_db().execute("SELECT case_id FROM kural_sessions WHERE case_id IS NOT NULL ORDER BY updated_at DESC LIMIT 200"):
+        c, s = _case(r["case_id"])
+        out.append({"case_id": c["case_id"], "name": c["applicant_name"], "loan": loan_of(s).label, "amount": c["base_attrs"].get("loan_amount"), "stage": stage(c), "at": c["created_at"],
+                    "waiting_for": desk().waiting_for(c, s), "checks": bool(pr.needed(loan_of(s), s)), "checks_left": bool(desk().left(c, s)) and not c["committed"]})
     return out
 
 
@@ -357,6 +367,7 @@ async def case_view(case_id: str) -> dict:
            "similar": [{"action": p["action"].replace("_", " ").lower(), "similarity": p["similarity"], "outcome": p.get("outcome_summary", "")} for p in ((c["result"] or {}).get("precedents") or [])[:3]],
            "first_signature": c["stage_meta"].get("first_signature"), "terms_heard": c["stage_meta"].get("terms_heard"), "papers": papers.check(c["stage_meta"].get("papers"), s) | {"shape": papers.shape(s)},
            "history": [{"at": e["ts"], "who": e["actor"], "what": e["event_type"].replace("_", " ").capitalize()} for e in ledger.entries(case_id, 60)]}
+    out |= {"checks": desk().view(c, s), "checks_left": [k.label for k in desk().left(c, s)], "conditions": desk().conditions(c, s), "parts": desk().parts(c, s), "valued": s.get("valued")}
     if c["committed"]:
         d = c["committed"]["downstream"]
         out |= {"sanction": d["sanction_letter_summary"], "checklist": checklist(c, s), "decided_by": c["committed"]["reviewer"], "reason": c["committed"]["reason_text"], "release_ref": d.get("disbursement_ref")}
@@ -377,6 +388,9 @@ def decide(user: dict, case_id: str, action: str, version: int, reason: str) -> 
         raise Problem("Choose one of the listed decisions.", 422)
     if version != c["version"]:
         raise Problem("This case changed while you were looking at it. Reload and check it again.")
+    waiting = desk().left(c, s)
+    if waiting and chosen["kind"] != "reject":
+        raise Problem("These property checks must be cleared first: " + ", ".join(k.label.lower() if k.key != "rera" else k.label for k in waiting) + ".")
     first, reason = c["stage_meta"].get("first_signature"), " ".join(reason.split())[:400]
     outside = two_signatures(c, s, chosen)
     if not first and user["role"] != "credit":
@@ -436,16 +450,18 @@ def save_papers(user: dict, case_id: str, data: dict) -> dict:
 
 
 def tick(user: dict, case_id: str, item: str, done: bool) -> None:
-    _case(case_id)
+    c, _ = _case(case_id)
+    if stage(c) not in ("terms", "final"):
+        raise Problem("The checklist is closed, because money has already been released.")
     sm.toggle_check(case_id, item, done)
     ledger.append(case_id, "CHECKLIST", {"item": item, "done": done}, actor=user["id"])
 
 
-def release(user: dict, case_id: str) -> None:
+def release(user: dict, case_id: str, part: int | None = None) -> None:
     c, s = _case(case_id)
     if stage(c) == "released":
         raise Problem("This loan has already been released.")
-    if stage(c) != "final":
+    if stage(c) not in ("final", "building"):
         raise Problem("The loan must be approved and the terms read to the customer first.")
     if user["id"] in (s["officer"], c["committed"]["reviewer"], (c["stage_meta"].get("first_signature") or {}).get("by")):
         raise Problem("Someone who sent or approved this loan can't also release it.", 403)
@@ -454,6 +470,24 @@ def release(user: dict, case_id: str) -> None:
     left = [i["label"] for i in checklist(c, s) if not i["done"]]
     if left:
         raise Problem("Still to finish: " + ", ".join(left) + ".")
+    unmet = [x["label"] for x in desk().conditions(c, s) if not x["done"]]
+    if unmet:
+        raise Problem("These conditions are not met yet: " + "; ".join(unmet) + ".")
+    if desk().mortgage_missing(c, s) and s["loan"] not in pr.LAST_AT_LENDER:
+        raise Problem("The legal officer has not confirmed the mortgage yet, so the money can't be released.")
+    plan = desk().parts(c, s)
+    if plan:
+        due = next(p for p in plan if not p["paid"])
+        if part != due["part"]:
+            raise Problem("That stage is not the next one to pay. Reload and look again.")
+        if not due["ready"]:
+            raise Problem(f"The technical officer must certify that {due['work_needed']}% of the work is done before this payment.")
+        if user["id"] == due["work"]["by"]:
+            raise Problem("The person who certified the work can't also release the money.", 403)
+        sm.set_meta(case_id, {f"part_{part}_paid": {"at": time.time(), "by": user["id"], "amount": due["amount"]}})
+        ledger.append(case_id, "STAGE_PAYMENT_RELEASED", {"stage": due["name"], "amount": due["amount"]}, actor=user["id"])
+        if part < len(plan) - 1:
+            return
     sm.complete_downstream(case_id, actor=user["id"])
 
 

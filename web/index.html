@@ -6,6 +6,6 @@
 <script type="module">
 import {$,h,api,go} from '/web/kural.js';
 const s = await api('/setup');
-$('#people').append(...s.users.map(u => h('button',{className:'row',onclick:go(async()=>{await api('/login',{user:u.id});location.href={officer:'/field',expert:'/expert'}[u.role]||'/desk'})},h('span',{},u.title,h('br'),h('span',{className:'soft small'},u.name)),h('span',{className:'soft'},'›'))));
+$('#people').append(...s.users.map(u => h('button',{className:'row',onclick:go(async()=>{await api('/login',{user:u.id});location.href={officer:'/field',expert:'/expert',legal:'/checks',technical:'/checks'}[u.role]||'/desk'})},h('span',{},u.title,h('br'),h('span',{className:'soft small'},u.name)),h('span',{className:'soft'},'›'))));
 $('#about').textContent = `Practice version. Every person${s.policy==='practice'?', circular':''} and credit score is made up, and there are no passwords yet. ${s.brain==='offline'?'No AI service is connected.':s.brain==='claude'?'Claude helps with sentences the built-in rules miss.':'The company model helps with sentences the built-in rules miss.'}`;
 </script></body></html>

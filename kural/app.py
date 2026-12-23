@@ -18,7 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import engine.policy_bridge as bridge
 from config.db import get_db
 from config.settings import ROOT, settings
-from kural import intelligence as brain, papers, service as sv, speech, store
+from kural import intelligence as brain, papers, property as pr, property_desk, service as sv, speech, store
 from kural.brains import get_brain
 from kural.languages import CONSENT, LANGS, SPEECH_TAG, sample
 from kural.loans import LOANS, manifests
@@ -34,6 +34,8 @@ USERS = {  # practice people. There are no passwords: this is a demo sign-in, no
     "meera": {"id": "meera", "name": "Meera", "role": "senior", "title": "Senior credit head"},
     "suresh": {"id": "suresh", "name": "Suresh", "role": "cpc", "title": "CPC head"},
     "lakshmi": {"id": "lakshmi", "name": "Lakshmi", "role": "expert", "title": "Policy expert"},
+    "divya": {"id": "divya", "name": "Divya", "role": "legal", "title": "Legal officer"},
+    "arjun": {"id": "arjun", "name": "Arjun", "role": "technical", "title": "Technical officer"},
 }
 MAX_UPLOAD = 15 * 1024 * 1024
 state: dict = {}
@@ -286,8 +288,54 @@ async def case_tick(cid: str, b: Tick, user: dict = role("cpc")):
 
 
 @app.post("/api/cases/{cid}/release")
-async def case_release(cid: str, user: dict = role("cpc")):
-    sv.release(user, cid)
+async def case_release(cid: str, part: int | None = None, user: dict = role("cpc")):
+    sv.release(user, cid, part)
+    return await sv.case_view(cid)
+
+
+# ---------------------------------------------------------------- the property
+@app.post("/api/cases/{cid}/checks/{key}")
+async def check_save(cid: str, key: str, b: dict, user: dict = role("legal", "technical")):
+    await property_desk.save(user, cid, key, b)
+    return await sv.case_view(cid)
+
+
+@app.get("/api/cases/{cid}/checks/{key}/practice")
+async def check_practice(cid: str, key: str, good: bool = True, user: dict = role("legal", "technical")):
+    _, s = sv._case(cid)
+    if key not in pr.CHECKS:
+        raise Problem("That check does not exist.", 404)
+    return pr.practice(pr.CHECKS[key], s, good)
+
+
+class CheckDecision(BaseModel):
+    action: str
+    rev: int
+    reason: str = Field("", max_length=1000)
+    value: int | None = None
+
+
+@app.post("/api/cases/{cid}/checks/{key}/decide")
+async def check_decide(cid: str, key: str, b: CheckDecision, user: dict = role("legal", "technical", "senior")):
+    await property_desk.decide(user, cid, key, b.action, b.rev, b.reason, b.value)
+    return await sv.case_view(cid)
+
+
+class Work(BaseModel):
+    part: int
+    done: int
+    visited: str
+
+
+@app.post("/api/cases/{cid}/work")
+async def case_work(cid: str, b: Work, user: dict = role("technical")):
+    property_desk.certify(user, cid, b.part, b.done, b.visited)
+    return await sv.case_view(cid)
+
+
+@app.post("/api/cases/{cid}/condition")
+async def case_condition(cid: str, b: Tick, user: dict = role("cpc")):
+    property_desk.condition(user, cid, b.item, b.done)
     return await sv.case_view(cid)
 
 
@@ -427,6 +475,6 @@ async def plugin_teach(b: Teach, user: dict = Depends(me)):
     return {"ok": True}
 
 
-for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
+for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
     app.add_api_route(path, (lambda p: (lambda: FileResponse(WEB / f"{p}.html", headers={"Cache-Control": "no-cache"})))(page), include_in_schema=False)
 app.mount("/web", StaticFiles(directory=WEB), name="web")

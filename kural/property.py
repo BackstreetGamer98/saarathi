@@ -1,0 +1,152 @@
+"""Legal and technical checks on a property, from Decision Command's Legal & Tech apps, and the stages a building loan is paid in.
+What is checked is here. Who does it, and what happens next, is in property_desk.py. The limits come from circulars."""
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from datetime import date
+
+from kural.loans import PROPERTY, Loan
+
+YN = ("Yes", "No")
+
+
+@dataclass(frozen=True)
+class Check:
+    key: str
+    label: str
+    role: str  # who does it
+    app: str  # the Decision Command app it comes from
+    domain: str
+    fields: tuple  # (key, label, kind, choices)
+    needs: tuple  # limits that must come from a real circular
+    basics: tuple  # (label, figure): must be true, whatever a circular says
+    look: tuple  # (label, figure): shown to the person deciding
+    actions: tuple  # (name, label, kind)
+    before_approval: bool = True
+
+
+HOLD = "hold"
+CHECKS = {c.key: c for c in [
+    Check("title", "Property title", "legal", "LEGAL_TITLE", "legal_title",
+          (("years", "Years of ownership traced", "number", ()), ("charges", "Open charges on the property", "number", ()), ("cases", "Court cases pending", "number", ()),
+           ("seller", "Every past seller had the right to sell", "choice", YN), ("tax", "Land and tax records are in the owner's name", "choice", YN), ("poa", "An unregistered power of attorney was used", "choice", YN)),
+          ("min_title_years", "max_open_charges", "max_court_cases"), (("Every past seller had the right to sell", "seller_ok"),),
+          (("Land and tax records in the owner's name", "mutation_done"), ("No unregistered power of attorney", "poa_ok")),
+          (("CLEAR_TITLE", "The title is clear", "approve"), ("CLEAR_WITH_CONDITIONS", "Clear, with conditions to meet before release", "conditions"), ("REQUEST_ADDITIONAL_DOCS", "Ask for more papers", HOLD), ("REJECT_TITLE", "The title is not acceptable", "reject"))),
+    Check("opinion", "Legal opinion", "legal", "LEGAL_OPINION_REVIEW", "legal_title",
+          (("panel", "The advocate is on our panel", "choice", YN), ("dated", "Date of the opinion", "date", ()), ("open", "Conditions still open in the opinion", "number", ())),
+          ("max_opinion_days", "max_open_conditions"), (("The advocate is on our panel", "advocate_empanelled"),), (),
+          (("ACCEPT_OPINION", "Accept the opinion", "approve"), ("SEEK_CLARIFICATION", "Ask the advocate to explain", HOLD), ("REJECT_OPINION", "Reject the opinion", "reject"))),
+    Check("rera", "RERA registration", "legal", "RERA_COMPLIANCE_CHECK", "rera",
+          (("state", "RERA registration", "choice", ("Registered", "Not registered", "Not needed for this property")), ("number", "RERA number", "text", ()), ("progress", "The builder's quarterly reports are filed", "choice", YN), ("complaints", "Open RERA complaints", "number", ())),
+          ("max_open_complaints",), (("The project is registered with RERA", "rera_valid"),), (("Quarterly reports filed", "qpr_filed"),),
+          (("CONFIRM_COMPLIANT", "RERA is in order", "approve"), ("REQUEST_UPDATE", "Ask the builder for an update", HOLD), ("BLOCK_PROJECT", "Do not lend on this project", "reject"))),
+    Check("valuation", "Valuation", "technical", "TECH_VALUATION", "valuation",
+          (("first", "First valuer's figure", "money", ()), ("second", "Second valuer's figure", "money", ()), ("distress", "Value in a quick sale", "money", ()), ("visited", "Date of the site visit", "date", ()), ("matches", "The building matches the approved plan", "choice", YN)),
+          ("max_valuer_gap_pct", "max_site_visit_days", "min_distress_pct"), (), (("Building matches the approved plan", "plan_ok"),),
+          (("ACCEPT_VALUATION", "Accept the lower of the two figures", "approve"), ("ACCEPT_WITH_HAIRCUT", "Accept a lower value", "value"), ("REQUEST_REVALUATION", "Ask for a new valuation", HOLD), ("REJECT_VALUATION", "The property is not acceptable", "reject"))),
+    Check("mortgage", "Mortgage and CERSAI", "legal", "MORTGAGE_CREATION_CERSAI", "mortgage",
+          (("deed", "The mortgage deed is registered", "choice", YN), ("stamp", "Stamp duty is paid", "choice", YN), ("made", "Date of the mortgage", "date", ()), ("filed", "Date filed with CERSAI", "date", ()), ("number", "CERSAI number", "text", ())),
+          ("max_cersai_days",), (("The mortgage deed is registered", "deed_registered"), ("Stamp duty is paid", "stamp_paid")), (),
+          (("CONFIRM_CHARGE_CREATED", "The mortgage is in place", "approve"), ("REQUEST_DOCS", "Ask for more papers", HOLD)), before_approval=False),
+]}
+LAST_AT_LENDER = ("takeover",)  # the other lender gives up the deeds only after being paid, so this mortgage comes after the release
+RERA_MUST = ("home",)  # a new home from a builder. Elsewhere the officer may record that RERA is not needed, with a reason
+
+STAGES = (("Foundation", 25), ("Walls", 25), ("Roof", 30), ("Finishing", 20))  # share of the loan paid for each
+
+
+def values(s: dict) -> dict:
+    return {k: f["value"] for k, f in s["fields"].items()}
+
+
+def needed(loan: Loan, s: dict) -> list[Check]:
+    if loan.group != PROPERTY:
+        return []
+    rera = loan.key in ("affordable", "plot") or loan.key == "home" and values(s).get("home_use") == "Buy a new home"
+    return [c for c in CHECKS.values() if c.key != "rera" or rera]
+
+
+def in_stages(loan: Loan, s: dict) -> bool:
+    return loan.key == "extend" or loan.key == "home" and values(s).get("home_use") == "Build a home"
+
+
+def label(check: Check, key: str, text: str, loan: Loan) -> str:
+    if check.key == "title" and key == "charges" and loan.key in ("topup", "takeover"):
+        return "Open charges, not counting the present home loan"
+    return text
+
+
+def choices(check: Check, key: str, given: tuple, loan: Loan) -> list[str]:
+    return [o for o in given if not (check.key == "rera" and loan.key in RERA_MUST and o.startswith("Not needed"))]
+
+
+def tidy(check: Check, data: dict, loan: Loan) -> dict:
+    """Checks what was typed. Raises ValueError with a sentence to show."""
+    out: dict = {}
+    skip = {"number", "progress", "complaints"} if check.key == "rera" and data.get("state") != "Registered" else set()
+    for key, text, kind, given in check.fields:
+        v, text = " ".join(str(data.get(key) if data.get(key) is not None else "").split())[:60], label(check, key, text, loan)
+        if key in skip:
+            out[key] = ""
+        elif not v:
+            raise ValueError(f"Fill in: {text}.")
+        elif kind == "choice":
+            if v not in choices(check, key, given, loan):
+                raise ValueError(f"{text}: choose one from the list.")
+            out[key] = v
+        elif kind == "date":
+            try:
+                day = date.fromisoformat(v)
+            except ValueError:
+                raise ValueError(f"{text}: enter a date.") from None
+            if day > date.today():
+                raise ValueError(f"{text} can't be in the future.")
+            out[key] = day.isoformat()
+        elif kind == "text":
+            out[key] = v
+        else:
+            try:
+                n = float(v.replace(",", "").replace("₹", ""))
+            except ValueError:
+                raise ValueError(f"{text} must be a number.") from None
+            if not (1000 if kind == "money" else 0) <= n <= (1_000_000_000 if kind == "money" else 200) or not n.is_integer():
+                raise ValueError(f"{text}: that number does not look right.")
+            out[key] = int(n)
+    if check.key == "valuation" and out["distress"] > min(out["first"], out["second"]):
+        raise ValueError("The quick-sale value can't be more than the valuations.")
+    if check.key == "mortgage" and out["filed"] < out["made"]:
+        raise ValueError("CERSAI can't be filed before the mortgage is made.")
+    return out
+
+
+def _days(day: str) -> int:
+    return (date.today() - date.fromisoformat(day)).days
+
+
+def figures(check: Check, d: dict) -> dict:
+    """The numbers the rules look at. Names follow Decision Command where it has the same figure."""
+    yes = lambda k: d[k] == "Yes"
+    if check.key == "title":
+        return {"chain_of_title_years": d["years"], "open_charges": d["charges"], "litigation_count": d["cases"], "seller_ok": yes("seller"), "mutation_done": yes("tax"), "poa_ok": not yes("poa")}
+    if check.key == "opinion":
+        return {"opinion_age_days": _days(d["dated"]), "open_conditions": d["open"], "advocate_empanelled": yes("panel")}
+    if check.key == "rera":
+        on = d["state"] == "Registered"
+        return {"open_complaints": d["complaints"] if on else 0, "rera_valid": d["state"] != "Not registered", "qpr_filed": yes("progress") if on else True}
+    if check.key == "valuation":
+        low, high = sorted((d["first"], d["second"]))
+        return {"valuer_variance_pct": round(100 * (high - low) / high, 1), "site_visit_age_days": _days(d["visited"]), "distress_pct": round(100 * d["distress"] / low, 1), "plan_ok": yes("matches")}
+    return {"cersai_age_days": (date.fromisoformat(d["filed"]) - date.fromisoformat(d["made"])).days, "deed_registered": yes("deed"), "stamp_paid": yes("stamp")}
+
+
+def practice(check: Check, s: dict, good: bool) -> dict:
+    """Made-up details to practise with: all in order, or with one thing wrong."""
+    ago = lambda n: date.fromtimestamp(time.time() - n * 86400).isoformat()
+    worth = int(values(s)["asset_value"])
+    return {"title": {"years": 34, "charges": 0, "cases": 0 if good else 1, "seller": "Yes", "tax": "Yes", "poa": "No"},
+            "opinion": {"panel": "Yes", "dated": ago(12 if good else 95), "open": 1},
+            "rera": {"state": "Registered", "number": "TN/01/BUILDING/0142/2025", "progress": "Yes", "complaints": 0 if good else 2},
+            "valuation": {"first": worth, "second": worth + worth // 50 if good else worth * 3 // 4, "distress": worth * 4 // 5 if good else worth * 5 // 8, "visited": ago(4), "matches": "Yes"},
+            "mortgage": {"deed": "Yes", "stamp": "Yes", "made": ago(6 if good else 50), "filed": ago(2), "number": "400012345678"}}[check.key]

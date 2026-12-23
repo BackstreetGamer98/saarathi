@@ -49,6 +49,25 @@ Home finance goes deeper: a co-applicant's income, limits by loan size (up to 30
 - `policy_brain/domains.json` lists the policy areas, and `policy_brain/practice_circulars.json` the made-up circulars. New and used vehicles have separate areas, and so do homes and shops, so one's limit never applies to the other.
 - Besides the four main limits, Saarathi checks the customer's or vehicle's age when the loan ends, the loan amount, the loan against yearly sales, and years in business, where the circulars state them.
 
+## Property checks for home finance
+
+These come from Decision Command's five Legal & Tech apps. They apply to all eight home finance loans.
+
+| Check | Who | When |
+|---|---|---|
+| Property title, legal opinion, RERA | Legal officer (Divya) | Before approval |
+| Valuation | Technical officer (Arjun) | Before approval |
+| Mortgage and CERSAI | Legal officer | After approval, before the money. For a balance transfer, after it, because the present lender gives up the deeds only once it is paid |
+
+- Nobody can approve the loan until the checks before approval are cleared. Rejecting doesn't have to wait.
+- The limits come from circulars. If one is broken, or no circular covers it, the senior credit head must agree too. Basic rules, such as an unregistered mortgage deed, can't be signed away.
+- If the property is valued below what the customer said, the loan is checked again on the lower value.
+- RERA is checked for a new home, an affordable home and a plot. For the last two, the legal officer can record that it isn't needed, with a reason.
+- Conditions the legal officer sets must be ticked off before release.
+- Loans to build or extend a home are paid in four stages (25%, 25%, 30%, 20%). The technical officer certifies the work before each payment. The four shares are made up and are set in `kural/property.py`.
+
+To try it: send a home loan, sign in as Divya and Arjun, and use *Practice details in order* or *with a problem*.
+
 ## SF Intelligence inside Saarathi
 
 `sf_intelligence/` is all of SF Intelligence: circular search, questions with sources, uploads, expert review and the security checks. `./start.sh` starts and stops it with Saarathi, in Docker, with its own databases. It answers only Saarathi, using keys kept in `data/sf_intelligence.env`. Your original SF Intelligence is separate and unchanged.

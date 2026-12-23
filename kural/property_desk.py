@@ -1,0 +1,212 @@
+"""Who does the property checks, and what each answer leads to.
+  legal officer      title, legal opinion and RERA before approval; the mortgage after it
+  technical officer  valuation before approval; certifies each stage of building work
+  senior head        must also agree when a limit is broken or no circular covers it
+Nothing here approves a loan or releases money. service.py asks this file what is still missing before it does either."""
+from __future__ import annotations
+
+import json
+import time
+from datetime import date
+
+import engine.policy_bridge as bridge
+from config.db import locked
+from kural import property as pr
+from kural import service as sv
+from kural import store
+from registry.app_manifest_engine import AppManifest
+from workflow import ledger
+from workflow import state_machine as sm
+
+
+def _meta(c: dict, check: pr.Check) -> dict:
+    return c["stage_meta"].get(f"check_{check.key}") or {}
+
+
+def left(c: dict, s: dict) -> list[pr.Check]:
+    """Checks that must be cleared before anyone can approve."""
+    return [k for k in pr.needed(sv.loan_of(s), s) if k.before_approval and _meta(c, k).get("state") != "cleared"]
+
+
+def mortgage_missing(c: dict, s: dict) -> bool:
+    return any(not k.before_approval and _meta(c, k).get("state") != "cleared" for k in pr.needed(sv.loan_of(s), s))
+
+
+def _is_open(c: dict, s: dict, check: pr.Check) -> bool:
+    if _meta(c, check).get("state") in ("cleared", "rejected"):
+        return False
+    if check.before_approval:
+        return not c["committed"]
+    return sv.stage(c) in ("terms", "final") or sv.stage(c) == "released" and s["loan"] in pr.LAST_AT_LENDER
+
+
+def waiting_for(c: dict, s: dict) -> list[str]:
+    """Roles with something to do on this property now."""
+    out = {"senior" if _meta(c, k).get("state") == "first" else k.role for k in pr.needed(sv.loan_of(s), s) if _is_open(c, s, k)}
+    part = next((p for p in parts(c, s) if not p["paid"]), None)
+    if part and not part["ready"] and sv.stage(c) in ("final", "building"):
+        out.add("technical")
+    return sorted(out)
+
+
+async def _judge(check: pr.Check, data: dict) -> dict:
+    a = pr.figures(check, data)
+    m = AppManifest(app_code=check.app, app_name=check.label, cluster="Legal & Tech", sf_intel_domain=check.domain, query_credit_domain=False, candidate_actions=["APPROVE"])
+    policy = await bridge.get_bridge().evaluate(m, check.label, a, "employee")
+    issues = []
+    for b in sv.breaches(a, {k: v for k, v in policy["hard_caps"].items() if k in check.needs}):
+        what, _, unit = sv.CHECKS[b["cap"]]
+        src = next((p for p in policy["policies_against"] if p.get("hard_caps", {}).get(b["cap"]) == b["limit"]), {})
+        issues.append({"what": what, "actual": b["actual"], "limit": b["limit"], "unit": unit, "circular": src.get("circular_id", ""), "rule": src.get("rule", ""), "fix": ""})
+    gaps, hard = sv.not_covered(policy, check.needs), [text for text, fig in check.basics if not a[fig]]
+    look = [text for text, fig in check.look if not a[fig]] + (["RERA is not needed for this property"] if data.get("state", "").startswith("Not needed") else [])
+    return {"status": "blocked" if hard else "approval" if issues else "uncovered" if gaps else "pass", "issues": issues, "not_covered": gaps, "hard": hard, "look": look,
+            "policy_source": "fallback" if policy.get("source") == "fallback" else "circulars"}
+
+
+def _find(user: dict, case_id: str, key: str) -> tuple[dict, dict, pr.Check]:
+    c, s = sv._case(case_id)
+    check = next((k for k in pr.needed(sv.loan_of(s), s) if k.key == key), None)
+    if not check:
+        raise sv.Problem("This loan does not need that check.", 404)
+    if user["role"] not in (check.role, "senior"):
+        raise sv.Problem(f"The {check.role} officer does this check.", 403)
+    if not _is_open(c, s, check):
+        raise sv.Problem("This check is closed." if _meta(c, check).get("state") in ("cleared", "rejected") or check.before_approval else "The mortgage is checked after the loan is approved.")
+    return c, s, check
+
+
+async def save(user: dict, case_id: str, key: str, data: dict) -> None:
+    c, s, check = _find(user, case_id, key)
+    if user["role"] != check.role:
+        raise sv.Problem(f"The {check.role} officer fills this in.", 403)
+    data = pr.tidy(check, data, sv.loan_of(s))
+    result = await _judge(check, data)
+    c, s, check = _find(user, case_id, key)  # it may have been closed while the circulars were read
+    sm.set_meta(case_id, {f"check_{key}": {"state": "checked", "data": data, "result": result, "rev": _meta(c, check).get("rev", 0) + 1, "by": user["id"]}})
+    ledger.append(case_id, f"{key.upper()}_CHECKED", {"status": result["status"], "problems": [i["what"] for i in result["issues"]] + result["hard"], "not_covered": result["not_covered"]}, actor=user["id"])
+
+
+async def decide(user: dict, case_id: str, key: str, action: str, rev: int, reason: str, value: int | None) -> None:
+    c, s, check = _find(user, case_id, key)
+    old, reason = _meta(c, check), " ".join(reason.split())[:400]
+    if rev != old.get("rev") or old.get("state") not in ("checked", "first"):
+        raise sv.Problem("This check changed while you were looking at it. Reload and look again.")
+    result = await _judge(check, old["data"])  # circulars or dates may have moved on since it was filled in
+    c, s, check = _find(user, case_id, key)
+    if _meta(c, check) != old:
+        raise sv.Problem("This check changed while you were looking at it. Reload and look again.")
+    if (result["issues"], result["hard"], result["not_covered"]) != (old["result"]["issues"], old["result"]["hard"], old["result"]["not_covered"]):
+        sm.set_meta(case_id, {f"check_{key}": old | {"state": "checked", "result": result, "rev": rev + 1}})
+        raise sv.Problem("The result is different now, because a circular or a date changed. Look at it again.")
+
+    if old["state"] == "first":
+        if user["role"] != "senior":
+            raise sv.Problem("This check is waiting for the senior credit head.", 403)
+        if action == "SEND_BACK":
+            if not reason:
+                raise sv.Problem("Write a short reason first.", 422)
+            sm.set_meta(case_id, {f"check_{key}": old | {"state": "waiting", "reason": reason, "decided_by": user["id"]}})
+            ledger.append(case_id, f"{key.upper()}_SENT_BACK", {"reason": reason}, actor=user["id"])
+            return
+        if action != "AGREE":
+            raise sv.Problem("Agree, or send it back.", 422)
+        await _clear(user, case_id, s, check, old | {"second": user["id"]})
+        return
+
+    if user["role"] != check.role:
+        raise sv.Problem(f"The {check.role} officer decides first.", 403)
+    kind = next((k for name, _, k in check.actions if name == action), None)
+    if not kind:
+        raise sv.Problem("Choose one of the listed answers.", 422)
+    if not reason and (kind != "approve" or result["issues"] or result["not_covered"] or result["look"]):
+        raise sv.Problem("Write the conditions first." if kind == "conditions" else "Write a short reason first.", 422)
+    new = old | {"action": action, "reason": reason, "decided_by": user["id"], "conditions": reason if kind == "conditions" else ""}
+    if kind in (pr.HOLD, "reject"):
+        sm.set_meta(case_id, {f"check_{key}": new | {"state": "waiting" if kind == pr.HOLD else "rejected"}})
+        ledger.append(case_id, f"{key.upper()}_{'WAITING' if kind == pr.HOLD else 'REJECTED'}", {"action": action, "reason": reason}, actor=user["id"])
+        return
+    if result["hard"]:
+        raise sv.Problem("This can't be cleared: " + "; ".join(result["hard"]).lower() + " is not met.")
+    if check.key == "valuation":
+        low = min(old["data"]["first"], old["data"]["second"])
+        if kind == "value" and not (value and 1000 <= value < low):
+            raise sv.Problem(f"Enter a value below {sv.inr(low)}.", 422)
+        new["accepted"] = value if kind == "value" else low
+    if result["issues"] or result["not_covered"]:  # outside policy, or no circular: two people
+        sm.set_meta(case_id, {f"check_{key}": new | {"state": "first"}})
+        ledger.append(case_id, f"{key.upper()}_FIRST_SIGNATURE", {"action": action, "reason": reason}, actor=user["id"])
+        return
+    await _clear(user, case_id, s, check, new)
+
+
+async def _clear(user: dict, case_id: str, s: dict, check: pr.Check, new: dict) -> None:
+    sm.set_meta(case_id, {f"check_{check.key}": new | {"state": "cleared"}})
+    ledger.append(case_id, f"{check.key.upper()}_CLEARED", {"action": new["action"], "accepted_value": new.get("accepted"), "second": new.get("second")}, actor=user["id"])
+    if check.key == "valuation":  # the loan is measured against what the property is worth, not what we were told
+        s["valued"] = new["accepted"]
+        store.save(s)
+        with locked() as db:
+            db.execute("UPDATE cases SET base_attrs=? WHERE case_id=? AND committed IS NULL", (json.dumps(sv.attributes(s), default=str), case_id))
+        await sm.run_pipeline(case_id, force=True)
+
+
+# ---------------------------------------------------------------- building in stages
+def parts(c: dict, s: dict) -> list[dict]:
+    if not c["committed"] or not pr.in_stages(sv.loan_of(s), s) or sv.stage(c) == "rejected":
+        return []
+    amount, out, done, given = c["committed"]["downstream"]["sanction_letter_summary"]["sanctioned_amount"], [], 0, 0
+    for i, (name, share) in enumerate(pr.STAGES):
+        done += share
+        pay = round(amount * done / 100) - given  # the last part takes up any rounding
+        given += pay
+        cert = c["stage_meta"].get(f"part_{i}_work")
+        out.append({"part": i, "name": name, "amount": pay, "work_needed": done, "work": cert, "ready": bool(cert and cert["done"] >= done), "paid": c["stage_meta"].get(f"part_{i}_paid")})
+    return out
+
+
+def certify(user: dict, case_id: str, part: int, done: int, visited: str) -> None:
+    c, s = sv._case(case_id)
+    if sv.stage(c) not in ("final", "building"):
+        raise sv.Problem("Building work is certified after the loan is approved and the terms are read.")
+    due = next((p for p in parts(c, s) if not p["paid"]), None)
+    if not due or due["part"] != part:
+        raise sv.Problem("That stage is not the next one. Reload and look again.")
+    try:
+        day = date.fromisoformat(visited)
+    except ValueError:
+        raise sv.Problem("Enter the date of the site visit.", 422) from None
+    last = date.fromtimestamp((c["stage_meta"].get(f"part_{part - 1}_paid") or {}).get("at") or c["committed"]["committed_at"])
+    if not 0 <= done <= 100:
+        raise sv.Problem("The work done is between 0 and 100 percent.", 422)
+    if day > date.today():
+        raise sv.Problem("The site visit can't be in the future.", 422)
+    if part and day < last:
+        raise sv.Problem("Visit the site again after the last payment.", 422)
+    sm.set_meta(case_id, {f"part_{part}_work": {"done": done, "visited": visited, "by": user["id"], "at": time.time()}})
+    ledger.append(case_id, "BUILDING_WORK_CERTIFIED", {"stage": pr.STAGES[part][0], "work_done_pct": done, "visited": visited}, actor=user["id"])
+
+
+def conditions(c: dict, s: dict) -> list[dict]:
+    met = c["stage_meta"]
+    return [{"key": k.key, "label": f"{k.label}: {_meta(c, k)['conditions']}", "done": bool(met.get(f"met_{k.key}"))} for k in pr.needed(sv.loan_of(s), s) if _meta(c, k).get("conditions")]
+
+
+def condition(user: dict, case_id: str, key: str, done: bool) -> None:
+    c, s = sv._case(case_id)
+    if sv.stage(c) not in ("terms", "final") or key not in [x["key"] for x in conditions(c, s)]:
+        raise sv.Problem("There is no such condition to tick now.")
+    sm.set_meta(case_id, {f"met_{key}": done})
+    ledger.append(case_id, "CONDITION", {"check": key, "done": done}, actor=user["id"])
+
+
+# ---------------------------------------------------------------- for the screens
+def view(c: dict, s: dict) -> list[dict]:
+    loan, out = sv.loan_of(s), []
+    for k in pr.needed(loan, s):
+        m = _meta(c, k)
+        out.append({"key": k.key, "label": k.label, "role": k.role, "open": _is_open(c, s, k), "before_approval": k.before_approval, "state": m.get("state", "todo"), "rev": m.get("rev", 0), "data": m.get("data"), "result": m.get("result"),
+                    "fields": [{"key": f, "label": pr.label(k, f, text, loan), "kind": kind, "options": pr.choices(k, f, given, loan)} for f, text, kind, given in k.fields],
+                    "actions": [{"name": n, "label": text, "kind": kind} for n, text, kind in k.actions], "action": next((t for n, t, _ in k.actions if n == m.get("action")), ""),
+                    "reason": m.get("reason", ""), "decided_by": m.get("decided_by"), "second": m.get("second"), "accepted": m.get("accepted")})
+    return out

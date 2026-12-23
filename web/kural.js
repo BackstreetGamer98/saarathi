@@ -41,6 +41,12 @@ export function meter(e) {
     e.subsidy && h('p', { className: 'small', style: 'margin-top:8px' }, e.subsidy),
     e.policy_source === 'fallback' && h('p', { className: 'bad small', style: 'margin-top:8px' }, 'The policy service is not answering. Backup limits are in use.'));
 }
+export const checkState = k => !k.before_approval && !k.open && k.state === 'todo' ? ['After approval', 'soft'] : ({ todo: ['Not started', 'warn'], checked: ['Not decided', 'warn'], waiting: ['Waiting for more', 'warn'], first: ['Needs the senior head', 'warn'], cleared: ['● Cleared', 'ok'], rejected: ['▲ Not acceptable', 'bad'] }[k.state]);
+export function checkDetails(k, who) {
+  if (!k.data) return h('p', { className: 'note soft' }, k.open ? `Waiting for the ${k.role} officer.` : k.before_approval ? 'This was not done.' : 'This is done after the loan is approved.');
+  return h('div', { className: 'stack' }, k.action && h('div', { className: 'note' }, h('p', { className: checkState(k)[1] }, h('strong', {}, checkState(k)[0])), h('p', {}, `${k.action}. ${who(k.decided_by)}${k.second ? ` and ${who(k.second)}` : ''}.`), k.accepted && h('p', {}, `Accepted value: ${money(k.accepted)}`), k.reason && h('p', { className: 'soft' }, k.reason)), meter(k.result),
+    h('div', { className: 'list' }, k.fields.filter(f => k.data[f.key] !== '').map(f => h('div', { className: 'row' }, f.label, h('span', { className: 'v' }, f.kind === 'money' ? money(k.data[f.key]) : String(k.data[f.key]))))));
+}
 export function why(w) {
   const rule = r => h('div', { className: 'row', style: 'display:block' },
     r.path.length > 0 && h('p', {}, r.path.flatMap((p, i) => [i > 0 && h('span', { className: 'soft' }, ' → '), h('a', { href: '/map#' + p.id }, p.label)])),

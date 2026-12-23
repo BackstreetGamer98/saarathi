@@ -17,6 +17,13 @@ def wanted(session: dict) -> Papers:
     return LOANS[session["loan"]].variant({k: f["value"] for k, f in session["fields"].items()}).papers
 
 
+def _form(session: dict) -> dict:
+    form = {k: f["value"] for k, f in session["fields"].items()}
+    if session.get("valued") and form.get("asset_value"):
+        form["asset_value"] = min(form["asset_value"], session["valued"])  # the loan was approved on the accepted value
+    return form
+
+
 def _id(v) -> str:
     return re.sub(r"[^A-Z0-9]", "", str(v or "").upper())[:30]
 
@@ -67,7 +74,7 @@ def check(data: dict | None, session: dict) -> dict:
     from kural.service import inr
     if not data:
         return {"passed": False, "started": False, "checks": [], "data": None}
-    need, form, checks = wanted(session), {k: f["value"] for k, f in session["fields"].items()}, []
+    need, form, checks = wanted(session), _form(session), []
     for i, label in need.ids.items():
         seen = {name: (data.get(p) or {}).get(i, "") for p, name in need.papers.items() if i in need.ids_on(p)}
         blank = [p for p, v in seen.items() if not v]
@@ -116,7 +123,7 @@ _PRACTICE = {"registration": "TN09BX4521", "chassis": "MAT448206M7P13579", "engi
 
 
 def practice(session: dict, matching: bool) -> dict:
-    need, form = wanted(session), {k: f["value"] for k, f in session["fields"].items()}
+    need, form = wanted(session), _form(session)
     out: dict = {p: {i: _PRACTICE[i] for i in need.ids_on(p)} for p in need.papers}
     if not matching:  # two characters swapped on one paper, easy to miss by eye
         key = next(i for i in ("chassis", "serial", "document", "pan") if i in need.ids)

@@ -62,6 +62,16 @@ _CAPS: List[Tuple[str, "re.Pattern"]] = [(k, re.compile(rx, re.IGNORECASE)) for 
     ("max_asset_age_at_end", rf"age of the (?:vehicle|car|tractor|machine)[^.]{{0,60}}?exceed\s+{_N}\s+years"),
     ("max_cost_pct", rf"exceed\s+{_N}\s?% of the cost of the work"),
     ("min_months_repaid", rf"at least\s+{_N}\s+months of regular repayment"),
+    ("min_title_years", rf"chain of title[^.]{{0,40}}?at least\s+{_N}\s+years"),
+    ("max_open_charges", rf"at most\s+{_N}\s+open charges?"),
+    ("max_court_cases", rf"at most\s+{_N}\s+pending court cases?"),
+    ("max_opinion_days", rf"legal opinion[^.]{{0,40}}?more than\s+{_N}\s+days old"),
+    ("max_open_conditions", rf"at most\s+{_N}\s+open conditions?"),
+    ("max_open_complaints", rf"at most\s+{_N}\s+open complaints?"),
+    ("max_valuer_gap_pct", rf"valuations[^.]{{0,40}}?more than\s+{_N}\s?%"),
+    ("max_site_visit_days", rf"site visit[^.]{{0,40}}?more than\s+{_N}\s+days old"),
+    ("min_distress_pct", rf"distress value[^.]{{0,40}}?at least\s+{_N}\s?%"),
+    ("max_cersai_days", rf"cersai[^.]{{0,60}}?more than\s+{_N}\s+days"),
     ("max_loan_lakh", rf"loan amount[^.]{{0,40}}?exceed\s+rs\.?\s?{_N}\s+lakh"),
     ("max_turnover_pct", rf"exceed\s+{_N}\s?% of (?:the )?(?:yearly sales|annual turnover|turnover)"),
 ]]
@@ -150,9 +160,11 @@ def classify_hits(hits: List[Dict], focus: set) -> Tuple[List[Dict], List[Dict]]
                 rel = len(focus & _stems(sent)) if focus else 0
                 candidates.append((rank, rel, kind, h, sent))
     # When the caller supplied attributes, prefer rules that talk about them; keep everything otherwise.
+    # Added for Saarathi: a rule that states a limit is always kept, and comes first, so no limit is lost to wording or to the length of the list.
+    has_limit = [bool(extract_hard_caps(c[4])) for c in candidates]
     if focus and any(c[1] > 0 for c in candidates):
-        candidates = [c for c in candidates if c[1] > 0]
-    candidates.sort(key=lambda c: (-c[1], c[0]))
+        candidates, has_limit = [c for c, x in zip(candidates, has_limit) if x or c[1] > 0], [x for c, x in zip(candidates, has_limit) if x or c[1] > 0]
+    candidates = [c for _, c in sorted(zip(has_limit, candidates), key=lambda y: (not y[0], -y[1][1], y[1][0]))]
 
     pol_for: List[Dict] = []
     pol_against: List[Dict] = []

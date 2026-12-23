@@ -12,6 +12,7 @@ Loan assistant for Sundaram Finance, demo version. README.md explains what it do
 
 ## Where things are
 - `kural/loans.py` the fourteen loans, home finance first and deepest: fields, limits, papers, checklists. Add or change a loan there, then its words in `kural/languages.py`, areas in `policy_brain/domains.json` and circulars in `policy_brain/practice_circulars.json`.
+- `kural/property.py` the legal and technical checks and building stages; `kural/property_desk.py` who does them and what follows. `service.py` asks it what is missing before any approval or release.
 - `kural/service.py` the loan's rules; `kural/extract.py` understanding speech; `kural/english.py` names in English letters; `web/` the screens.
 - `policy_brain/taxonomy.json` policy categories and their names; `policy_brain/ontology.py` connects rules to them. It explains only: no limit, decision or signature may depend on it.
 - `sf_intelligence/` SF Intelligence, run in Docker by `start.sh` (port 8610); `kural/intelligence.py` is the only way in. Its tests: `tests/intelligence/run.sh`. The user's original one is on port 8000: never stop or change it.

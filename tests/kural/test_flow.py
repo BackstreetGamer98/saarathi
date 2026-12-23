@@ -234,6 +234,35 @@ def form(web, loan, lang="en", **change):
     return u, web.post(u + "/bureau", json={"score": 780}).json()
 
 
+ROLE = {"legal": "divya", "technical": "arjun"}
+
+
+def clear(web, cid, before=True, good=True):
+    """The legal and technical officers clear everything that is open for them."""
+    for k in as_(web, "divya").get(f"/api/cases/{cid}").json()["checks"]:
+        if k["before_approval"] != before:
+            continue
+        as_(web, ROLE[k["role"]])
+        u = f"/api/cases/{cid}/checks/{k['key']}"
+        c = web.post(u, json=web.get(u + f"/practice?good={good}").json())
+        assert c.status_code == 200, c.text
+        now = next(x for x in c.json()["checks"] if x["key"] == k["key"])
+        assert now["result"]["status"] == "pass" and now["result"]["policy_source"] == "circulars", now
+        c = web.post(u + "/decide", json={"action": k["actions"][0]["name"], "rev": now["rev"]})
+        assert c.status_code == 200 and next(x for x in c.json()["checks"] if x["key"] == k["key"])["state"] == "cleared", c.text
+
+
+def pay_in_stages(web, cid):
+    """Certifies and releases each stage of building work, in order."""
+    for p in web.get(f"/api/cases/{cid}").json()["parts"]:
+        assert as_(web, "suresh").post(f"/api/cases/{cid}/release?part={p['part']}").status_code == 409  # not certified yet
+        today = __import__("datetime").date.today().isoformat()
+        assert as_(web, "arjun").post(f"/api/cases/{cid}/work", json={"part": p["part"], "done": p["work_needed"], "visited": today}).status_code == 200
+        c = as_(web, "suresh").post(f"/api/cases/{cid}/release?part={p['part']}")
+        assert c.status_code == 200, c.text
+    return c
+
+
 OTHER = {"cv": {"condition": "New", "loan_amount": 1350000}, "car": {"condition": "Used", "vehicle_year": 2023, "loan_amount": 800000}, "tractor": {"condition": "Used", "vehicle_year": 2022, "loan_amount": 550000},
          "ce": {"condition": "New"}, "lap": {"property_kind": "Shop"},
          "home": {"home_use": "Build a home", "work_cost": 4000000}}
@@ -249,6 +278,7 @@ def test_every_loan_from_talk_to_release(web, loan, change):
     seen = json.dumps({k: v for k, v in s.items() if k != "next"}, ensure_ascii=False)
     assert not INDIC.search(seen)
     cid = web.post(u + "/send").json()["case_id"]
+    clear(web, cid)
     c = as_(web, "karthik").get(f"/api/cases/{cid}").json()
     assert not next(a for a in c["actions"] if a["name"] == "APPROVE_AS_APPLIED")["outside_policy"]
     c = web.post(f"/api/cases/{cid}/decide", json={"action": "APPROVE_AS_APPLIED", "version": c["version"]}).json()
@@ -263,7 +293,14 @@ def test_every_loan_from_talk_to_release(web, loan, change):
     assert p["passed"], p
     for i in c["checklist"]:
         web.post(f"/api/cases/{cid}/tick", json={"item": i["id"], "done": True})
-    assert web.post(f"/api/cases/{cid}/release").json()["stage"] == "released"
+    if c["checks"] and loan != "takeover":
+        assert "mortgage" in web.post(f"/api/cases/{cid}/release").json()["detail"]
+        clear(web, cid, before=False)
+    r = pay_in_stages(web, cid) if c["parts"] else as_(web, "suresh").post(f"/api/cases/{cid}/release")
+    assert r.json()["stage"] == "released", r.text
+    if loan == "takeover":  # the present lender gives up the deeds only once it is paid
+        clear(web, cid, before=False)
+    assert not any(x["waiting_for"] for x in web.get("/api/cases").json() if x["case_id"] == cid)
 
 
 @pytest.mark.parametrize("loan,change,what,circular", [
@@ -295,6 +332,7 @@ def test_each_loan_has_its_own_limits(web, loan, change, what, circular):
         return
     assert [(i["what"], i["circular"]) for i in issues] == [(what, circular)] and s["eligibility"]["status"] == "approval"
     cid = web.post(u + "/send").json()["case_id"]
+    clear(web, cid)
     c = as_(web, "karthik").get(f"/api/cases/{cid}").json()
     assert next(a for a in c["actions"] if a["name"] == "APPROVE_AS_APPLIED")["outside_policy"]
     c = web.post(f"/api/cases/{cid}/decide", json={"action": "APPROVE_AS_APPLIED", "version": c["version"], "reason": "Strong record"}).json()

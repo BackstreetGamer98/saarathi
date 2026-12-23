@@ -24,7 +24,7 @@
   {
    "id": "PRACTICE/HL/2026/06",
    "title": "Building a home",
-   "text": "Money for building a home is released in stages, and each stage is permitted only after a technical valuer certifies the work."
+   "text": "Money for building a home is released in stages, and each stage is permitted only after a technical valuer certifies the work. The share of the loan released must not exceed the share of the work that is done."
   },
   {
    "id": "PRACTICE/HL/2026/07",
@@ -179,6 +179,11 @@
    "id": "PRACTICE/HE/2026/06",
    "title": "Plan for home extensions",
    "text": "An approved plan for the added space is mandatory for home extension loans."
+  },
+  {
+   "id": "PRACTICE/HE/2026/07",
+   "title": "Paying for a home extension",
+   "text": "Money for a home extension is released in stages, and each stage is permitted only after a technical valuer certifies the work."
   }
  ],
  "top_up": [
@@ -269,6 +274,74 @@
    "id": "PRACTICE/LAP/2026/06",
    "title": "Loan to value for commercial property",
    "text": "The maximum loan-to-value (LTV) ratio for loans against commercial property is 50% of the market value. A higher amount needs approval from the Zonal Credit Manager (ZCM)."
+  }
+ ],
+ "legal_title": [
+  {
+   "id": "PRACTICE/LT/2026/01",
+   "title": "Tracing the title",
+   "text": "The chain of title must cover at least 30 years. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/LT/2026/02",
+   "title": "Open charges",
+   "text": "A property may have at most 0 open charges from other lenders. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/LT/2026/03",
+   "title": "Court cases",
+   "text": "A property may have at most 0 pending court cases. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/LT/2026/04",
+   "title": "Age of the legal opinion",
+   "text": "A legal opinion must not be more than 60 days old."
+  },
+  {
+   "id": "PRACTICE/LT/2026/05",
+   "title": "Conditions in the legal opinion",
+   "text": "A legal opinion may have at most 2 open conditions, and they must be met before release."
+  }
+ ],
+ "valuation": [
+  {
+   "id": "PRACTICE/TV/2026/01",
+   "title": "Two valuations",
+   "text": "The two valuations must not differ by more than 10%, and the lower one is used. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  },
+  {
+   "id": "PRACTICE/TV/2026/02",
+   "title": "Site visit",
+   "text": "A site visit must not be more than 15 days old."
+  },
+  {
+   "id": "PRACTICE/TV/2026/03",
+   "title": "Quick-sale value",
+   "text": "The distress value must be at least 75% of the valuation. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  }
+ ],
+ "rera": [
+  {
+   "id": "PRACTICE/RERA/2026/01",
+   "title": "RERA registration",
+   "text": "A loan for a new home from a builder is permitted only if the project is registered with RERA."
+  },
+  {
+   "id": "PRACTICE/RERA/2026/02",
+   "title": "RERA complaints",
+   "text": "A RERA project may have at most 0 open complaints. An exception needs approval from the Zonal Credit Manager (ZCM)."
+  }
+ ],
+ "mortgage": [
+  {
+   "id": "PRACTICE/MC/2026/01",
+   "title": "Mortgage before release",
+   "text": "A registered mortgage deed with stamp duty paid is mandatory before money is released."
+  },
+  {
+   "id": "PRACTICE/MC/2026/02",
+   "title": "CERSAI filing",
+   "text": "CERSAI filing must not be more than 30 days after the mortgage."
   }
  ],
  "commercial_vehicle": [

@@ -86,6 +86,12 @@ def test_unknown_and_replaced_rules_are_shown_not_dropped():
     assert w["other"][0]["replaced_by"] == "T/9" and not w["apply"]
 
 
+def test_a_limit_is_never_dropped_for_its_wording():
+    hits = [{"text": "Site visit\nA site visit must not be more than 15 days old.", "circular_number": "A"}, {"text": "Valuation\nThe valuation report is mandatory for a home loan.", "circular_number": "B"}]
+    _, against = classifier.classify_hits(hits, classifier._stems("valuation report"))
+    assert [p["circular_id"] for p in against] == ["A", "B"] and against[0]["hard_caps"] == {"max_site_visit_days": 15}
+
+
 def test_loan_size_is_not_a_cash_limit():
     text = "The maximum loan-to-value (LTV) ratio for home loans above Rs. 30 lakh and up to Rs. 75 lakh is 80% of the property value."
     assert classifier.extract_hard_caps(text) == {"max_ltv": 80}
