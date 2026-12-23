@@ -16,10 +16,11 @@ from kural import papers, property as pr, store
 from kural.brains import BrainError, RedactionError
 from kural.english import INDIC
 from kural.extract import Found, clean, extract
+from kural.servicing import KINDS
 from kural.languages import CHANGED, CONSENT, LANGS, TERMS, ask
 from kural.loans import CHECKS, ENGINE_CHECKS, LOANS, RESIDENTIAL, VEHICLES, Loan, Variant
 from policy_brain.ontology import ONTOLOGY
-from registry.app_manifest_engine import evaluate_criteria, get_app
+from registry.app_manifest_engine import AppManifest, evaluate_criteria, get_app
 from rl_core.policy_mask import PolicyLimits, violations
 from workflow import ledger
 from workflow import state_machine as sm
@@ -250,6 +251,22 @@ def breaches(a: dict, caps: dict) -> list[dict]:
     return out
 
 
+async def judge(app: str, label: str, domain: str, needs: tuple, figures, basics: tuple = (), look: tuple = ()) -> dict:
+    """Checks figures against one policy area. `figures` may be a function of the limits, for a figure that depends on one."""
+    m = AppManifest(app_code=app, app_name=label, cluster="Servicing", sf_intel_domain=domain, query_credit_domain=False, candidate_actions=["APPROVE"])
+    policy = await bridge.get_bridge().evaluate(m, label, {} if callable(figures) else figures, "employee")
+    caps = {k: v for k, v in policy["hard_caps"].items() if k in needs}
+    a = figures(caps) if callable(figures) else figures
+    issues = []
+    for b in breaches(a, caps):
+        what, _, unit = CHECKS[b["cap"]]
+        src = next((p for p in policy["policies_against"] if p.get("hard_caps", {}).get(b["cap"]) == b["limit"]), {})
+        issues.append({"what": what, "actual": b["actual"], "limit": b["limit"], "unit": unit, "circular": src.get("circular_id", ""), "rule": src.get("rule", ""), "fix": ""})
+    gaps, hard = not_covered(policy, needs), [text for text, fig in basics if not a[fig]]
+    return {"status": "blocked" if hard else "approval" if issues else "uncovered" if gaps else "pass", "issues": issues, "not_covered": gaps, "hard": hard,
+            "look": [text for text, fig in look if not a[fig]], "caps": caps, "policy_source": "fallback" if policy.get("source") == "fallback" else "circulars"}
+
+
 def two_signatures(c: dict, s: dict, action: dict) -> bool:
     """Outside policy, or not covered by a circular. Rejecting never needs a second person."""
     if action["kind"] == "reject":
@@ -289,7 +306,7 @@ async def eligibility(s: dict) -> dict:
 
 async def policy_map() -> dict:
     apps = [get_app(v.app) for x in LOANS.values() for v in x.variants.values()]
-    apps += [apps[0].model_copy(update={"sf_intel_domain": d}) for d in dict.fromkeys(("credit", *(k.domain for k in pr.CHECKS.values())))]
+    apps += [apps[0].model_copy(update={"sf_intel_domain": d}) for d in dict.fromkeys(("credit", *(k.domain for k in pr.CHECKS.values()), *(k.domain for k in KINDS.values())))]
     found = await asyncio.gather(*(bridge.get_bridge().evaluate(m, "Loan", {}, "employee") for m in apps))
     return ONTOLOGY.map(found) | {"policy_source": "fallback" if any(p.get("source") == "fallback" for p in found) else "circulars"}
 
@@ -333,6 +350,11 @@ def desk():
     return property_desk
 
 
+def accounts():
+    from kural import service_desk
+    return service_desk
+
+
 def stage(c: dict) -> str:
     done = c["committed"]
     if not done:
@@ -352,7 +374,7 @@ def cases() -> list[dict]:
     for r in get_db().execute("SELECT case_id FROM kural_sessions WHERE case_id IS NOT NULL ORDER BY updated_at DESC LIMIT 200"):
         c, s = _case(r["case_id"])
         out.append({"case_id": c["case_id"], "name": c["applicant_name"], "loan": loan_of(s).label, "amount": c["base_attrs"].get("loan_amount"), "stage": stage(c), "at": c["created_at"],
-                    "waiting_for": desk().waiting_for(c, s), "checks": bool(pr.needed(loan_of(s), s)), "checks_left": bool(desk().left(c, s)) and not c["committed"]})
+                    "waiting_for": desk().waiting_for(c, s), "account_waiting_for": accounts().waiting_for(c["case_id"]) if stage(c) == "released" else [], "checks": bool(pr.needed(loan_of(s), s)), "checks_left": bool(desk().left(c, s)) and not c["committed"]})
     return out
 
 

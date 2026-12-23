@@ -3,12 +3,13 @@ const user = await header(['credit', 'senior', 'cpc']), setup = await api('/setu
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;
 const WAIT = { credit: 'Credit decision', senior: 'Senior approval', terms: 'Terms to be read', final: 'Final check', building: 'Paid in stages', released: 'Released', rejected: 'Not approved' };
 const MINE = { credit: ['credit'], senior: ['senior'], cpc: ['terms', 'final', 'building'] }[user.role];
-const todo = x => user.role === 'senior' && x.waiting_for.includes('senior') || MINE.includes(x.stage) && !x.checks_left && !(x.stage === 'building' && x.waiting_for.includes('technical'));
+const asked = x => x.account_waiting_for.includes(user.role);
+const todo = x => asked(x) || user.role === 'senior' && x.waiting_for.includes('senior') || MINE.includes(x.stage) && !x.checks_left && !(x.stage === 'building' && x.waiting_for.includes('technical'));
 let open = location.hash.slice(1), c = null;
 async function list() {
   const all = await api('/cases');
   all.sort((a, b) => todo(b) - todo(a));
-  $('#list').replaceChildren(...(all.length ? all.map(x => h('button', { className: 'row' + (x.case_id === open ? ' on' : ''), onclick: go(() => pick(x.case_id)) }, h('span', {}, x.name, h('br'), h('span', { className: 'soft small' }, `${x.loan}, ${money(x.amount)}`)), h('span', { className: 'small ' + (todo(x) ? 'warn' : 'soft') }, x.waiting_for.includes('senior') && x.stage !== 'senior' ? 'Property check to sign' : x.checks_left ? 'Property checks' : WAIT[x.stage]))) : [h('p', { className: 'row soft' }, 'No cases yet. A field officer sends the first one.')]));
+  $('#list').replaceChildren(...(all.length ? all.map(x => h('button', { className: 'row' + (x.case_id === open ? ' on' : ''), onclick: asked(x) ? () => location.href = '/accounts#' + x.case_id : go(() => pick(x.case_id)) }, h('span', {}, x.name, h('br'), h('span', { className: 'soft small' }, `${x.loan}, ${money(x.amount)}`)), h('span', { className: 'small ' + (todo(x) ? 'warn' : 'soft') }, asked(x) ? 'Account request' : x.waiting_for.includes('senior') && x.stage !== 'senior' ? 'Property check to sign' : x.checks_left ? 'Property checks' : WAIT[x.stage]))) : [h('p', { className: 'row soft' }, 'No cases yet. A field officer sends the first one.')]));
 }
 async function pick(id) { open = id; history.replaceState(null, '', '#' + id); c = await api('/cases/' + id); await list(); draw(); }
 const act = fn => go(async () => { c = await fn(); await list(); draw(); });

@@ -59,6 +59,24 @@ CHECKS |= {  # limits on the property itself, used by property.py
     "min_distress_pct": ("Quick-sale value against the valuation", "distress_pct", "%"),
     "max_cersai_days": ("Days from the mortgage to CERSAI filing", "cersai_age_days", " days"),
 }
+CHECKS |= {  # limits on requests after the loan, used by servicing.py. A "-" is a figure the circular gives us, not one we compare
+    "max_close_charge_floating_pct": ("Charge for closing a floating-rate loan early", "-", "%"),
+    "max_close_charge_fixed_pct": ("Charge for closing a fixed-rate loan early", "-", "%"),
+    "min_close_months": ("Months before the loan can be closed", "months_run", " months"),
+    "max_overdue_emis": ("Overdue EMIs", "overdue_emis", ""),
+    "max_waiver_pct": ("Waiver of the closing charge", "waiver_pct", "%"),
+    "max_return_papers_days": ("Days to return the papers", "-", " days"),
+    "max_days_past_due": ("Days past due", "current_dpd", " days"),
+    "max_prior_reschedules": ("Earlier EMI changes", "prior_reschedules", ""),
+    "min_clean_months": ("Months of payments on time", "clean_track_months", " months"),
+    "max_rate_cut": ("Cut in the interest rate", "rate_cut", " percentage points"),
+    "max_complaint_days": ("Days the complaint has been open", "open_days", " days"),
+    "max_goodwill_rupees": ("Goodwill payment in rupees", "goodwill", ""),
+    "max_kyc_years_low": ("Years between KYC checks, low risk", "-", " years"),
+    "max_kyc_years_medium": ("Years between KYC checks, medium risk", "-", " years"),
+    "max_kyc_years_high": ("Years between KYC checks, high risk", "-", " years"),
+    "max_kyc_overdue_days": ("Days the KYC is overdue", "kyc_overdue_days", " days"),
+}
 ENGINE_CHECKS = ("max_ltv", "max_foir", "min_credit_score", "max_tenure_years")  # the engine enforces these itself
 BASIC = ["max_foir", "min_credit_score", "max_tenure_years"]
 

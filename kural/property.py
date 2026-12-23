@@ -82,18 +82,19 @@ def choices(check: Check, key: str, given: tuple, loan: Loan) -> list[str]:
     return [o for o in given if not (check.key == "rera" and loan.key in RERA_MUST and o.startswith("Not needed"))]
 
 
-def tidy(check: Check, data: dict, loan: Loan) -> dict:
-    """Checks what was typed. Raises ValueError with a sentence to show."""
+LIMITS = {"number": (0, 200), "decimal": (0, 100), "money": (1000, 1_000_000_000), "money0": (0, 1_000_000_000)}
+
+
+def read_fields(fields: list | tuple, data: dict, skip: set | frozenset = frozenset()) -> dict:
     out: dict = {}
-    skip = {"number", "progress", "complaints"} if check.key == "rera" and data.get("state") != "Registered" else set()
-    for key, text, kind, given in check.fields:
-        v, text = " ".join(str(data.get(key) if data.get(key) is not None else "").split())[:60], label(check, key, text, loan)
+    for key, text, kind, given in fields:
+        v = " ".join(str(data.get(key) if data.get(key) is not None else "").split())[:300 if kind == "note" else 60]
         if key in skip:
             out[key] = ""
         elif not v:
             raise ValueError(f"Fill in: {text}.")
         elif kind == "choice":
-            if v not in choices(check, key, given, loan):
+            if v not in given:
                 raise ValueError(f"{text}: choose one from the list.")
             out[key] = v
         elif kind == "date":
@@ -104,16 +105,24 @@ def tidy(check: Check, data: dict, loan: Loan) -> dict:
             if day > date.today():
                 raise ValueError(f"{text} can't be in the future.")
             out[key] = day.isoformat()
-        elif kind == "text":
+        elif kind in ("text", "note"):
             out[key] = v
         else:
             try:
                 n = float(v.replace(",", "").replace("₹", ""))
             except ValueError:
                 raise ValueError(f"{text} must be a number.") from None
-            if not (1000 if kind == "money" else 0) <= n <= (1_000_000_000 if kind == "money" else 200) or not n.is_integer():
+            low, high = LIMITS[kind]
+            if not low <= n <= high or kind != "decimal" and not n.is_integer():
                 raise ValueError(f"{text}: that number does not look right.")
-            out[key] = int(n)
+            out[key] = round(n, 2) if kind == "decimal" else int(n)
+    return out
+
+
+def tidy(check: Check, data: dict, loan: Loan) -> dict:
+    """Checks what was typed. Raises ValueError with a sentence to show."""
+    skip = {"number", "progress", "complaints"} if check.key == "rera" and data.get("state") != "Registered" else set()
+    out = read_fields([(k, label(check, k, text, loan), kind, choices(check, k, given, loan)) for k, text, kind, given in check.fields], data, skip)
     if check.key == "valuation" and out["distress"] > min(out["first"], out["second"]):
         raise ValueError("The quick-sale value can't be more than the valuations.")
     if check.key == "mortgage" and out["filed"] < out["made"]:

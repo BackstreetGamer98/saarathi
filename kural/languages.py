@@ -157,3 +157,22 @@ def sample(loan: str, lang: str) -> list[str]:
             line = say["profit"] if key == "monthly_income" and loan in ("wc", "business") else say[key]
             out.append(line.format(v=v // 12 if key == "tenure_months" else _spoken(v, lang) if key in ("asset_value", "loan_amount", "monthly_income", "existing_emi", "yearly_sales", "joint_income", "work_cost", "old_balance") else v))
     return out
+
+# After the loan: read to the customer before anything they pay changes.
+SERVICE_TERMS = {
+    "close": {
+        "en": "{name}, to close your loan now you need to pay {total}. This includes {charge} in charges and tax. This amount is valid until {until}. After you pay, your original papers will be returned to you. Do you want to close the loan?",
+        "ta": "{name}, உங்கள் கடனை இப்போது முடிக்க {total} செலுத்த வேண்டும். இதில் கட்டணமும் வரியும் {charge}. இந்தத் தொகை {until} வரை செல்லும். பணம் செலுத்திய பிறகு உங்கள் அசல் ஆவணங்கள் திருப்பித் தரப்படும். கடனை முடிக்க விரும்புகிறீர்களா?",
+        "te": "{name}, మీ లోన్‌ను ఇప్పుడు ముగించడానికి {total} కట్టాలి. ఇందులో ఛార్జీలు, పన్ను {charge}. ఈ మొత్తం {until} వరకు చెల్లుతుంది. కట్టిన తర్వాత మీ అసలు పత్రాలు తిరిగి ఇస్తాము. లోన్‌ను ముగించాలనుకుంటున్నారా?",
+        "hi": "{name}, अपना लोन अभी बंद करने के लिए आपको {total} चुकाने होंगे। इसमें शुल्क और टैक्स {charge} है। यह रकम {until} तक मान्य है। भुगतान के बाद आपके मूल कागज़ लौटा दिए जाएँगे। क्या आप लोन बंद करना चाहते हैं?"},
+    "emi": {
+        "en": "{name}, your EMI can go down from {old_emi} to {emi} a month. You will then pay for {left} more months. In all you will pay about {more} more than before, because of the extra interest. Do you agree?",
+        "ta": "{name}, உங்கள் EMI மாதம் {old_emi} லிருந்து {emi} ஆகக் குறையலாம். அப்போது இன்னும் {left} மாதங்கள் செலுத்த வேண்டும். கூடுதல் வட்டியால், மொத்தத்தில் முன்பை விட சுமார் {more} அதிகம் செலுத்துவீர்கள். சம்மதமா?",
+        "te": "{name}, మీ EMI నెలకు {old_emi} నుండి {emi} కి తగ్గవచ్చు. అప్పుడు ఇంకా {left} నెలలు కట్టాలి. అదనపు వడ్డీ వల్ల, మొత్తంగా ముందుకంటే సుమారు {more} ఎక్కువ కడతారు. మీకు సమ్మతమేనా?",
+        "hi": "{name}, आपकी EMI {old_emi} से घटकर {emi} महीना हो सकती है। तब आपको {left} महीने और चुकाना होगा। अतिरिक्त ब्याज की वजह से कुल मिलाकर आप पहले से लगभग {more} ज़्यादा चुकाएँगे। क्या आप सहमत हैं?"},
+    "rate": {
+        "en": "{name}, your yearly interest rate can go down from {old_rate} percent to {rate} percent. Your EMI will be {emi}, for {left} more months. In all you will pay about {less} less. Do you agree?",
+        "ta": "{name}, உங்கள் ஆண்டு வட்டி விகிதம் {old_rate} சதவீதத்திலிருந்து {rate} சதவீதமாகக் குறையலாம். உங்கள் EMI {emi}, இன்னும் {left} மாதங்களுக்கு. மொத்தத்தில் சுமார் {less} குறைவாகச் செலுத்துவீர்கள். சம்மதமா?",
+        "te": "{name}, మీ వార్షిక వడ్డీ రేటు {old_rate} శాతం నుండి {rate} శాతానికి తగ్గవచ్చు. మీ EMI {emi}, ఇంకా {left} నెలలు. మొత్తంగా సుమారు {less} తక్కువ కడతారు. మీకు సమ్మతమేనా?",
+        "hi": "{name}, आपकी सालाना ब्याज दर {old_rate} प्रतिशत से घटकर {rate} प्रतिशत हो सकती है। आपकी EMI {emi} होगी, {left} महीने और। कुल मिलाकर आप लगभग {less} कम चुकाएँगे। क्या आप सहमत हैं?"},
+}

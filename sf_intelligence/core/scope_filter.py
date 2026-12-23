@@ -29,7 +29,7 @@ DOMAIN_TERMS = re.compile(
     r"\b(loans?|lend\w*|borrow\w*|nbfc|banks?|banking|rbi|reserve\s+bank|circulars?|sop|sops|polic(?:y|ies)|guidelines?|"
     r"kyc|aml|cdd|pep|fiu\w*|str|ctr|compliance|regulat\w*|audit\w*|fraud\w*|suspicious|laundering|"
     r"nach|e-?nach|mandates?|emi|emis|ecs|presentation|bounce\w*|dishonou?r\w*|"
-    r"ltv|lap|mortgage\w*|rera|cersai|encumbrance|builders?|site\s+visits?|legal\s+opinions?|property|collateral|title|valuation|valuer|home|housing|plots?|homes|renovat\w*|construction|balance\s+transfers?|co-?applicants?|vehicles?|trucks?|lorr(?:y|ies)|tippers?|bus|buses|vans?|cars?|tractors?|harvesters?|equipment|excavators?|jcbs?|cranes?|working\s+capital|turnover|"
+    r"ltv|lap|mortgage\w*|complain\w*|goodwill|reschedul\w*|rera|cersai|encumbrance|builders?|site\s+visits?|legal\s+opinions?|property|collateral|title|valuation|valuer|home|housing|plots?|homes|renovat\w*|construction|balance\s+transfers?|co-?applicants?|vehicles?|trucks?|lorr(?:y|ies)|tippers?|bus|buses|vans?|cars?|tractors?|harvesters?|equipment|excavators?|jcbs?|cranes?|working\s+capital|turnover|"
     r"collections?|recover\w*|repossess\w*|sarfaesi|overdue|dpd|npa|default\w*|delinquen\w*|penal\w*|foreclos\w*|pre-?clos\w*|"
     r"credit|cibil|bureau|underwrit\w*|apprais\w*|foir|dscr|income|salar\w*|eligib\w*|sanction\w*|disburs\w*|approval|"
     r"interest|rates?|tenure|tenor|fees?|charges?|gst|insurance|processing|prepayment|top-?up|"

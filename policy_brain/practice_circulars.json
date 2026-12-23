@@ -344,6 +344,89 @@
    "text": "CERSAI filing must not be more than 30 days after the mortgage."
   }
  ],
+ "foreclosure": [
+  {
+   "id": "PRACTICE/FC/2026/01",
+   "title": "Charge for closing a floating-rate loan",
+   "text": "Closing a floating-rate loan early may have a charge of at most 0% of the balance."
+  },
+  {
+   "id": "PRACTICE/FC/2026/02",
+   "title": "Charge for closing a fixed-rate loan",
+   "text": "Closing a fixed-rate loan early may have a charge of at most 3% of the balance, plus GST."
+  },
+  {
+   "id": "PRACTICE/FC/2026/03",
+   "title": "When a loan can be closed early",
+   "text": "A fixed-rate loan can be closed early only after at least 6 months. An exception needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/FC/2026/04",
+   "title": "Overdue EMIs at closing",
+   "text": "A loan being closed early may have at most 1 overdue EMI. An exception needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/FC/2026/05",
+   "title": "Waiver of the closing charge",
+   "text": "A waiver must not exceed 25% of the closing charge. An exception needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/FC/2026/06",
+   "title": "Returning the papers",
+   "text": "The original papers must be returned not more than 30 days after the loan is closed."
+  }
+ ],
+ "reschedule": [
+  {
+   "id": "PRACTICE/ER/2026/01",
+   "title": "Late payments before an EMI change",
+   "text": "A loan must not be more than 60 days past due when its EMI is changed. An exception needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/ER/2026/02",
+   "title": "Earlier EMI changes",
+   "text": "A loan may have at most 1 earlier EMI change. An exception needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/ER/2026/03",
+   "title": "Papers for an EMI change",
+   "text": "An EMI change is permitted only if papers show the customer's difficulty."
+  }
+ ],
+ "rate_reset": [
+  {
+   "id": "PRACTICE/RR/2026/01",
+   "title": "Credit score for a rate cut",
+   "text": "The minimum credit bureau score for a rate cut is 750."
+  },
+  {
+   "id": "PRACTICE/RR/2026/02",
+   "title": "Payment record for a rate cut",
+   "text": "A rate cut needs at least 24 months of payments on time. An exception needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/RR/2026/03",
+   "title": "Size of a rate cut",
+   "text": "A rate cut must not exceed 1 percentage point. An exception needs approval from the Regional Credit Manager (RCM)."
+  }
+ ],
+ "grievance": [
+  {
+   "id": "PRACTICE/GR/2026/01",
+   "title": "Time to settle a complaint",
+   "text": "A complaint must not be open for more than 7 days."
+  },
+  {
+   "id": "PRACTICE/GR/2026/02",
+   "title": "Goodwill payments",
+   "text": "A goodwill payment must not exceed Rs. 5000. An exception needs approval from the Regional Credit Manager (RCM)."
+  },
+  {
+   "id": "PRACTICE/GR/2026/03",
+   "title": "Complaints through a regulator",
+   "text": "A complaint from a regulator or the ombudsman must be escalated to senior management."
+  }
+ ],
  "commercial_vehicle": [
   {
    "id": "PRACTICE/CV/2026/02",
@@ -613,7 +696,7 @@
   {
    "id": "PRACTICE/KYC/2026/01",
    "title": "KYC refresh",
-   "text": "KYC must be refreshed every 10 years for low-risk customers, every 8 years for medium-risk customers and every 2 years for high-risk customers."
+   "text": "KYC must be refreshed at least every 10 years for low-risk customers, every 8 years for medium-risk customers and every 2 years for high-risk customers."
   },
   {
    "id": "PRACTICE/KYC/2026/02",
@@ -624,6 +707,11 @@
    "id": "PRACTICE/KYC/2026/03",
    "title": "Suspicious transactions",
    "text": "Suspicious transaction reports must be filed with FIU-IND within 7 days of arriving at the conclusion."
+  },
+  {
+   "id": "PRACTICE/KYC/2026/04",
+   "title": "Overdue KYC",
+   "text": "KYC must not be more than 90 days overdue. A longer delay needs senior management approval."
   }
  ],
  "credit": [

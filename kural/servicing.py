@@ -1,0 +1,189 @@
+"""What a customer can ask for after the loan is paid out, from Decision Command's Servicing apps: the questions, the sums and the rules.
+Who does it, and what happens next, is in service_desk.py. The limits come from circulars. All figures are practice figures."""
+from __future__ import annotations
+
+import math
+from datetime import date, timedelta
+
+from kural.property import HOLD, YN, Check, read_fields
+
+GST = 18  # percent, on charges
+QUOTE_DAYS = 15
+_RISK = ("Low", "Medium", "High")
+KINDS = {k.key: k for k in [
+    Check("close", "Close the loan early", "service", "FORECLOSURE_QUOTE", "foreclosure",
+          (("why", "Why the customer is closing it", "choice", ("Own money", "Selling the property or vehicle", "Moving to another lender")), ("waiver", "Waiver asked for (% of the charge)", "decimal", ())),
+          ("max_close_charge_floating_pct", "max_close_charge_fixed_pct", "min_close_months", "max_overdue_emis", "max_waiver_pct", "max_return_papers_days"), (), (),
+          (("ISSUE_QUOTE_STANDARD", "Give the closing amount, no waiver", "approve"), ("ISSUE_QUOTE_WITH_WAIVER", "Give it with a waiver", "value"), ("DECLINE_QUOTE", "Decline", "reject"))),
+    Check("emi", "Lower the EMI for a customer in difficulty", "credit", "EMI_RESCHEDULE", "reschedule",
+          (("why", "What happened", "choice", ("Illness", "Lost job or work", "Business is slow", "Flood or other disaster", "Death in the family")), ("proof", "Papers show the difficulty", "choice", YN), ("extra", "Extra months asked for", "number", ())),
+          ("max_days_past_due", "max_prior_reschedules"), (("Papers show the difficulty", "hardship_documented"), ("The new EMI is lower than now", "lower"), ("The customer's KYC is not blocked", "kyc_ok")), (),
+          (("APPROVE_RESCHEDULE", "Approve the months asked for", "approve"), ("APPROVE_PARTIAL_RESCHEDULE", "Approve fewer months", "value"), ("REJECT_RESCHEDULE", "Decline", "reject"))),
+    Check("rate", "Lower the interest rate", "credit", "ROI_RESET_REQUEST", "rate_reset",
+          (("cut", "Cut asked for (percentage points)", "decimal", ()), ("score", "Credit score now (practice)", "score", ()), ("wants", "The customer would like", "choice", ("A lower EMI", "To finish sooner"))),
+          ("min_credit_score", "min_clean_months", "max_rate_cut"), (("The customer's KYC is not blocked", "kyc_ok"),), (),
+          (("APPROVE_ROI_RESET", "Approve the cut asked for", "approve"), ("APPROVE_PARTIAL_RESET", "Approve a smaller cut", "value"), ("REJECT", "Decline", "reject"))),
+    Check("complaint", "Complaint", "service", "GRIEVANCE_RESOLUTION", "grievance",
+          (("about", "What it is about", "choice", ("Charges", "EMI or balance", "Staff behaviour", "Papers", "Something else")), ("what", "What the customer said", "note", ()), ("since", "Date it was received", "date", ()),
+           ("regulator", "It came through a regulator or the ombudsman", "choice", YN), ("asked", "Payment asked for (₹)", "money0", ())),
+          ("max_complaint_days", "max_goodwill_rupees"), (), (),
+          (("RESOLVE_AS_PER_POLICY", "Settled, no payment", "approve"), ("RESOLVE_WITH_GOODWILL", "Settled, with a goodwill payment", "value"), ("REJECT_COMPLAINT", "The complaint is not accepted", "reject"))),
+    Check("kyc", "Update the KYC", "service", "ADDRESS_KYC_REFRESH", "kyc_aml",
+          (("paper", "Identity paper seen", "choice", ("Aadhaar", "Passport", "Voter ID", "Driving licence")), ("valid", "The paper is valid and matches the customer", "choice", YN), ("moved", "The address has changed", "choice", YN), ("risk", "Risk group", "choice", _RISK)),
+          ("max_kyc_years_low", "max_kyc_years_medium", "max_kyc_years_high", "max_kyc_overdue_days"), (("The paper is valid and matches the customer", "ovd_valid"),), (),
+          (("ACCEPT_REFRESH", "The KYC is up to date", "approve"), ("REQUEST_DOCUMENTS", "Ask for another paper", HOLD), ("BLOCK_ACCOUNT", "Block changes to this account", "reject"))),
+]}
+TALKS = ("close", "emi", "rate")  # these change what the customer pays, so they are read out and need a yes
+VALUE = {"close": "waiver", "emi": "extra", "rate": "cut", "complaint": "asked"}  # the field a different figure replaces
+VALUE_LABEL = {"close": "Waiver (% of the charge)", "emi": "Extra months", "rate": "Cut (percentage points)", "complaint": "Goodwill payment (₹)"}
+CLOSING = {"Sundaram Home Finance": ("Original title deeds returned", "Mortgage released and CERSAI updated", "NOC given to the customer"),
+           "Vehicles and equipment": ("NOC given to the customer", "Loan removed from the RC or machine papers", "Insurance no longer names Sundaram Finance"),
+           "Business": ("NOC given to the customer", "Guarantor released", "e-NACH mandate cancelled")}
+
+
+# ---------------------------------------------------------------- the account
+def emi(balance: float, rate: float, months: int) -> int:
+    r = rate / 1200
+    return math.ceil(balance * r / (1 - (1 + r) ** -months) if r else balance / months)
+
+
+def open_account(case_id: str, amount: float, rate: float, months: int, floating: bool) -> dict:
+    return {"case_id": case_id, "amount": int(amount), "rate": rate, "floating": floating, "months": months, "left": months, "emi": emi(amount, rate, months), "balance": float(amount), "run": 0, "clean": 0, "overdue": 0,
+            "changes": 0, "kyc_at": 0, "blocked": False, "state": "open", "rev": 1, "papers": {}}
+
+
+def advance(acc: dict, paid: int, missed: int) -> None:
+    """Practice: the customer catches up and pays for some months, then misses some."""
+    r = acc["rate"] / 1200
+    if paid and acc["overdue"]:
+        acc["balance"] -= acc["overdue"] * acc["emi"]
+        acc["overdue"] = 0
+    for _ in range(paid):
+        acc["balance"] = acc["balance"] * (1 + r) - acc["emi"]
+    acc["balance"] = max(0.0, acc["balance"])
+    for _ in range(missed):
+        acc["balance"] *= 1 + r
+    acc["overdue"] += missed
+    acc["clean"] = 0 if missed else acc["clean"] + paid
+    acc["run"] += paid + missed
+    acc["left"] -= paid + missed
+    if not acc["left"] and not acc["overdue"]:
+        acc["balance"], acc["state"] = 0.0, "finished"
+    acc["rev"] += 1
+
+
+# ---------------------------------------------------------------- the requests
+def tidy(kind: Check, data: dict) -> dict:
+    """Checks what was typed. Raises ValueError with a sentence to show."""
+    fields = [(k, text, "number" if t == "score" else t, given) for k, text, t, given in kind.fields if t != "score"]
+    out = read_fields(fields, data)
+    if kind.key == "rate":
+        score = str(data.get("score") or "").strip()
+        if not score.isdigit() or not 300 <= int(score) <= 900:
+            raise ValueError("A credit score is between 300 and 900.")
+        out["score"] = int(score)
+        if not 0 < out["cut"] <= 5:
+            raise ValueError("The cut must be more than 0 and at most 5 percentage points.")
+    if kind.key == "emi" and not out["extra"]:
+        raise ValueError("Enter how many extra months the customer needs.")
+    return out
+
+
+def settle_on(kind: Check, action: str, data: dict, value: float | None) -> dict:
+    """The details as decided: with the smaller figure, or with nothing extra when that was not granted."""
+    field = VALUE.get(kind.key)
+    how = next(k for name, _, k in kind.actions if name == action)
+    if how == "value":
+        if value is None or not 0 < value <= data[field] or value == data[field] and kind.key in ("emi", "rate") or kind.key in ("emi", "complaint") and value != int(value):
+            raise ValueError(f"{VALUE_LABEL[kind.key]}: enter a figure above 0 and {'below' if kind.key in ('emi', 'rate') else 'up to'} the {data[field]:g} asked for.")
+        return data | {field: int(value) if kind.key in ("emi", "complaint") else round(value, 2)}
+    return data | {field: 0} if kind.key in ("close", "complaint") else data
+
+
+def figures(kind: Check, d: dict, acc: dict):
+    """The numbers the rules look at. Names follow Decision Command where it has the same figure."""
+    if kind.key == "close":  # a floating-rate loan can be closed at any time, so the waiting time is not compared
+        return {"overdue_emis": acc["overdue"], "waiver_pct": d["waiver"]} | ({} if acc["floating"] else {"months_run": acc["run"]})
+    if kind.key == "emi":
+        return {"current_dpd": 30 * acc["overdue"], "prior_reschedules": acc["changes"], "hardship_documented": d["proof"] == "Yes", "lower": emi(acc["balance"], acc["rate"], acc["left"] + d["extra"]) < acc["emi"], "kyc_ok": not acc["blocked"]}
+    if kind.key == "rate":
+        return {"cibil_score": d["score"], "clean_track_months": acc["clean"], "rate_cut": d["cut"], "kyc_ok": not acc["blocked"]}
+    if kind.key == "complaint":
+        return {"open_days": (date.today() - date.fromisoformat(d["since"])).days, "goodwill": d["asked"]}
+
+    def kyc(caps: dict) -> dict:
+        years = caps.get(f"max_kyc_years_{d['risk'].lower()}")
+        late = {} if years is None else {"kyc_overdue_days": max(0, round((acc["run"] - acc["kyc_at"]) * 365 / 12 - years * 365))}
+        return late | {"ovd_valid": d["valid"] == "Yes"}
+    return kyc
+
+
+def always_two(kind: Check, action: str, d: dict) -> str:
+    """Why the senior head must sign even when every limit is met."""
+    if kind.key == "complaint" and d["regulator"] == "Yes":
+        return "It came through a regulator or the ombudsman"
+    if action == "REJECT_COMPLAINT":
+        return "A complaint is being turned down"
+    if action == "BLOCK_ACCOUNT":
+        return "The account is being blocked"
+    if kind.key == "kyc" and d["risk"] == "High" and action == "ACCEPT_REFRESH":
+        return "The customer is in the high-risk group"
+    return ""
+
+
+def offer(kind: Check, d: dict, acc: dict, caps: dict) -> dict | None:
+    """What the customer would pay. None when a circular we need for the sum is missing."""
+    left, r = acc["left"], acc["rate"] / 1200
+    if kind.key == "close":
+        pct = caps.get(f"max_close_charge_{'floating' if acc['floating'] else 'fixed'}_pct")
+        if pct is None:
+            return None
+        charge = round(acc["balance"] * pct / 100 * (1 - d["waiver"] / 100))
+        tax = round(charge * GST / 100)
+        return {"balance": round(acc["balance"]), "charge_pct": pct, "charge": charge, "tax": tax, "total": round(acc["balance"]) + charge + tax, "until": (date.today() + timedelta(days=QUOTE_DAYS)).isoformat()}
+    if kind.key == "emi":
+        n = left + d["extra"]
+        new = emi(acc["balance"], acc["rate"], n)
+        return {"old_emi": acc["emi"], "emi": new, "left": n, "more": max(0, new * n - acc["emi"] * (left + acc["overdue"]))}
+    if kind.key == "rate":
+        rate = round(acc["rate"] - d["cut"], 2)
+        if rate <= 0 or not left:
+            return None
+        new, n = emi(acc["balance"], rate, left), left
+        if d["wants"] == "To finish sooner":
+            r, new = rate / 1200, acc["emi"]
+            n = min(left, math.ceil(-math.log(1 - acc["balance"] * r / new) / math.log(1 + r)))
+        return {"old_rate": acc["rate"], "rate": rate, "old_emi": acc["emi"], "emi": new, "left": n, "less": max(0, round(acc["emi"] * left - _paid_in_all(acc["balance"], rate, new, n)))}
+    return None
+
+
+def _paid_in_all(balance: float, rate: float, pay: int, months: int) -> float:
+    """The last EMI is usually smaller, so this is not simply EMI times months."""
+    total = 0.0
+    for _ in range(months):
+        balance *= 1 + rate / 1200
+        now = min(pay, balance)
+        balance, total = balance - now, total + now
+    return total
+
+
+def apply(kind: Check, acc: dict, d: dict, deal: dict | None) -> None:
+    if kind.key in ("emi", "rate"):
+        acc["months"] += deal["left"] - acc["left"]
+        acc["left"], acc["emi"] = deal["left"], deal["emi"]
+        if kind.key == "rate":
+            acc["rate"] = deal["rate"]
+        else:
+            acc["overdue"], acc["clean"], acc["changes"] = 0, 0, acc["changes"] + 1  # what was overdue is now part of the balance
+    if kind.key == "kyc":
+        acc["kyc_at"], acc["blocked"] = acc["run"], False
+    acc["rev"] += 1
+
+
+def practice(kind: Check, acc: dict, good: bool) -> dict:
+    ago = lambda n: (date.today() - timedelta(days=n)).isoformat()
+    return {"close": {"why": "Own money", "waiver": 0 if good else 40},
+            "emi": {"why": "Illness", "proof": "Yes" if good else "No", "extra": 12},
+            "rate": {"cut": 0.5 if good else 1.5, "score": 785 if good else 720, "wants": "A lower EMI"},
+            "complaint": {"about": "Charges", "what": "I was charged twice for one bounced payment", "since": ago(3 if good else 12), "regulator": "No", "asked": 590 if good else 9000},
+            "kyc": {"paper": "Passport", "valid": "Yes" if good else "No", "moved": "No", "risk": "Low"}}[kind.key]

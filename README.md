@@ -68,6 +68,24 @@ These come from Decision Command's five Legal & Tech apps. They apply to all eig
 
 To try it: send a home loan, sign in as Divya and Arjun, and use *Practice details in order* or *with a problem*.
 
+## After the loan
+
+These come from Decision Command's five Servicing apps. Every loan gets an account when its money has been released. Open **Loan accounts** as Kavya, the customer service officer.
+
+| Request | Who decides |
+|---|---|
+| Close the loan early | Service officer. The CPC team records the payment and the return of the papers |
+| Lower the EMI for a customer in difficulty | Credit manager |
+| Lower the interest rate | Credit manager |
+| Complaint | Service officer. The senior head must also agree to turn one down, or if it came through a regulator |
+| Update the KYC | Service officer. The senior head must also agree to block an account or accept a high-risk customer |
+
+- A broken limit, or one no circular covers, also needs the senior credit head. A longer loan must still fit the loan's own limits on period and age.
+- A closing amount, a new EMI or a new rate is read to the customer in their language, and nothing changes until they agree. For an EMI change they hear how much more they will pay in all.
+- If no circular gives the closing charge, Saarathi doesn't guess an amount.
+- *Practise: let months go by* moves an account ahead, with payments made or missed. A real version would read the loan system instead.
+- Home finance loans are treated as floating rate and the others as fixed. The figures are for practice: no late fees, and interest is counted in whole months.
+
 ## SF Intelligence inside Saarathi
 
 `sf_intelligence/` is all of SF Intelligence: circular search, questions with sources, uploads, expert review and the security checks. `./start.sh` starts and stops it with Saarathi, in Docker, with its own databases. It answers only Saarathi, using keys kept in `data/sf_intelligence.env`. Your original SF Intelligence is separate and unchanged.

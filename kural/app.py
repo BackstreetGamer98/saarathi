@@ -18,7 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import engine.policy_bridge as bridge
 from config.db import get_db
 from config.settings import ROOT, settings
-from kural import intelligence as brain, papers, property as pr, property_desk, service as sv, speech, store
+from kural import intelligence as brain, papers, property as pr, property_desk, service as sv, service_desk, servicing as se, speech, store
 from kural.brains import get_brain
 from kural.languages import CONSENT, LANGS, SPEECH_TAG, sample
 from kural.loans import LOANS, manifests
@@ -36,6 +36,7 @@ USERS = {  # practice people. There are no passwords: this is a demo sign-in, no
     "lakshmi": {"id": "lakshmi", "name": "Lakshmi", "role": "expert", "title": "Policy expert"},
     "divya": {"id": "divya", "name": "Divya", "role": "legal", "title": "Legal officer"},
     "arjun": {"id": "arjun", "name": "Arjun", "role": "technical", "title": "Technical officer"},
+    "kavya": {"id": "kavya", "name": "Kavya", "role": "service", "title": "Customer service officer"},
 }
 MAX_UPLOAD = 15 * 1024 * 1024
 state: dict = {}
@@ -60,6 +61,7 @@ def prepare() -> None:
     for m in mine:
         register_app(m, builtin=True, overwrite=True)
     store.init()
+    service_desk.init()
     sm._init()
     ledger._init()
     if not get_db().execute("SELECT name FROM sqlite_master WHERE name='episodic_memory'").fetchone() or not get_db().execute("SELECT 1 FROM episodic_memory LIMIT 1").fetchone():
@@ -293,6 +295,94 @@ async def case_release(cid: str, part: int | None = None, user: dict = role("cpc
     return await sv.case_view(cid)
 
 
+# ---------------------------------------------------------------- after the loan
+desk_ = ("service", "credit", "senior", "cpc")
+
+
+@app.get("/api/accounts")
+async def accounts(user: dict = role(*desk_)):
+    return service_desk.accounts()
+
+
+@app.get("/api/accounts/{cid}")
+async def account(cid: str, user: dict = role(*desk_)):
+    return service_desk.view(cid)
+
+
+class Months(BaseModel):
+    paid: int = Field(ge=0, le=360)
+    missed: int = Field(ge=0, le=12)
+
+
+@app.post("/api/accounts/{cid}/months")
+async def account_months(cid: str, b: Months, user: dict = role("service")):
+    await service_desk.move_on(user, cid, b.paid, b.missed)
+    return service_desk.view(cid)
+
+
+@app.get("/api/accounts/{cid}/requests/{kind}/practice")
+async def request_practice(cid: str, kind: str, good: bool = True, user: dict = role("service")):
+    return se.practice(service_desk._kind(kind), service_desk._account(cid)[0], good)
+
+
+@app.post("/api/accounts/{cid}/requests/{kind}")
+async def request_ask(cid: str, kind: str, b: dict, user: dict = role("service")):
+    await service_desk.ask(user, cid, kind, b)
+    return service_desk.view(cid)
+
+
+class RequestDecision(BaseModel):
+    action: str
+    rev: int
+    reason: str = Field("", max_length=1000)
+    value: float | None = None
+
+
+@app.post("/api/accounts/{cid}/requests/{kind}/decide")
+async def request_decide(cid: str, kind: str, b: RequestDecision, user: dict = role("service", "credit", "senior")):
+    await service_desk.decide(user, cid, kind, b.action, b.rev, b.reason, b.value)
+    return service_desk.view(cid)
+
+
+class CustomerAnswer(BaseModel):
+    rev: int
+    agreed: bool = False
+
+
+@app.post("/api/accounts/{cid}/requests/{kind}/answer")
+async def request_answer(cid: str, kind: str, b: CustomerAnswer, user: dict = role("service")):
+    service_desk.answered(user, cid, kind, b.rev, b.agreed)
+    return service_desk.view(cid)
+
+
+@app.post("/api/accounts/{cid}/requests/{kind}/withdraw")
+async def request_withdraw(cid: str, kind: str, b: CustomerAnswer, user: dict = role("service")):
+    service_desk.withdraw(user, cid, kind, b.rev)
+    return service_desk.view(cid)
+
+
+class Closing(BaseModel):
+    rev: int
+    amount: int
+
+
+@app.post("/api/accounts/{cid}/close")
+async def account_close(cid: str, b: Closing, user: dict = role("cpc")):
+    await service_desk.settle(user, cid, b.rev, b.amount)
+    return service_desk.view(cid)
+
+
+class Returned(BaseModel):
+    item: int
+    done: bool
+
+
+@app.post("/api/accounts/{cid}/papers")
+async def account_papers(cid: str, b: Returned, user: dict = role("cpc")):
+    service_desk.return_paper(user, cid, b.item, b.done)
+    return service_desk.view(cid)
+
+
 # ---------------------------------------------------------------- the property
 @app.post("/api/cases/{cid}/checks/{key}")
 async def check_save(cid: str, key: str, b: dict, user: dict = role("legal", "technical")):
@@ -475,6 +565,6 @@ async def plugin_teach(b: Teach, user: dict = Depends(me)):
     return {"ok": True}
 
 
-for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
+for path, page in {"/": "index", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
     app.add_api_route(path, (lambda p: (lambda: FileResponse(WEB / f"{p}.html", headers={"Cache-Control": "no-cache"})))(page), include_in_schema=False)
 app.mount("/web", StaticFiles(directory=WEB), name="web")

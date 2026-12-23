@@ -11,7 +11,9 @@ from config.settings import settings
 from kural import app as kapp, intelligence as brain
 from kural.loans import CHECKS, LOANS
 from kural.property import CHECKS as CHECKS_ON_PROPERTY
+from kural.servicing import KINDS
 from policy_brain import local
+from tests.kural.test_servicing import ask as request, later, paid_out
 from tests.kural.test_flow import EVERY, as_, clear, form, talk
 
 
@@ -37,7 +39,7 @@ def ask(web, user, q):
     raise AssertionError("still rate limited")
 
 
-@pytest.mark.parametrize("domain", ["credit", *(v.domain for x in LOANS.values() for v in x.variants.values()), *dict.fromkeys(c.domain for c in CHECKS_ON_PROPERTY.values())])
+@pytest.mark.parametrize("domain", ["credit", *(v.domain for x in LOANS.values() for v in x.variants.values()), *dict.fromkeys(c.domain for c in [*CHECKS_ON_PROPERTY.values(), *KINDS.values()])])
 def test_same_limits_as_the_practice_circulars(domain):
     async def live():
         async with httpx.AsyncClient(base_url=brain.base_url(), transport=brain.Transport()) as c:
@@ -61,6 +63,17 @@ def test_property_checks_use_the_real_circulars(web):
     assert as_(web, "karthik").get(f"/api/cases/{cid}").json()["checks_left"] == []
     r = ask(web, "divya", "How old can a legal opinion be?")
     assert "60 days" in r["answer"] and "PRACTICE/LT/2026/04" in r["circulars"], r
+
+
+def test_requests_after_the_loan_use_the_real_circulars(web):
+    cid = paid_out(web, "home")
+    later(web, cid, 30)
+    for kind in KINDS:
+        u, q = request(web, cid, kind)
+        assert q["result"]["status"] == "pass" and q["result"]["policy_source"] == "circulars", q["result"]
+        web.post(u + "/withdraw", json={"rev": q["rev"]})
+    r = ask(web, "kavya", "How many days late can the KYC be?")
+    assert "90 days" in r["answer"], r
 
 
 def test_loan_check_passes_and_flags(web):

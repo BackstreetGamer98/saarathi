@@ -9,12 +9,10 @@ import json
 import time
 from datetime import date
 
-import engine.policy_bridge as bridge
 from config.db import locked
 from kural import property as pr
 from kural import service as sv
 from kural import store
-from registry.app_manifest_engine import AppManifest
 from workflow import ledger
 from workflow import state_machine as sm
 
@@ -50,18 +48,10 @@ def waiting_for(c: dict, s: dict) -> list[str]:
 
 
 async def _judge(check: pr.Check, data: dict) -> dict:
-    a = pr.figures(check, data)
-    m = AppManifest(app_code=check.app, app_name=check.label, cluster="Legal & Tech", sf_intel_domain=check.domain, query_credit_domain=False, candidate_actions=["APPROVE"])
-    policy = await bridge.get_bridge().evaluate(m, check.label, a, "employee")
-    issues = []
-    for b in sv.breaches(a, {k: v for k, v in policy["hard_caps"].items() if k in check.needs}):
-        what, _, unit = sv.CHECKS[b["cap"]]
-        src = next((p for p in policy["policies_against"] if p.get("hard_caps", {}).get(b["cap"]) == b["limit"]), {})
-        issues.append({"what": what, "actual": b["actual"], "limit": b["limit"], "unit": unit, "circular": src.get("circular_id", ""), "rule": src.get("rule", ""), "fix": ""})
-    gaps, hard = sv.not_covered(policy, check.needs), [text for text, fig in check.basics if not a[fig]]
-    look = [text for text, fig in check.look if not a[fig]] + (["RERA is not needed for this property"] if data.get("state", "").startswith("Not needed") else [])
-    return {"status": "blocked" if hard else "approval" if issues else "uncovered" if gaps else "pass", "issues": issues, "not_covered": gaps, "hard": hard, "look": look,
-            "policy_source": "fallback" if policy.get("source") == "fallback" else "circulars"}
+    result = await sv.judge(check.app, check.label, check.domain, check.needs, pr.figures(check, data), check.basics, check.look)
+    if data.get("state", "").startswith("Not needed"):
+        result["look"].append("RERA is not needed for this property")
+    return result
 
 
 def _find(user: dict, case_id: str, key: str) -> tuple[dict, dict, pr.Check]:
