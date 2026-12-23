@@ -67,6 +67,8 @@ def case(v: dict, inr) -> dict:
     stage, left, first, checks = v["stage"], v["checks_left"], v.get("first_signature"), v["checks"]
     e = v["session"]["eligibility"]
     broken = list(dict.fromkeys([i["what"] for i in e["issues"]])) + [f"no circular covers {x[0].lower() + x[1:]}" for x in e["not_covered"]]
+    papers = v["match"]["outside"]
+    broken += [f"the documents ({_names(papers)})"] if papers else []
     turn = [{"role": k["turn"], "do": f"Sign the {k['label'].lower()}" if k["state"] == "first" else "Fix the file" if k["key"] == "file" and k["state"] == "waiting" else DO[k["key"]], "check": k["key"]} for k in checks if k["turn"] and k["open"]]
     unpaid = next((p for p in v["parts"] if not p["paid"]), None)
     if stage == "credit":

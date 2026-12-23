@@ -96,6 +96,15 @@ def _policy(c: dict, s: dict, res: dict) -> str:
     return "outside" if sv.breaches(sv.attributes(s), res["caps"]) else "within"
 
 
+async def with_documents(d: dict) -> dict:
+    """A loan whose documents are against policy is not shown as within it."""
+    for x in d["cases"]:
+        _, s = sv._case(x["case_id"])
+        if x["policy"] == "within" and (s.get("papers_read") or s.get("papers_removed")) and (await sv.evidence().match.match(s))["outside"]:
+            x["policy"] = "documents"
+    return d
+
+
 def desk_parts(c: dict, s: dict) -> bool:
     return bool(sv.desk().parts(c, s))
 

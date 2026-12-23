@@ -276,7 +276,7 @@ class Decision(BaseModel):
 
 @app.post("/api/cases/{cid}/decide")
 async def case_decide(cid: str, b: Decision, user: dict = role("credit", "senior")):
-    sv.decide(user, cid, b.action, b.version, b.reason, b.amount, b.months, b.tags)
+    await sv.decide(user, cid, b.action, b.version, b.reason, b.amount, b.months, b.tags)
     await sv.work_out_fee(cid)
     return await sv.case_view(cid)
 
@@ -354,7 +354,7 @@ async def session_practice_set(sid: str, good: bool = True, user: dict = role("o
 
 @app.delete("/api/sessions/{sid}/paper/{sha}")
 async def session_paper_out(sid: str, sha: str, user: dict = role("officer")):
-    evidence.remove_paper(user, sv.mine(user, sid), sha)
+    await evidence.remove_paper(user, sv.mine(user, sid), sha)
     return await sv.view(sv.mine(user, sid))
 
 
@@ -375,8 +375,8 @@ async def case_practice_set(cid: str, good: bool = True, user: dict = role(*ADDS
 
 
 @app.delete("/api/cases/{cid}/documents/{sha}")
-async def case_document_out(cid: str, sha: str, user: dict = role(*ADDS)):
-    evidence.remove_paper(user, evidence.for_case(user, cid), sha)
+async def case_document_out(cid: str, sha: str, user: dict = role(*(x for x in ADDS if x != "credit"))):  # not the person who approves
+    await evidence.remove_paper(user, evidence.for_case(user, cid), sha)
     return await sv.case_view(cid)
 
 
@@ -469,7 +469,7 @@ heads = ("credit", "senior", "expert", "collhead", "cpc")
 
 @app.get("/api/overview")
 async def get_overview(user: dict = role("credit", "senior", "cpc")):
-    return overview.overview()
+    return await overview.with_documents(overview.overview())
 
 
 @app.get("/api/records/history")

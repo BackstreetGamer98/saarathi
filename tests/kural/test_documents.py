@@ -199,8 +199,99 @@ def test_documents_can_be_added_after_sending_by_the_right_people(web):  # noqa:
     a = web.post("/api/questions", json={"kind": "case", "id": cid, "question": "Do the documents match the policy?"})
     assert a.status_code == 200, a.text
     assert "score.txt, page 1, line 2" in a.json()["answer"] and "PRACTICE/" in a.json()["answer"]
+    as_(web, "anitha")
     c = web.delete(f"{u}/{c['evidence']['documents'][0]['id']}").json()
     assert c["match"]["status"] == "none" and web.delete(f"{u}/nothing").status_code == 404
-    web.post(f"/api/cases/{cid}/decide", json={"action": "REJECT", "version": c["version"], "reason": "Test"})
+    as_(web, "karthik").post(f"/api/cases/{cid}/decide", json={"action": "REJECT", "version": c["version"], "reason": "Test"})
     assert web.post(u, files=one).status_code == 409
     assert as_(web, "meera").get("/api/audit").json()["valid"] is True
+
+
+# ---------------------------------------------------------------- documents outside policy need the senior credit head
+def put(web, cid, user, *rows, name="a.txt"):  # noqa: F811
+    r = as_(web, user).post(f"/api/cases/{cid}/documents", files={"paper": (name, "\n".join(rows).encode())})
+    assert r.status_code == 200, r.text
+    return r.json()["case"]
+
+
+def sign(web, cid, user, action="APPROVE_AS_APPLIED", reason="Known customer", **more):  # noqa: F811
+    v = as_(web, user).get(f"/api/cases/{cid}").json()["version"]
+    return web.post(f"/api/cases/{cid}/decide", json={"action": action, "version": v, "reason": reason, **more})
+
+
+LOW = ("Credit report", "Credit score: 600")
+
+
+def test_a_document_against_policy_needs_two_people(web):  # noqa: F811
+    cid = ready(web)
+    assert not any(a["outside_policy"] for a in as_(web, "karthik").get(f"/api/cases/{cid}").json()["actions"] if a["name"] == "APPROVE_AS_APPLIED")
+    c = put(web, cid, "anitha", *LOW)
+    assert c["session"]["eligibility"]["status"] == "pass" and c["match"]["outside"] == ["credit score"]
+    assert all(a["outside_policy"] == (a["kind"] != "reject") for a in c["actions"]) and "inside every limit" not in c["story"]["now"] and "Two people" in c["story"]["then"]
+    assert next(x for x in as_(web, "karthik").get("/api/overview").json()["cases"] if x["case_id"] == cid)["policy"] == "documents"
+    assert "both sign" in web.post("/api/questions", json={"kind": "case", "id": cid, "question": "Is it inside policy?"}).json()["answer"]
+    assert sign(web, cid, "karthik", reason="").status_code == 422
+    c = sign(web, cid, "karthik").json()
+    assert c["stage"] == "senior" and c["first_signature"]["documents"] == ["credit score"]
+    assert sign(web, cid, "karthik").status_code == 403  # not the same person twice
+    c = sign(web, cid, "meera").json()
+    assert c["stage"] == "terms" and c["decided_by"] == "meera"
+
+
+def test_every_way_of_approving_is_covered_but_rejecting_is_not(web):  # noqa: F811
+    cid = ready(web)
+    put(web, cid, "anitha", *LOW)
+    assert sign(web, cid, "karthik", "OWN_TERMS", amount=300000, months=36).json()["stage"] == "senior"
+    other = ready(web)
+    put(web, other, "anitha", *LOW)
+    assert sign(web, other, "karthik", "REJECT").json()["stage"] == "rejected"
+
+
+def test_good_documents_still_need_one_signature(web):  # noqa: F811
+    cid = ready(web)
+    put(web, cid, "anitha", "Credit report", "Credit score: 742")
+    assert sign(web, cid, "karthik").json()["stage"] == "terms"
+
+
+def test_removing_the_document_does_not_lift_the_rule(web):  # noqa: F811
+    cid = ready(web)
+    doc = put(web, cid, "karthik", *LOW)["evidence"]["documents"][0]["id"]
+    u = f"/api/cases/{cid}/documents/{doc}"
+    assert as_(web, "karthik").delete(u).status_code == 403  # the approver can't take the proof away
+    c = as_(web, "anitha").delete(u).json()
+    assert c["evidence"]["removed"][0]["against"] == ["credit score"] and c["match"]["outside"] == ["credit report that was removed"]
+    assert sign(web, cid, "karthik").json()["stage"] == "senior"
+
+
+def test_removing_a_harmless_document_changes_nothing(web):  # noqa: F811
+    cid = ready(web)
+    doc = put(web, cid, "anitha", "Credit report", "Credit score: 742")["evidence"]["documents"][0]["id"]
+    c = as_(web, "anitha").delete(f"/api/cases/{cid}/documents/{doc}").json()
+    assert c["evidence"]["removed"][0]["against"] == [] and c["match"]["outside"] == []
+    assert sign(web, cid, "karthik").json()["stage"] == "terms"
+
+
+def test_documents_that_can_not_be_checked_need_two(web, monkeypatch):  # noqa: F811
+    cid = ready(web)
+    put(web, cid, "anitha", "Credit report", "Credit score: 742")
+
+    async def down(domain):
+        raise intelligence.Refused("off", 503)
+    monkeypatch.setattr(intelligence, "rules", down)
+    assert sign(web, cid, "karthik").json()["stage"] == "senior"
+
+
+def test_a_document_added_during_the_decision_stops_it(web, monkeypatch):  # noqa: F811
+    from kural import match as m
+    from kural import store
+    cid, real = ready(web), m.match
+
+    async def slow(s):
+        out, now = await real(s), store.for_case(cid)
+        now["papers_read"] = now.get("papers_read", []) + [{"sha": "new", "name": "x", "found": [], "form": {}, "facts": {}}]
+        store.save(now)
+        return out
+    v = as_(web, "karthik").get(f"/api/cases/{cid}").json()["version"]
+    monkeypatch.setattr(m, "match", slow)
+    r = web.post(f"/api/cases/{cid}/decide", json={"action": "APPROVE_AS_APPLIED", "version": v, "reason": "x"})
+    assert r.status_code == 409 and "document" in r.json()["detail"]

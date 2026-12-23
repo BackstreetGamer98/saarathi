@@ -1,6 +1,6 @@
 // A customer's documents: what was read from each one and exactly where, and whether it agrees with the form and the circulars.
 // It only shows. Nothing here decides, and nothing changes a figure on the form.
-import { $, h, api, toast, go } from '/web/kural.js';
+import { $, h, api, toast, go, crew } from '/web/kural.js';
 const ACCEPT = '.pdf,.docx,.xlsx,.csv,.json,.txt,.png,.jpg,.jpeg,.tif,.tiff';
 const where = p => p.where || [p.page && `page ${p.page}`, p.line && `line ${p.line}`].filter(Boolean).join(', ');
 const STATE = { ok: ['● Matches', 'ok'], bad: ['▲ Look at this', 'warn'], ask: ['○ Not proved yet', 'soft'], nocover: ['▲ No circular', 'warn'] };
@@ -22,10 +22,11 @@ export function policyMatch(m) {
     m.rows.length > 0 && h('div', { className: 'list' }, h('p', { className: 'cols' }, ['Check', 'Form', 'Documents', 'Circular', 'Result'].map(t => h('span', {}, t))), [...rest, ...good].map(line)));
 }
 // `use` has: base (address the files go to), set (address of the practice documents), done(reply) to show the new state. Without it the list can only be read.
-export function documents(E, who, use) {
+export function documents(E, user, use) {
+  const who = id => crew.find(u => u.id === id)?.name || id;
   const card = d => h('details', { className: 'row' }, h('summary', {}, h('span', {}, d.label, d.whose === 'co-applicant' && ' (co-applicant)', h('br'), h('span', { className: 'soft small' }, d.name + (d.photo ? ', a photo' : ''))), h('span', { className: d.whose === 'other' ? 'chip warn' : 'soft small', style: 'white-space:nowrap' }, d.whose === 'other' ? '▲ Another name' : d.found.length ? `${d.found.length} fact${d.found.length > 1 ? 's' : ''} read` : 'Nothing read')),
     h('div', { style: 'margin-top:10px' }, d.found.length ? h('table', { className: 'facts' }, h('tbody', {}, d.found.map(f => h('tr', {}, h('td', {}, f.what), h('td', {}, h('strong', {}, f.value), f.unsure && h('span', { className: 'warn small' }, h('br'), '▲ Unclear, compare it')), h('td', { className: 'soft small' }, where(f), f.words && [where(f) && h('br'), `“${f.words}”`], f.note && h('span', {}, h('br'), f.note)))))) : h('p', { className: 'soft small' }, 'The kind of paper was recognised, but no figure on it could be read. Look at it yourself.'),
-      use && h('button', { className: 'small', style: 'padding-left:0', onclick: go(async () => { use.done(await api(`${use.base}/${d.id}`, undefined, 'DELETE')); toast('Removed.'); }) }, 'Remove this document')));
+      use && use.remove !== false && h('button', { className: 'small', style: 'padding-left:0', onclick: go(async () => { use.done(await api(`${use.base}/${d.id}`, undefined, 'DELETE')); toast('Removed.'); }) }, 'Remove this document')));
   const odd = E.facts.filter(f => !f.ok), box = h('div', { className: 'stack' });
   if (use) {
     const send = go(async files => {
@@ -39,7 +40,7 @@ export function documents(E, who, use) {
     const set = good => go(async e => { const b = e.target, was = b.textContent; b.disabled = true; b.textContent = 'Reading them'; try { use.done(await api(`${use.set}?good=${good}`, {})); } finally { b.disabled = false; b.textContent = was; } });
     box.append(zone, file, h('div', { className: 'bar' }, h('button', { className: 'quiet', onclick: set(true) }, 'Practice documents'), h('button', { className: 'quiet', onclick: set(false) }, 'Practice set with problems')));
   }
-  box.append(...[odd.length > 0 && h('p', { className: 'note warn' }, '▲ ' + odd.map(f => `${f.what}: ${f.value}`).join('. ')), E.documents.length > 0 && h('div', { className: 'list' }, E.documents.map(card)), !use && !E.documents.length && h('p', { className: 'note soft' }, 'No documents were added.'),
+  box.append(...[E.removed.length > 0 && h('div', { className: 'note' }, E.removed.map(x => h('p', { className: x.against.length ? 'warn' : 'soft' }, `${who(x.by)} removed ${x.name} after the loan was sent.`, x.against.length > 0 && ` It was against policy (${x.against.join(', ')}), so two people must still sign.`))), odd.length > 0 && h('p', { className: 'note warn' }, '▲ ' + odd.map(f => `${f.what}: ${f.value}`).join('. ')), E.documents.length > 0 && h('div', { className: 'list' }, E.documents.map(card)), !use && !E.documents.length && h('p', { className: 'note soft' }, 'No documents were added.'),
     use && h('p', { className: 'soft small' }, 'Read on this computer. Only the figures and the lines they came from are kept, not the file. ID and account numbers are hidden.')].filter(Boolean));
   return box;
 }
@@ -49,6 +50,6 @@ export function documentPart(c, user, done) {
   const may = !DONE.includes(c.stage) && ['officer', 'credit', 'cpc', 'legal', 'technical'].includes(user.role), [t, cls] = title(c.match), id = c.case_id;
   const n = c.evidence.documents.length;
   return h('section', { id: 'documents', style: 'margin-bottom:32px' }, h('div', { className: 'bar', style: 'justify-content:space-between;margin-bottom:12px' }, h('h2', { style: 'margin:0' }, 'Documents against policy'), h('span', { className: 'chip ' + cls }, t)),
-    h('div', { className: 'stack' }, policyMatch(c.match), h('details', { className: 'sec', style: 'margin:0', open: !n && may }, h('summary', {}, 'Documents', h('span', { className: 'soft' }, n ? String(n) : 'None yet')), h('div', { className: 'body' }, documents(c.evidence, user, may && { base: `/cases/${id}/documents`, set: `/cases/${id}/practice-documents`, done: r => done(r.case || r) })))));
+    h('div', { className: 'stack' }, policyMatch(c.match), h('details', { className: 'sec', style: 'margin:0', open: !n && may }, h('summary', {}, 'Documents', h('span', { className: 'soft' }, n ? String(n) : 'None yet')), h('div', { className: 'body' }, documents(c.evidence, user, may && { base: `/cases/${id}/documents`, set: `/cases/${id}/practice-documents`, remove: user.role !== 'credit', done: r => done(r.case || r) })))));
 }
 export { title as matchTitle };

@@ -81,13 +81,19 @@ def for_case(user: dict, case_id: str) -> dict:
     return s
 
 
-def remove_paper(user: dict, s: dict, sha: str) -> None:
-    left = [p for p in s.get("papers_read", []) if p["sha"] != sha]
-    if len(left) == len(s.get("papers_read", [])):
+async def remove_paper(user: dict, s: dict, sha: str) -> None:
+    """After the loan was sent, a removed document leaves a note, and one that was against policy keeps the second signature."""
+    gone = next((p for p in s.get("papers_read", []) if p["sha"] == sha), None)
+    if not gone:
         raise sv.Problem("That document was not found.", 404)
-    s["papers_read"] = left
+    left = [p for p in s["papers_read"] if p["sha"] != sha]
+    lost = sorted(set((await match.match(s))["outside"]) - set((await match.match({**s, "papers_read": left}))["outside"])) if s["case_id"] else []
+    s = store.load(s["id"])  # it may have changed meanwhile
+    s["papers_read"] = [p for p in s.get("papers_read", []) if p["sha"] != sha]
+    if s["case_id"]:
+        s["papers_removed"] = s.get("papers_removed", []) + [{"sha": sha, "name": gone["name"], "label": gone.get("label", "Paper"), "by": user["id"], "at": time.time(), "against": lost}]
     store.save(s)
-    ledger.append(s["case_id"] or s["id"], "CUSTOMER_PAPER_REMOVED", {"sha256": sha}, actor=user["id"])
+    ledger.append(s["case_id"] or s["id"], "CUSTOMER_PAPER_REMOVED", {"sha256": sha, "against_policy": lost}, actor=user["id"])
 
 
 def practice_set(s: dict, good: bool) -> list[tuple[str, bytes]]:
@@ -160,7 +166,7 @@ def compare(s: dict) -> dict:
                 facts[key] |= {"ok": False, "value": f"{seen}, form: {s['bureau']['score']}"}
     docs = [{"id": p["sha"], "name": p["name"], "label": p.get("label", "Paper"), "photo": p.get("photo", False), "by": p.get("by", ""), "whose": match._whose(p, s) if p.get("found") else "customer",
              "found": [{"what": documents.FACTS[f["key"]][0], "value": _say(f["key"], f["value"]), "page": f.get("page"), "line": f.get("line"), "where": f.get("where", ""), "words": f["words"], "note": f.get("note", ""), "unsure": f.get("sure", 1) < 0.7} for f in p.get("found", [])]} for p in s.get("papers_read", [])]
-    return {"files": [p["name"] for p in s.get("papers_read", [])], "rows": out, "facts": list(facts.values()), "documents": docs}
+    return {"files": [p["name"] for p in s.get("papers_read", [])], "rows": out, "facts": list(facts.values()), "documents": docs, "removed": [{k: p[k] for k in ("name", "by", "against")} for p in s.get("papers_removed", [])]}
 
 
 def _say(key: str, v) -> str:

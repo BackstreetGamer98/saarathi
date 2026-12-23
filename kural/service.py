@@ -291,10 +291,12 @@ async def judge(app: str, label: str, domain: str, needs: tuple, figures, basics
             "look": [text for text, fig in look if not a[fig]], "caps": caps, "policy_source": "fallback" if policy.get("source") == "fallback" else "circulars"}
 
 
-def two_signatures(c: dict, s: dict, action: dict) -> bool:
-    """Outside policy, or not covered by a circular. Rejecting never needs a second person."""
+def two_signatures(c: dict, s: dict, action: dict, papers_outside: list[str]) -> bool:
+    """Outside policy by the form or by the customer's documents, or not covered by a circular. Rejecting never needs a second person."""
     if action["kind"] == "reject":
         return False
+    if papers_outside:
+        return True
     res = c["result"]
     extra = [b for b in breaches(res["attrs"], res["caps"]) if b["cap"] not in ENGINE_CHECKS]  # a smaller loan is no cure we can be sure of
     return not action["allowed"] or bool(extra or not_covered(res["policy"], variant_of(s).needs))
@@ -421,11 +423,11 @@ def cases() -> list[dict]:
 
 async def case_view(case_id: str) -> dict:
     c, s = _case(case_id)
-    rl = (c["result"] or {}).get("rl") or {}
-    actions = [{"name": a["name"], "label": a.get("label") or a["name"].replace("_", " ").capitalize(), "kind": a["kind"], "outside_policy": two_signatures(c, s, a)}
+    rl, session = (c["result"] or {}).get("rl") or {}, await view(s)
+    actions = [{"name": a["name"], "label": a.get("label") or a["name"].replace("_", " ").capitalize(), "kind": a["kind"], "outside_policy": two_signatures(c, s, a, session["match"]["outside"])}
                for a in rl.get("actions", []) if a["kind"] != "escalate"]
     rec = rl.get("recommended") or {}
-    out = {"case_id": case_id, "name": c["applicant_name"], "stage": stage(c), "version": c["version"], "session": await view(s), "actions": actions,
+    out = {"case_id": case_id, "name": c["applicant_name"], "stage": stage(c), "version": c["version"], "session": session, "actions": actions,
            "suggested": None if rec.get("kind") == "escalate" else rec.get("name"), "suggest_senior": rec.get("kind") == "escalate",
            "similar": [{"action": p["action"].replace("_", " ").lower(), "similarity": p["similarity"], "outcome": p.get("outcome_summary", "")} | {"differences": [{"what": x["field"].replace("_", " ").capitalize(), "then": x["precedent"], "now": x.get("current")} for x in p.get("delta", []) if x.get("significant") and isinstance(x.get("precedent"), (int, float))][:3]} for p in ((c["result"] or {}).get("precedents") or [])[:3]],
            "first_signature": c["stage_meta"].get("first_signature"), "terms_heard": c["stage_meta"].get("terms_heard"), "papers": papers.check(c["stage_meta"].get("papers"), s) | {"shape": papers.shape(s)},
@@ -448,6 +450,10 @@ async def case_view(case_id: str) -> dict:
 OWN = "OWN_TERMS"
 
 
+def _documents(s: dict) -> list[str]:
+    return [p["sha"] for p in s.get("papers_read", [])] + [p["sha"] for p in s.get("papers_removed", [])]
+
+
 def _own_terms(c: dict, s: dict, amount: int | None, months: int | None) -> dict:
     """The manager's own amount and period, checked against the same limits as the customer's request."""
     asked, loan = values(s), loan_of(s)
@@ -464,8 +470,14 @@ def _own_terms(c: dict, s: dict, amount: int | None, months: int | None) -> dict
 REASONS = ["Strong security", "Repeat customer", "Income not fully shown", "Something wrong in the papers", "Risk is too high", "Policy exception"]
 
 
-def decide(user: dict, case_id: str, action: str, version: int, reason: str, amount: int | None = None, months: int | None = None, tags: list[str] | None = None) -> None:
+async def decide(user: dict, case_id: str, action: str, version: int, reason: str, amount: int | None = None, months: int | None = None, tags: list[str] | None = None) -> None:
+    _, s = _case(case_id)
+    terms = {"loan_amount": {"value": amount}, "tenure_months": {"value": months}} if action == OWN and amount and months else {}  # the documents are checked against the loan being signed
+    papers_outside = (await evidence().match.match({**s, "fields": {**s["fields"], **terms}}))["outside"]
+    seen = _documents(s)
     c, s = _case(case_id)
+    if _documents(s) != seen:
+        raise Problem("A document was added or removed while you were deciding. Reload and look again.")
     if c["committed"]:
         raise Problem("This case is already decided.")
     if user["id"] == s["officer"]:
@@ -484,7 +496,7 @@ def decide(user: dict, case_id: str, action: str, version: int, reason: str, amo
     if waiting and chosen["kind"] != "reject":
         raise Problem("These checks must be cleared first: " + ", ".join(k.label.lower() if k.key != "rera" else k.label for k in waiting) + ".")
     first, reason = c["stage_meta"].get("first_signature"), " ".join(reason.split())[:400]
-    outside = bool(own["breaks"] or not_covered(c["result"]["policy"], variant_of(s).needs)) if own else two_signatures(c, s, chosen)
+    outside = bool(own["breaks"] or papers_outside or not_covered(c["result"]["policy"], variant_of(s).needs)) if own else two_signatures(c, s, chosen, papers_outside)
     said = [t for t in tags or [] if t in REASONS]
     if said:
         reason = " ".join(filter(None, [", ".join(said) + ".", reason]))[:400]
@@ -497,8 +509,8 @@ def decide(user: dict, case_id: str, action: str, version: int, reason: str, amo
     if first and outside and (action != first["action"] or own and (amount, months) != (first.get("amount"), first.get("months"))):
         raise Problem("The senior head can agree with the credit manager's choice, or pick one that is inside policy.", 422)
     if outside and not first:
-        sm.set_meta(case_id, {"first_signature": {"by": user["id"], "action": action, "reason": reason, "version": version} | ({"amount": amount, "months": months} if own else {})})
-        ledger.append(case_id, "FIRST_SIGNATURE_OUTSIDE_POLICY", {"action": action, "reason": reason}, actor=user["id"])
+        sm.set_meta(case_id, {"first_signature": {"by": user["id"], "action": action, "reason": reason, "version": version, "documents": papers_outside} | ({"amount": amount, "months": months} if own else {})})
+        ledger.append(case_id, "FIRST_SIGNATURE_OUTSIDE_POLICY", {"action": action, "reason": reason, "documents": papers_outside}, actor=user["id"])
         return
     engine_tags = ["POLICY_DEVIATION"] if outside else ["MANAGER_DECISION"]
     if own and not reason:

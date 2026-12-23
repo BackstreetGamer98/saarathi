@@ -1,6 +1,6 @@
 """Do this customer's documents agree with the form and with the circulars? The loan is worked out again from what the documents say, and
 every line names its proof: the document, page and line on one side, the circular and its exact sentence on the other.
-It only shows. It decides nothing, signs nothing and changes no figure on the form. A rule with no circular is never a pass."""
+It decides nothing and changes no figure on the form. `outside` is why a second person must sign; service.py enforces it. A rule with no circular is never a pass."""
 from __future__ import annotations
 
 import re
@@ -139,7 +139,7 @@ async def match(s: dict) -> dict:
     v = sv.variant_of(s)
     docs = [d for d in s.get("papers_read", []) if d.get("found") is not None]
     if not v:
-        return {"status": "early" if docs else "none", "rows": [], "bad": 0, "ask": 0, "ok": 0, "others": [], "source": "circulars"}
+        return {"status": "early" if docs else "none", "rows": [], "bad": 0, "ask": 0, "ok": 0, "others": [], "outside": _removed(s), "source": "circulars"}
     loan, form, a = sv.loan_of(s), sv.values(s), sv.attributes(s)
     policy = await bridge.get_bridge().evaluate(get_app(v.app), loan.label, a, "employee")  # the same call as the policy check, so both read the same circulars
     caps, seen, backup = policy["hard_caps"], figures(s), policy.get("source") == "fallback"
@@ -188,7 +188,13 @@ async def match(s: dict) -> dict:
     others = [{"file": d["name"], "name": next(f["value"] for f in d["found"] if f["key"] == "applicant_name")} for d in docs if _whose(d, s) == "other"]
     rows.sort(key=lambda r: ("bad", "nocover", "ask", "ok").index(r["state"]))
     n = {k: sum(r["state"] == k for r in rows) for k in ("bad", "nocover", "ask", "ok")}
-    return {"status": "none" if not docs else "bad" if n["bad"] or others else "nocover" if n["nocover"] else "ask" if n["ask"] else "ok", "rows": rows, "bad": n["bad"] + len(others), "ask": n["ask"] + n["nocover"], "ok": n["ok"], "others": others, "source": "backup" if backup else "circulars"}
+    return {"status": "none" if not docs else "bad" if n["bad"] or others else "nocover" if n["nocover"] else "ask" if n["ask"] else "ok", "rows": rows, "bad": n["bad"] + len(others), "ask": n["ask"] + n["nocover"], "ok": n["ok"], "others": others, "source": "backup" if backup else "circulars",
+            "outside": list(dict.fromkeys([_low(r["what"]) for r in rows if docs and (r["state"] == "bad" and r["cite"] and r["proof"] or r["state"] == "nocover")])) + _removed(s)}
+
+
+def _removed(s: dict) -> list[str]:
+    """Taking away a document that was against policy does not take away the second signature."""
+    return [f"{_low(p['label'])} that was removed" for p in s.get("papers_removed", []) if p["against"]]
 
 
 def _low(label: str) -> str:

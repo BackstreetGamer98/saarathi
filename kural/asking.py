@@ -60,7 +60,10 @@ def _proof(r: dict) -> str:
 def _policy(v: dict) -> str:
     bad = [n for n in v.get("numbers", []) if not n["ok"]]
     gaps = v["session"]["eligibility"]["not_covered"]
-    hard = v["session"]["eligibility"]["hard"]
+    hard, papers = v["session"]["eligibility"]["hard"], v["match"]["outside"]
+    if papers and v["stage"] in ("credit", "senior"):
+        rest = "" if bad or gaps or hard else " The form itself is inside every limit."
+        return f"The customer's documents are outside policy: {', '.join(papers)}.{rest} It can go ahead only if the credit manager and the senior credit head both sign."
     if gaps and not bad and not hard:
         return f"It can't be called inside policy, because no circular covers {', '.join(g[0].lower() + g[1:] for g in gaps)}. Two people must sign: the credit manager and the senior credit head."
     if not bad and not gaps and not hard:
