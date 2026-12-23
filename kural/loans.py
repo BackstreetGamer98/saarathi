@@ -99,6 +99,14 @@ CHECKS |= {  # limits on builder projects, used by projects.py
     "min_escrow_cover": ("Buyers' money against the loan paid out", "escrow_cover", " times"),
     "max_rera_check_days": ("Days since RERA was checked", "rera_age_days", " days"),
 }
+CHECKS |= {  # limits on identity, the file and papers after the money is paid
+    "max_address_proof_days": ("Age of the address proof", "address_proof_days", " days"),
+    "max_missing_fields": ("Boxes left empty", "missing_fields", ""),
+    "max_unclear_pages": ("Pages that can't be read", "illegible_pages", ""),
+    "max_returned_files": ("Files sent back to this officer in 30 days", "returned_files", ""),
+    "max_rc_days": ("Days for the RC to show our name", "-", " days"),
+    "max_after_papers_days": ("Days for papers after the money is paid", "-", " days"),
+}
 ENGINE_CHECKS = ("max_ltv", "max_foir", "min_credit_score", "max_tenure_years")  # the engine enforces these itself
 BASIC = ["max_foir", "min_credit_score", "max_tenure_years"]
 
@@ -207,7 +215,7 @@ TOPPING_UP = _property(_TITLE, {"statement": "Home loan statement"}, (_OWNER, ("
 TAKING_OVER = _property(_TITLE, {"lender": "Letter from the present lender"}, (_OWNER, ("lender", "balance", "Balance in the letter", "text", "balance_within"), ("lender", "months", "Months repaid without a miss", "text", "months_enough")), "")
 TRADING = Papers({"gst": "GST returns", "bank": "Bank statement", "udyam": "Udyam certificate"}, {"pan": "PAN of the business"}, (("gst", "sales", "Yearly sales in the returns", "text", "sales_enough"),))
 
-VEHICLE_LIST = ("e-NACH mandate checked", "Loan noted on the RC", "Customer's own share received", "Insurance names Sundaram Finance")
+VEHICLE_LIST = ("e-NACH mandate checked", "Form 34 signed, so the loan can be noted on the RC", "Customer's own share received", "Insurance names Sundaram Finance")
 MACHINE_LIST = ("e-NACH mandate checked", "Loan noted on the machine's papers", "Customer's own share received", "Insurance names Sundaram Finance")
 PROPERTY_LIST = ("e-NACH mandate checked", "Loan agreement signed", "Original title deeds received", "Property insurance received")
 PLOT_LIST = ("e-NACH mandate checked", "Loan agreement signed", "Original title deeds received", "Plot boundary checked on site")

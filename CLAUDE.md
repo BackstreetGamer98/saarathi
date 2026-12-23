@@ -12,7 +12,7 @@ Loan assistant for Sundaram Finance, demo version. README.md explains what it do
 
 ## Where things are
 - `kural/loans.py` the fourteen loans, home finance first and deepest: fields, limits, papers, checklists. Add or change a loan there, then its words in `kural/languages.py`, areas in `policy_brain/domains.json` and circulars in `policy_brain/practice_circulars.json`.
-- `kural/property.py` the legal and technical checks and building stages; `kural/property_desk.py` who does them and what follows. `service.py` asks it what is missing before any approval or release.
+- `kural/property.py` the checks on a case (identity and file for every loan, legal and technical for homes) and building stages; `kural/property_desk.py` who does them and what follows. `service.py` asks it what is missing before any approval or release.
 - `kural/servicing.py` requests after the loan and their sums; `kural/service_desk.py` the accounts, who decides, and the customer's yes.
 - `kural/recovery.py` the collections steps and fair-treatment rules; never move a rule from `basics` there to something that can be signed away.
 - `kural/projects.py` builder projects and their sums; `kural/project_desk.py` who does what, stopping and restarting. Home loans link to a project in `property_desk.py`.

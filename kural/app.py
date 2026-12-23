@@ -310,6 +310,7 @@ async def accounts(user: dict = role(*desk_)):
 
 @app.get("/api/accounts/{cid}")
 async def account(cid: str, user: dict = role(*desk_)):
+    await service_desk.limits(cid)
     return service_desk.view(cid)
 
 
@@ -321,6 +322,7 @@ class Months(BaseModel):
 @app.post("/api/accounts/{cid}/months")
 async def account_months(cid: str, b: Months, user: dict = role("service", "collector")):
     await service_desk.move_on(user, cid, b.paid, b.missed)
+    await service_desk.limits(cid)
     return service_desk.view(cid)
 
 
@@ -385,6 +387,17 @@ class Call(BaseModel):
 @app.post("/api/accounts/{cid}/call")
 async def account_call(cid: str, b: Call, user: dict = role("collector")):
     await service_desk.contact(user, cid, b.hour, b.outcome)
+    return service_desk.view(cid)
+
+
+class AfterPaper(BaseModel):
+    key: str
+    got: bool
+
+
+@app.post("/api/accounts/{cid}/after")
+async def account_after(cid: str, b: AfterPaper, user: dict = role("cpc")):
+    service_desk.after_paper(user, cid, b.key, b.got)
     return service_desk.view(cid)
 
 
@@ -488,13 +501,13 @@ async def case_project(cid: str, b: Link, user: dict = role("legal")):
 
 # ---------------------------------------------------------------- the property
 @app.post("/api/cases/{cid}/checks/{key}")
-async def check_save(cid: str, key: str, b: dict, user: dict = role("legal", "technical")):
+async def check_save(cid: str, key: str, b: dict, user: dict = role("legal", "technical", "officer", "cpc")):
     await property_desk.save(user, cid, key, b)
     return await sv.case_view(cid)
 
 
 @app.get("/api/cases/{cid}/checks/{key}/practice")
-async def check_practice(cid: str, key: str, good: bool = True, user: dict = role("legal", "technical")):
+async def check_practice(cid: str, key: str, good: bool = True, user: dict = role("legal", "technical", "officer", "cpc")):
     _, s = sv._case(cid)
     if key not in pr.CHECKS:
         raise Problem("That check does not exist.", 404)
@@ -509,8 +522,14 @@ class CheckDecision(BaseModel):
 
 
 @app.post("/api/cases/{cid}/checks/{key}/decide")
-async def check_decide(cid: str, key: str, b: CheckDecision, user: dict = role("legal", "technical", "senior")):
+async def check_decide(cid: str, key: str, b: CheckDecision, user: dict = role("legal", "technical", "senior", "officer", "cpc")):
     await property_desk.decide(user, cid, key, b.action, b.rev, b.reason, b.value)
+    return await sv.case_view(cid)
+
+
+@app.post("/api/cases/{cid}/fixed")
+async def case_fixed(cid: str, user: dict = role("officer")):
+    property_desk.fixed(user, cid)
     return await sv.case_view(cid)
 
 

@@ -46,7 +46,8 @@ def sent(web, **kw):
     u, s = talk(web, **kw)
     r = web.post(u + "/send")
     assert r.status_code == 200, r.text
-    return r.json()["case_id"], s
+    clear(web, r.json()["case_id"])
+    return as_(web, "anitha") and r.json()["case_id"], s
 
 
 @pytest.mark.parametrize("lang", ["ta", "te", "hi", "en"])
@@ -78,7 +79,9 @@ def test_whole_loan(web):
     assert "Still to finish" in web.post(f"/api/cases/{cid}/release").json()["detail"]
     for i in c["checklist"]:
         web.post(f"/api/cases/{cid}/tick", json={"item": i["id"], "done": True})
-    assert web.post(f"/api/cases/{cid}/release").json()["stage"] == "released"
+    assert "file check" in web.post(f"/api/cases/{cid}/release").json()["detail"]
+    clear(web, cid, before=False)
+    assert as_(web, "suresh").post(f"/api/cases/{cid}/release").json()["stage"] == "released"
     assert web.post(f"/api/cases/{cid}/release").status_code == 409
     assert web.get("/api/audit").json()["valid"] is True
 
@@ -234,13 +237,13 @@ def form(web, loan, lang="en", **change):
     return u, web.post(u + "/bureau", json={"score": 780}).json()
 
 
-ROLE = {"legal": "divya", "technical": "arjun"}
+ROLE = {"legal": "divya", "technical": "arjun", "officer": "anitha", "cpc": "suresh"}
 
 
 def clear(web, cid, before=True, good=True):
-    """The legal and technical officers clear everything that is open for them."""
+    """Everyone clears the checks that are open for them."""
     for k in as_(web, "divya").get(f"/api/cases/{cid}").json()["checks"]:
-        if k["before_approval"] != before:
+        if k["before_approval"] != before or not k["open"]:
             continue
         as_(web, ROLE[k["role"]])
         u = f"/api/cases/{cid}/checks/{k['key']}"
@@ -250,6 +253,13 @@ def clear(web, cid, before=True, good=True):
         assert now["result"]["status"] == "pass" and now["result"]["policy_source"] == "circulars", now
         c = web.post(u + "/decide", json={"action": k["actions"][0]["name"], "rev": now["rev"]})
         assert c.status_code == 200 and next(x for x in c.json()["checks"] if x["key"] == k["key"])["state"] == "cleared", c.text
+
+
+def identity(web, cid):
+    u = f"/api/cases/{cid}/checks/kyc"
+    as_(web, "anitha")
+    k = next(x for x in web.post(u, json=web.get(u + "/practice").json()).json()["checks"] if x["key"] == "kyc")
+    assert web.post(u + "/decide", json={"action": "APPROVE_AS_APPLIED", "rev": k["rev"]}).status_code == 200
 
 
 def pay_in_stages(web, cid):
@@ -293,9 +303,9 @@ def test_every_loan_from_talk_to_release(web, loan, change):
     assert p["passed"], p
     for i in c["checklist"]:
         web.post(f"/api/cases/{cid}/tick", json={"item": i["id"], "done": True})
-    if c["checks"] and loan != "takeover":
-        assert "mortgage" in web.post(f"/api/cases/{cid}/release").json()["detail"]
-        clear(web, cid, before=False)
+    said = web.post(f"/api/cases/{cid}/release").json()["detail"]
+    assert "file check" in said and ("Mortgage" in said) == (LOANS[loan].group == "Sundaram Home Finance" and loan != "takeover")
+    clear(web, cid, before=False)
     r = pay_in_stages(web, cid) if c["parts"] else as_(web, "suresh").post(f"/api/cases/{cid}/release")
     assert r.json()["stage"] == "released", r.text
     if loan == "takeover":  # the present lender gives up the deeds only once it is paid

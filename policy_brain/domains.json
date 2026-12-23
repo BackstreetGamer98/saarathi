@@ -38,6 +38,8 @@
   "small_business": {"label": "Small Business Loan", "area": "Small Business Loans"},
   "enach": {"label": "e-NACH Mandates", "area": "e-NACH Mandates", "prefix": "enach_"},
   "kyc_aml": {"label": "KYC AML", "area": "KYC/AML", "old_areas": ["Compliance"], "prefix": "kyc_aml_"},
+  "file_audit": {"label": "File Checks", "area": "File Checks"},
+  "after_payout": {"label": "Papers After Payout", "area": "Papers After Payout"},
   "credit": {"label": "Credit Appraisal", "area": "Credit Appraisal", "old_areas": ["Credit"], "prefix": "credit_appraisal_"},
   "collections": {"label": "Collections", "area": "Collections", "prefix": "collections_", "also": ["contact", "settlement", "recovery"]},
   "contact": {"label": "Calls and Visits", "area": "Calls and Visits"},

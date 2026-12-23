@@ -1,4 +1,6 @@
-"""Who does the property checks, and what each answer leads to.
+"""Who does the checks on a loan case, and what each answer leads to.
+  field officer      the customer's identity before approval; fixes a file that is sent back
+  CPC                checks the file before the money is released
   legal officer      title, legal opinion and RERA before approval; the mortgage after it
   technical officer  valuation before approval; certifies each stage of building work
   senior head        must also agree when a limit is broken or no circular covers it
@@ -9,7 +11,7 @@ import json
 import time
 from datetime import date
 
-from config.db import locked
+from config.db import get_db, locked
 from kural import property as pr
 from kural import service as sv
 from kural import store
@@ -26,8 +28,9 @@ def left(c: dict, s: dict) -> list[pr.Check]:
     return [k for k in pr.needed(sv.loan_of(s), s) if k.before_approval and _meta(c, k).get("state") != "cleared"]
 
 
-def mortgage_missing(c: dict, s: dict) -> bool:
-    return any(not k.before_approval and _meta(c, k).get("state") != "cleared" for k in pr.needed(sv.loan_of(s), s))
+def before_release(c: dict, s: dict) -> list[pr.Check]:
+    """Checks that must be cleared before any money goes out."""
+    return [k for k in pr.needed(sv.loan_of(s), s) if not k.before_approval and _meta(c, k).get("state") != "cleared" and not (k.key == "mortgage" and s["loan"] in pr.LAST_AT_LENDER)]
 
 
 def _is_open(c: dict, s: dict, check: pr.Check) -> bool:
@@ -35,22 +38,41 @@ def _is_open(c: dict, s: dict, check: pr.Check) -> bool:
         return False
     if check.before_approval:
         return not c["committed"]
-    return sv.stage(c) in ("terms", "final") or sv.stage(c) == "released" and s["loan"] in pr.LAST_AT_LENDER
+    if check.key == "mortgage" and s["loan"] in pr.LAST_AT_LENDER:
+        return sv.stage(c) == "released"
+    return sv.stage(c) in ("terms", "final")
+
+
+def _turn(c: dict, k: pr.Check) -> str:
+    state = _meta(c, k).get("state")
+    return "senior" if state == "first" else "officer" if k.key == "file" and state == "waiting" else k.role
 
 
 def waiting_for(c: dict, s: dict) -> list[str]:
-    """Roles with something to do on this property now."""
-    out = {"senior" if _meta(c, k).get("state") == "first" else k.role for k in pr.needed(sv.loan_of(s), s) if _is_open(c, s, k)}
+    """Roles with something to do on these checks now."""
+    out = {_turn(c, k) for k in pr.needed(sv.loan_of(s), s) if _is_open(c, s, k)}
     part = None if c["stage_meta"].get("project") else next((p for p in parts(c, s) if not p["paid"]), None)
     if part and not part["ready"] and sv.stage(c) in ("final", "building"):
         out.add("technical")
     return sorted(out)
 
 
-async def _judge(check: pr.Check, data: dict) -> dict:
+def _sent_back(officer: str) -> int:
+    """Files sent back to this field officer in the last 30 days."""
+    return get_db().execute("SELECT COUNT(*) AS n FROM audit_ledger a JOIN kural_sessions k ON k.case_id=a.case_id WHERE a.event_type='FILE_WAITING' AND a.ts>? AND k.officer=?", (time.time() - 30 * 86400, officer)).fetchone()["n"]
+
+
+async def _judge(check: pr.Check, data: dict, s: dict | None = None) -> dict:
+    if check.key == "file" and s:
+        data = data | {"returned": _sent_back(s["officer"])}
     result = await sv.judge(check.app, check.label, check.domain, check.needs, pr.figures(check, data), check.basics, check.look)
     if data.get("state", "").startswith("Not needed"):
         result["look"].append("RERA is not needed for this property")
+    result["two"] = pr.always_two(check, data)
+    if result["two"]:
+        result["look"].append(result["two"])
+    if data.get("listed") == "Yes":
+        result["look"].append("Tell the compliance team. Do not tell the customer why")
     return result
 
 
@@ -59,19 +81,23 @@ def _find(user: dict, case_id: str, key: str) -> tuple[dict, dict, pr.Check]:
     check = next((k for k in pr.needed(sv.loan_of(s), s) if k.key == key), None)
     if not check:
         raise sv.Problem("This loan does not need that check.", 404)
+    if check.role == "officer" and user["role"] == "officer" and user["id"] != s["officer"]:
+        raise sv.Problem("The field officer who met the customer does this check.", 403)
     if user["role"] not in (check.role, "senior"):
-        raise sv.Problem(f"The {check.role} officer does this check.", 403)
+        raise sv.Problem(f"The {pr.PEOPLE[check.role]} does this check.", 403)
     if not _is_open(c, s, check):
-        raise sv.Problem("This check is closed." if _meta(c, check).get("state") in ("cleared", "rejected") or check.before_approval else "The mortgage is checked after the loan is approved.")
+        raise sv.Problem("This check is closed." if _meta(c, check).get("state") in ("cleared", "rejected") or check.before_approval else "This is checked after the loan is approved.")
     return c, s, check
 
 
 async def save(user: dict, case_id: str, key: str, data: dict) -> None:
     c, s, check = _find(user, case_id, key)
     if user["role"] != check.role:
-        raise sv.Problem(f"The {check.role} officer fills this in.", 403)
-    data = pr.tidy(check, data, sv.loan_of(s))
-    result = await _judge(check, data)
+        raise sv.Problem(f"The {pr.PEOPLE[check.role]} fills this in.", 403)
+    data = pr.tidy(check, data, sv.loan_of(s), s)
+    if _turn(c, check) != user["role"]:
+        raise sv.Problem("The field officer has to fix this file first." if key == "file" else "This is waiting for the senior credit head.")
+    result = await _judge(check, data, s)
     c, s, check = _find(user, case_id, key)  # it may have been closed while the circulars were read
     sm.set_meta(case_id, {f"check_{key}": {"state": "checked", "data": data, "result": result, "rev": _meta(c, check).get("rev", 0) + 1, "by": user["id"]}})
     ledger.append(case_id, f"{key.upper()}_CHECKED", {"status": result["status"], "problems": [i["what"] for i in result["issues"]] + result["hard"], "not_covered": result["not_covered"]}, actor=user["id"])
@@ -82,7 +108,7 @@ async def decide(user: dict, case_id: str, key: str, action: str, rev: int, reas
     old, reason = _meta(c, check), " ".join(reason.split())[:400]
     if rev != old.get("rev") or old.get("state") not in ("checked", "first"):
         raise sv.Problem("This check changed while you were looking at it. Reload and look again.")
-    result = await _judge(check, old["data"])  # circulars or dates may have moved on since it was filled in
+    result = await _judge(check, old["data"], s)  # circulars or dates may have moved on since it was filled in
     c, s, check = _find(user, case_id, key)
     if _meta(c, check) != old:
         raise sv.Problem("This check changed while you were looking at it. Reload and look again.")
@@ -105,7 +131,7 @@ async def decide(user: dict, case_id: str, key: str, action: str, rev: int, reas
         return
 
     if user["role"] != check.role:
-        raise sv.Problem(f"The {check.role} officer decides first.", 403)
+        raise sv.Problem(f"The {pr.PEOPLE[check.role]} decides first.", 403)
     kind = next((k for name, _, k in check.actions if name == action), None)
     if not kind:
         raise sv.Problem("Choose one of the listed answers.", 422)
@@ -123,7 +149,7 @@ async def decide(user: dict, case_id: str, key: str, action: str, rev: int, reas
         if kind == "value" and not (value and 1000 <= value < low):
             raise sv.Problem(f"Enter a value below {sv.inr(low)}.", 422)
         new["accepted"] = value if kind == "value" else low
-    if result["issues"] or result["not_covered"]:  # outside policy, or no circular: two people
+    if result["issues"] or result["not_covered"] or result["two"]:  # outside policy, no circular, or serious in itself: two people
         sm.set_meta(case_id, {f"check_{key}": new | {"state": "first"}})
         ledger.append(case_id, f"{key.upper()}_FIRST_SIGNATURE", {"action": action, "reason": reason}, actor=user["id"])
         return
@@ -139,6 +165,16 @@ async def _clear(user: dict, case_id: str, s: dict, check: pr.Check, new: dict) 
         with locked() as db:
             db.execute("UPDATE cases SET base_attrs=? WHERE case_id=? AND committed IS NULL", (json.dumps(sv.attributes(s), default=str), case_id))
         await sm.run_pipeline(case_id, force=True)
+
+
+def fixed(user: dict, case_id: str) -> None:
+    """The field officer put right what the CPC team found in the file."""
+    c, s = sv._case(case_id)
+    m = c["stage_meta"].get("check_file") or {}
+    if user["id"] != s["officer"] or m.get("state") != "waiting":
+        raise sv.Problem("This file was not sent back to you.")
+    sm.set_meta(case_id, {"check_file": {"state": "todo", "rev": m["rev"] + 1, "reason": m["reason"], "decided_by": m["decided_by"]}})
+    ledger.append(case_id, "FILE_FIXED", {}, actor=user["id"])
 
 
 # ---------------------------------------------------------------- a flat in a builder's project
@@ -243,5 +279,5 @@ def view(c: dict, s: dict) -> list[dict]:
         out.append({"key": k.key, "label": k.label, "role": k.role, "open": _is_open(c, s, k), "before_approval": k.before_approval, "state": m.get("state", "todo"), "rev": m.get("rev", 0), "data": m.get("data"), "result": m.get("result"),
                     "fields": [{"key": f, "label": pr.label(k, f, text, loan), "kind": kind, "options": pr.choices(k, f, given, loan)} for f, text, kind, given in k.fields],
                     "actions": [{"name": n, "label": text, "kind": kind} for n, text, kind in k.actions], "action": next((t for n, t, _ in k.actions if n == m.get("action")), ""),
-                    "reason": m.get("reason", ""), "decided_by": m.get("decided_by"), "second": m.get("second"), "accepted": m.get("accepted")})
+                    "turn": _turn(c, k) if _is_open(c, s, k) else None, "reason": m.get("reason", ""), "decided_by": m.get("decided_by"), "second": m.get("second"), "accepted": m.get("accepted")})
     return out

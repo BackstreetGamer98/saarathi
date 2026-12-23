@@ -11,7 +11,7 @@ async function home() {
   const STAGE = { credit: 'With credit manager', senior: 'With senior head', terms: 'Read the terms', final: 'Final check', building: 'Paid in stages', released: 'Money released', rejected: 'Not approved' };
   const [first, ...rest] = [...Map.groupBy(setup.loans, l => l.group)].map(([g, ls]) => h('div', { style: 'margin-bottom:28px' }, h('h2', {}, g), h('div', { className: 'list' }, ls.map(l => h('button', { className: 'row', onclick: () => language(l) }, l.label, h('span', { className: 'soft' }, '›'))))));
   draw(h('div', { className: 'half' }, h('section', {}, h('h1', { style: 'margin-bottom:20px' }, 'New loan'), first),
-    h('section', { style: 'padding-top:54px' }, mine.length ? [h('h2', {}, 'Sent cases'), h('div', { className: 'list', style: 'margin-bottom:28px' }, mine.map(c => h('button', { className: 'row', onclick: go(() => caseScreen(c.case_id)) }, h('span', {}, c.name, h('br'), h('span', { className: 'soft small' }, `${c.loan}, ${money(c.amount)}`)), h('span', { className: c.stage === 'terms' ? 'warn small' : 'soft small' }, c.checks_left ? 'Property checks' : STAGE[c.stage]))))] : null, rest)));
+    h('section', { style: 'padding-top:54px' }, mine.length ? [h('h2', {}, 'Sent cases'), h('div', { className: 'list', style: 'margin-bottom:28px' }, mine.map(c => h('button', { className: 'row', onclick: go(() => caseScreen(c.case_id)) }, h('span', {}, c.name, h('br'), h('span', { className: 'soft small' }, `${c.loan}, ${money(c.amount)}`)), h('span', { className: c.stage === 'terms' || c.waiting_for.includes('officer') ? 'warn small' : 'soft small' }, c.waiting_for.includes('officer') ? c.stage === 'credit' ? 'Check the identity' : 'Fix the file' : c.checks_left ? 'Property checks' : STAGE[c.stage]))))] : null, rest)));
 }
 function language(loan) {
   draw(h('div', { className: 'narrow' }, h('button', { style: 'padding-left:0', onclick: go(home) }, '‹ All loans'), h('h1', {}, loan.label), h('p', { className: 'soft', style: 'margin:6px 0 20px' }, 'Which language does the customer speak?'),
@@ -60,7 +60,7 @@ function talk(changed = []) {
     meter(s.eligibility));
   const right = h('section', { className: 'stack' }, h('div', { className: 'list' }, s.fields.map(f => editing === f.key ? editor(f) : line(f, changed.includes(f.key))), bureau()),
     h('div', { className: 'bar', style: 'justify-content:space-between' }, h('span', { className: 'soft small' }, 'Click a line to change it.'), unsure ? h('button', { className: 'main', onclick: go(confirmAll) }, 'Confirm what I have checked')
-      : h('button', { className: 'main', disabled: !ready, onclick: go(async () => { const r = await api(url('/send'), {}); toast(`Sent. Case ${r.case_id}`); await home(); }) }, ready ? 'Send to credit manager' : left ? `${left} still to fill in` : 'Add the credit score')));
+      : h('button', { className: 'main', disabled: !ready, onclick: go(async () => { const r = await api(url('/send'), {}); toast(`Sent. Case ${r.case_id}. Now check the customer's identity.`); await caseScreen(r.case_id); }) }, ready ? 'Send to credit manager' : left ? `${left} still to fill in` : 'Add the credit score')));
   draw(h('div', { className: 'half' }, left_, right));
   if (editing) $('[data-edit]')?.focus(); else if (typing) box.focus();
 }
@@ -113,10 +113,12 @@ async function listen() {
 }
 async function caseScreen(id) {
   const c = await api('/cases/' + id), T = c.terms;
+  const mine = c.checks.find(k => k.turn === 'officer');
   draw(h('div', { className: 'narrow' }, h('button', { onclick: go(home) }, '‹ Back'), h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${c.session.loan}, ${id}`),
+    mine && h('div', { className: 'stack', style: 'margin-bottom:24px' }, h('p', { className: mine.key === 'file' ? 'warn' : '' }, mine.key === 'file' ? `The CPC team sent the file back: ${mine.reason}` : "The customer's identity must be checked before anyone can approve this loan."), h('div', {}, h('button', { className: c.stage === 'terms' ? 'quiet' : 'main', onclick: () => location.href = `/checks#${id}/${mine.key}` }, mine.key === 'file' ? 'See what to fix' : "Check the customer's identity"))),
     ...(c.stage === 'terms' && T ? [h('h2', {}, 'Explain this to the customer'), h('p', { style: 'font-size:20px;line-height:1.6' }, T.en),
       h('div', { className: 'bar gap' }, h('button', { className: 'quiet', onclick: () => speak(T[T.language], setup.speech_tags[T.language]) }, `Read it aloud${T.language === 'en' ? '' : ` in ${setup.languages[T.language]}`}`), h('button', { className: 'main', onclick: go(async () => { await api(`/cases/${id}/heard`, {}); toast('Saved. The CPC team can now check the papers.'); await home(); }) }, 'The customer heard and understood'))]
-      : [h('p', {}, { credit: c.checks_left.length ? `The property is being checked. Still to clear: ${c.checks_left.join(', ')}.` : 'The credit manager is looking at this case.', building: `${c.parts.filter(p => p.paid).length} of ${c.parts.length} payments have been released. The next one needs ${c.parts.find(p => !p.paid)?.work_needed}% of the work done.`, senior: 'This case is outside policy, so the senior credit head is looking at it.', final: 'The CPC team is checking the papers.', released: `The money has been released. Reference ${c.release_ref}.`, rejected: `Not approved. ${c.reason || ''}` }[c.stage])])));
+      : [h('p', {}, { credit: c.checks_left.length ? `Before it can be approved, these must be cleared: ${c.checks_left.join(', ')}.` : 'The credit manager is looking at this case.', building: `${c.parts.filter(p => p.paid).length} of ${c.parts.length} payments have been released. The next one needs ${c.parts.find(p => !p.paid)?.work_needed}% of the work done.`, senior: 'This case is outside policy, so the senior credit head is looking at it.', final: 'The CPC team is checking the papers.', released: `The money has been released. Reference ${c.release_ref}.`, rejected: `Not approved. ${c.reason || ''}` }[c.stage])])));
 }
 speechSynthesis.getVoices();
 await go(async () => {

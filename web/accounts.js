@@ -9,7 +9,7 @@ const mine = x => x.waiting_for.includes(user.role);
 async function list() {
   const all = await api('/accounts');
   all.sort((a, b) => mine(b) - mine(a) || (collects ? b.overdue - a.overdue : 0));
-  $('#list').replaceChildren(...(all.length ? all.map(x => h('button', { className: 'row' + (x.case_id === open ? ' on' : ''), onclick: go(() => pick(x.case_id)) }, h('span', {}, x.name, h('br'), h('span', { className: 'soft small' }, x.loan)), h('span', { className: 'small v ' + (mine(x) || x.overdue ? 'warn' : 'soft') }, mine(x) ? 'To do' : x.state !== 'open' ? 'Closed' : x.overdue ? `${x.overdue} EMI overdue` : money(x.balance)))) : [h('p', { className: 'row soft' }, 'No accounts yet. A loan gets one when its money has been released.')]));
+  $('#list').replaceChildren(...(all.length ? all.map(x => h('button', { className: 'row' + (x.case_id === open ? ' on' : ''), onclick: go(() => pick(x.case_id)) }, h('span', {}, x.name, h('br'), h('span', { className: 'soft small' }, x.loan)), h('span', { className: 'small v ' + (mine(x) || x.overdue || x.late ? 'warn' : 'soft') }, mine(x) && !(user.role === 'cpc' && x.late) ? 'To do' : x.late ? 'Paper late' : x.state !== 'open' ? 'Closed' : x.overdue ? `${x.overdue} EMI overdue` : money(x.balance)))) : [h('p', { className: 'row soft' }, 'No accounts yet. A loan gets one when its money has been released.')]));
 }
 async function pick(id, k = null) { open = id; key = k; c = await api('/accounts/' + id); await list(); draw(); }
 const act = fn => go(async () => { try { c = await fn(); } catch (e) { c = await api('/accounts/' + open).catch(() => c); draw(); throw e; } await list(); draw(); });
@@ -28,6 +28,7 @@ function draw() {
       h('div', { className: 'list' }, c.closing.map(i => h('label', { className: 'row', style: 'justify-content:flex-start' }, h('input', { type: 'checkbox', checked: i.done, disabled: user.role !== 'cpc', style: 'width:20px;min-height:20px', onchange: e => act(() => api(`/accounts/${open}/papers`, { item: i.item, done: e.target.checked }))() }), i.label)))),
     rows([['Balance', money(a.balance)], a.state === 'open' && ['EMI', money(a.emi)], ['Interest rate', `${a.rate}% a year, ${a.floating ? 'floating' : 'fixed'}`], a.state === 'open' && ['Months left', `${a.left} of ${a.months}`], a.state === 'open' && ['Overdue', a.overdue ? `${money(a.due)}, ${a.dpd} days` : 'Nothing', a.overdue ? 'warn' : ''], a.state === 'open' && ['Paid on time, in a row', `${a.clean} months`], a.promise != null && ['Promise to pay', 'By next month'], a.broken > 0 && ['Broken promises', String(a.broken), 'warn'], a.hardship && ['The customer asked for help', 'Legal steps are stopped', 'warn'], a.notice_at != null && ['Legal notice', `Delivered ${30 * (a.run - a.notice_at)} days ago`, 'warn'], a.possession && ['Property or vehicle', 'Taken. Goes back if the dues are paid', 'bad'],
       a.blocked && ['Changes', 'Blocked until the KYC is updated', 'bad']]),
+    a.state === 'open' && a.after.length > 0 && after(a),
     ...(collects ? [missed(), steps('service', 'Requests')] : [steps('service', 'Requests'), missed()]),
     past.length > 0 && h('details', { className: 'gap' }, h('summary', { style: 'cursor:pointer' }, `Earlier requests (${past.length})`), h('div', { className: 'list', style: 'margin-top:10px' }, past.map(q => h('div', { className: 'row' }, h('span', {}, c.kinds.find(k => k.key === q.kind).label, h('span', { className: 'soft small' }, h('br'), [q.action, q.reason].filter(Boolean).join('. '))), h('span', { className: 'small v ' + STATE[q.state][1] }, STATE[q.state][0]))))),
     ['service', 'collector'].includes(user.role) && a.state === 'open' && months(a)].filter(Boolean));
@@ -35,6 +36,11 @@ function draw() {
 function steps(asker, title, first) {
   const a = c.account;
   return h('div', { className: 'gap' }, h('h2', {}, title), h('div', { className: 'list' }, first || '', c.kinds.filter(k => k.asker === asker && (k.key !== 'possession' || a.secured)).map(k => { const q = at(k.key), [t, cls] = q ? STATE[q.state] : ['', '']; return h('button', { className: 'row', disabled: !q && (user.role !== asker || a.state !== 'open' && k.key !== 'complaint'), onclick: () => { key = k.key; draw(); } }, k.label, h('span', { className: 'small ' + cls }, q ? t : '›')); })));
+}
+function after(a) {
+  const say = p => p.got ? [`● Received ${day(p.got.on)}`, 'ok'] : p.days_left == null ? ['No circular says by when', 'warn'] : p.late ? [`${-p.days_left} days late${p.reminded ? `, ${p.reminded} reminder${p.reminded > 1 ? 's' : ''}` : ''}`, 'bad'] : [`Due in ${p.days_left} days`, 'soft'];
+  const send = (p, got) => act(() => api(`/accounts/${open}/after`, { key: p.key, got }));
+  return h('div', { className: 'gap' }, h('h2', {}, 'Papers still due'), h('div', { className: 'list' }, a.after.map(p => { const [t, cls] = say(p); return h('div', { className: 'row' }, h('span', {}, p.label, h('span', { className: 'small ' + cls }, h('br'), t)), user.role === 'cpc' && !p.got && h('span', { className: 'bar', style: 'flex-wrap:nowrap' }, h('button', { onclick: send(p, false) }, 'Reminder sent'), h('button', { className: 'quiet', onclick: send(p, true) }, 'Received'))); })));
 }
 function missed() {
   const a = c.account;
@@ -48,7 +54,7 @@ function call() {
   $('#case').replaceChildren(h('button', { style: 'padding-left:0', onclick: () => { key = null; draw(); } }, '‹ ' + c.name), h('h1', { style: 'margin-bottom:20px' }, 'Call the customer'), h('div', { className: 'stack' }, h('p', { style: 'font-size:20px;line-height:1.6' }, W.en),
     h('div', {}, h('button', { className: 'quiet', onclick: () => speak(W[W.language], setup.speech_tags[W.language]) }, `Read it aloud${W.language === 'en' ? '' : ` in ${setup.languages[W.language]}`}`)),
     h('p', { className: 'soft' }, 'Speak only to the customer. If someone else answers, say nothing about the loan.'),
-    h('div', { className: 'note', style: 'display:grid;grid-template-columns:1fr 1fr;gap:14px' }, box('Hour of the call (24-hour clock)', hour), box('What happened', what)),
+    h('div', { className: 'note', style: 'display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end' }, box('Hour of the call (24-hour clock)', hour), box('What happened', what)),
     h('div', {}, h('button', { className: 'main', onclick: act(async () => { const r = await api(`/accounts/${open}/call`, { hour: parseInt(hour.value), outcome: what.value }); key = null; toast(what.value === 'In difficulty' ? 'Saved. The service officer will look at a lower EMI, and legal steps are stopped.' : 'Saved.'); return r; }) }, 'Save the call'))));
 }
 function months(a) {
@@ -88,7 +94,7 @@ function form(k, q) {
   const save = act(() => api(`/accounts/${open}/requests/${k.key}`, Object.fromEntries(Object.entries(inputs).map(([a, i]) => [a, i.value]))));
   const fill = good => go(async () => { const v = await api(`/accounts/${open}/requests/${k.key}/practice?good=${good}`); for (const a in inputs) inputs[a].value = v[a] ?? ''; await save(); });
   const ready = q?.state === 'checked', after = h('div', { className: 'stack' });
-  const grid = h('div', { className: 'note', style: 'display:grid;grid-template-columns:1fr 1fr;gap:14px' }, k.fields.map(f => h('label', { className: 'soft small', style: wide(f) }, f.label, make(f))));
+  const grid = h('div', { className: 'note', style: 'display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end' }, k.fields.map(f => h('label', { className: 'soft small', style: wide(f) }, f.label, make(f))));
   grid.addEventListener('input', () => ready && after.replaceChildren(h('p', { className: 'soft' }, 'You changed something. Check it again first.')));
   if (ready) { after.append(...[meter(q.result), deal(q)].filter(Boolean)); if (k.role === k.asker) decide(k, q, after); else after.append(h('p', { className: 'note ok' }, `● Sent to the ${TEAM[k.role]}.`)); }
   return h('div', { className: 'stack' }, q?.state === 'waiting' && h('div', { className: 'note' }, h('p', { className: 'warn' }, h('strong', {}, `○ ${q.second || q.action === '' ? 'Sent back' : q.action}`)), h('p', {}, `${who(q.decided_by)}: ${q.reason}`)),

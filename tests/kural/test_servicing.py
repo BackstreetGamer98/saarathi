@@ -17,17 +17,19 @@ from tests.kural.test_property import approved
 day = lambda ago=0: (datetime.date.today() - datetime.timedelta(days=ago)).isoformat()
 
 
-def paid_out(web, loan="home", lang="en", **change):
+def paid_out(web, loan="home", lang="en", papers=True, **change):
     u, _ = form(web, loan, lang, **change)
     cid = web.post(u + "/send").json()["case_id"]
     clear(web, cid)
     approved(web, cid)
-    if web.get(f"/api/cases/{cid}").json()["checks"] and loan != "takeover":
-        clear(web, cid, before=False)
+    clear(web, cid, before=False)
     if web.get(f"/api/cases/{cid}").json()["parts"]:
         pay_in_stages(web, cid)
     else:
         assert as_(web, "suresh").post(f"/api/cases/{cid}/release").json()["stage"] == "released"
+    if papers:  # the RC, sale deed and so on came in on time
+        for p in as_(web, "suresh").get(f"/api/accounts/{cid}").json()["account"]["after"]:
+            assert web.post(f"/api/accounts/{cid}/after", json={"key": p["key"], "got": True}).status_code == 200
     return cid
 
 

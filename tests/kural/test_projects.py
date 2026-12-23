@@ -8,7 +8,7 @@ from kural import project_desk, projects as pj
 from kural.loans import CHECKS
 from policy_brain import local
 from registry.app_manifest_engine import get_app
-from tests.kural.test_flow import as_, clear, form, web  # noqa: F401
+from tests.kural.test_flow import as_, clear, form, identity, web  # noqa: F401
 from tests.kural.test_property import approved
 
 day = lambda ago=0: (datetime.date.today() - datetime.timedelta(days=ago)).isoformat()
@@ -201,7 +201,9 @@ def test_builder_can_be_turned_down_and_people_still_buy(web):  # noqa: F811
 # ---------------------------------------------------------------- home loans for flats inside
 def flat(web, loan="home"):
     u, _ = form(web, loan)
-    return web.post(u + "/send").json()["case_id"]
+    cid = web.post(u + "/send").json()["case_id"]
+    identity(web, cid)
+    return cid
 
 
 def test_home_loan_uses_the_project_and_is_paid_with_the_building(web, running):  # noqa: F811

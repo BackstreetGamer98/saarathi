@@ -17,7 +17,7 @@ const start = () => { p = null; open = ''; history.replaceState(null, '', '/proj
 async function pick(id, k = null) { open = id; key = k; p = await api('/projects/' + id); await list(); draw(); }
 const act = fn => go(async () => { try { p = await fn(); } catch (e) { if (p) { p = await api('/projects/' + open).catch(() => p); draw(); } throw e; } open = p.id; await list(); draw(); });
 const make = (f, v) => f.kind === 'choice' ? h('select', { 'aria-label': f.label }, h('option', { value: '' }, 'Choose'), f.options.map(o => h('option', { selected: o === v }, o))) : h('input', { type: f.kind === 'date' ? 'date' : 'text', inputMode: ['text', 'date'].includes(f.kind) ? 'text' : 'numeric', value: v ?? '', 'aria-label': f.label });
-const grid = (fields, inputs, d = {}) => h('div', { className: 'note', style: 'display:grid;grid-template-columns:1fr 1fr;gap:14px' }, fields.map(f => box(f.label, inputs[f.key] = make(f, d[f.key]))));
+const grid = (fields, inputs, d = {}) => h('div', { className: 'note', style: 'display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end' }, fields.map(f => box(f.label, inputs[f.key] = make(f, d[f.key]))));
 const read = inputs => Object.fromEntries(Object.entries(inputs).map(([a, i]) => [a, i.value]));
 function add() {
   p = null; open = 'new'; const i = {}, F = [['name', 'Project name'], ['builder', 'Builder'], ['city', 'Town or city'], ['flats', 'Number of flats']].map(([key, label]) => ({ key, label, kind: key === 'flats' ? 'number' : 'text' }));

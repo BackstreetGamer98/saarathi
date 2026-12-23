@@ -27,6 +27,11 @@ def test_no_circular_needs_two_people(web, pack):
     e = web.post(u + "/field", json={"key": "loan_amount", "value": 1000000}).json()["eligibility"]
     assert e["status"] == "uncovered" and e["not_covered"] == [CHECKS[k][0] for k in NEEDS]
     cid = web.post(u + "/send").json()["case_id"]
+    v = f"/api/cases/{cid}/checks/kyc"
+    k = web.post(v, json=web.get(v + "/practice").json()).json()["checks"][0]
+    assert k["result"]["status"] == "uncovered"  # the same goes for the identity check
+    assert web.post(v + "/decide", json={"action": "APPROVE_AS_APPLIED", "rev": k["rev"], "reason": "Seen the papers"}).status_code == 200
+    assert as_(web, "meera").post(v + "/decide", json={"action": "AGREE", "rev": k["rev"]}).status_code == 200
     c = as_(web, "karthik").get(f"/api/cases/{cid}").json()
     assert all(a["outside_policy"] for a in c["actions"] if a["kind"] != "reject")
     d = {"action": "APPROVE_AS_APPLIED", "version": c["version"]}

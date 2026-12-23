@@ -49,6 +49,22 @@ Home finance goes deeper: a co-applicant's income, limits by loan size (up to 30
 - `policy_brain/domains.json` lists the policy areas, and `policy_brain/practice_circulars.json` the made-up circulars. New and used vehicles have separate areas, and so do homes and shops, so one's limit never applies to the other.
 - Besides the four main limits, Saarathi checks the customer's or vehicle's age when the loan ends, the loan amount, the loan against yearly sales, and years in business, where the circulars state them.
 
+## Checks on every loan
+
+These fill the gaps against Decision Command's back-office apps.
+
+| Check | Who | When |
+|---|---|---|
+| Customer's identity | The field officer who met the customer | Before approval |
+| File check: signatures, stamps, empty boxes, pages | CPC team | Before the money is released |
+| Papers due after payout: RC, sale deed, bills and so on | CPC team | On the loan account, with a due date from the circulars |
+
+- A customer with a high public office or in the high-risk group also needs the senior credit head. A wrong PAN, an invalid paper or a name on a sanctions list can't be signed away.
+- The CPC team can send a file back. The field officer fixes it and it is checked again. If too many files come back to one officer in 30 days, a second person must sign.
+- While a paper is late, the interest rate can't be lowered.
+- Saarathi doesn't look up PAN, sanctions lists or the RC itself. People do, and record what they found.
+- Fees are not taken off the payment, and files are not split into queues, because there is one CPC desk.
+
 ## Property checks for home finance
 
 These come from Decision Command's five Legal & Tech apps. They apply to all eight home finance loans.

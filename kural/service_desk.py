@@ -47,9 +47,10 @@ def _account(case_id: str) -> tuple[dict, dict, dict]:
         raise sv.Problem("This loan has not been paid out yet, so it has no account.", 404)
     r = get_db().execute("SELECT body FROM kural_accounts WHERE case_id=?", (case_id,)).fetchone()
     if r:
-        return re_.new_fields() | json.loads(r["body"]), c, s
+        return re_.new_fields() | {"after": [], "opened": date.today().isoformat()} | json.loads(r["body"]), c, s
     d = c["committed"]["downstream"]["sanction_letter_summary"]
     acc = se.open_account(case_id, d["sanctioned_amount"], d["rate_pct"], d["tenure_months"], sv.loan_of(s).group == PROPERTY)
+    acc |= {"opened": date.today().isoformat(), "after": [{"key": k, "label": label, "limit": limit, "got": None, "reminded": 0} for k, label, limit in se.after_papers(s["loan"], sv.values(s).get("home_use", ""))]}
     _save(acc)
     return acc, c, s
 
@@ -95,6 +96,8 @@ def waiting_for(case_id: str) -> list[str]:
     r = get_db().execute("SELECT body FROM kural_accounts WHERE case_id=?", (case_id,)).fetchone()
     acc = re_.new_fields() | json.loads(r["body"]) if r else None
     if acc and _papers_left(acc, sv._case(case_id)[1]):
+        out.add("cpc")
+    if acc and any(not p["got"] for p in acc.get("after", [])) and acc["state"] == "open":
         out.add("cpc")
     if acc and acc["hardship"] and acc["state"] == "open" and not _open(case_id, "emi"):
         out.add("service")  # the customer asked for help
@@ -357,6 +360,33 @@ async def move_on(user: dict, case_id: str, paid: int, missed: int) -> None:
     ledger.append(case_id, "PRACTICE_MONTHS", {"paid": paid, "missed": missed}, actor=user["id"])
 
 
+# ---------------------------------------------------------------- papers still due after the money is paid
+async def limits(case_id: str) -> None:
+    """Keeps the due dates in step with the circulars."""
+    acc, _, _ = _account(case_id)
+    if all(p["got"] for p in acc["after"]):
+        return
+    caps = (await sv.judge("PDD_TRACKING", "Papers after payout", "after_payout", se.AFTER_NEEDS, {}))["caps"]
+    acc, _, _ = _account(case_id)
+    if acc.get("after_limits") != caps:
+        acc["after_limits"] = caps
+        _save(acc)
+
+
+def after_paper(user: dict, case_id: str, key: str, got: bool) -> None:
+    """The paper came in, or the customer was reminded."""
+    acc, _, _ = _account(case_id)
+    p = next((p for p in acc["after"] if p["key"] == key), None)
+    if not p or p["got"]:
+        raise sv.Problem("That paper is not due.")
+    if got:
+        p["got"] = {"on": date.today().isoformat(), "by": user["id"]}
+    else:
+        p["reminded"] += 1
+    _save(acc)
+    ledger.append(case_id, "AFTER_PAPER_RECEIVED" if got else "AFTER_PAPER_REMINDER", {"paper": p["label"]}, actor=user["id"])
+
+
 # ---------------------------------------------------------------- for the screens
 def _words(q: dict, name: str, s: dict) -> dict | None:
     if q["state"] != "approved" or q["kind"] not in SERVICE_TERMS:
@@ -377,7 +407,7 @@ def view(case_id: str) -> dict:
     reqs = [{k: q.get(k) for k in ("id", "kind", "state", "rev", "data", "result", "offer", "reason", "decided_by", "second", "by", "at")}
             | {"turn": _turn(q) if q["state"] in OPEN else None, "action": next((t for n, t, _ in ALL[q["kind"]].actions if n == q.get("action")), ""), "final": q.get("final"), "why_two": (q.get("final_result") or {}).get("two", ""),
                "outside": (q.get("final_result") or q["result"]) if q["state"] == "first" else q["result"], "words": _words(q, c["applicant_name"], s)} for q in all_]
-    return {"case_id": case_id, "name": c["applicant_name"], "loan": loan.label, "language": s["language"], "account": acc | {"balance": round(acc["balance"]), "due": re_.due(acc), "dpd": 30 * acc["overdue"], "secured": loan.group != "Business"},
+    return {"case_id": case_id, "name": c["applicant_name"], "loan": loan.label, "language": s["language"], "account": acc | {"balance": round(acc["balance"]), "due": re_.due(acc), "dpd": 30 * acc["overdue"], "after": se.papers_due(acc), "secured": loan.group != "Business"},
             "call": {k: CONTACT[k].format(name=c["applicant_name"], due=sv.inr(re_.due(acc))) for k in dict.fromkeys((s["language"], "en"))} | {"language": s["language"]} if acc["overdue"] else None, "outcomes": list(re_.OUTCOMES), "kinds": kinds, "requests": reqs, "waiting_for": waiting_for(case_id),
             "closing": [{"item": i, "label": x, "done": bool(acc["papers"].get(str(i)))} for i, x in enumerate(se.CLOSING[loan.group])] if acc["state"] != "open" else []}
 
@@ -387,5 +417,5 @@ def accounts() -> list[dict]:
     for x in sv.cases():
         if x["stage"] == "released":
             acc, _, _ = _account(x["case_id"])
-            out.append({"case_id": x["case_id"], "name": x["name"], "loan": x["loan"], "balance": round(acc["balance"]), "state": acc["state"], "overdue": acc["overdue"], "waiting_for": waiting_for(x["case_id"])})
+            out.append({"case_id": x["case_id"], "name": x["name"], "loan": x["loan"], "balance": round(acc["balance"]), "state": acc["state"], "overdue": acc["overdue"], "late": se.papers_late(acc), "waiting_for": waiting_for(x["case_id"])})
     return out

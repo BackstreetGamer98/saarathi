@@ -42,7 +42,7 @@ def ask(web, user, q):
     raise AssertionError("still rate limited")
 
 
-@pytest.mark.parametrize("domain", ["credit", *(v.domain for x in LOANS.values() for v in x.variants.values()), *dict.fromkeys(c.domain for c in [*PROJECTS.values(), *CHECKS_ON_PROPERTY.values(), *KINDS.values(), *STEPS.values()])])
+@pytest.mark.parametrize("domain", ["credit", *(v.domain for x in LOANS.values() for v in x.variants.values()), *dict.fromkeys(c.domain for c in [*PROJECTS.values(), *CHECKS_ON_PROPERTY.values(), *KINDS.values(), *STEPS.values()]), "after_payout"])
 def test_same_limits_as_the_practice_circulars(domain):
     async def live():
         async with httpx.AsyncClient(base_url=brain.base_url(), transport=brain.Transport()) as c:

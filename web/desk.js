@@ -9,13 +9,13 @@ let open = location.hash.slice(1), c = null;
 async function list() {
   const all = await api('/cases');
   all.sort((a, b) => todo(b) - todo(a));
-  $('#list').replaceChildren(...(all.length ? all.map(x => h('button', { className: 'row' + (x.case_id === open ? ' on' : ''), onclick: asked(x) ? () => location.href = '/accounts#' + x.case_id : go(() => pick(x.case_id)) }, h('span', {}, x.name, h('br'), h('span', { className: 'soft small' }, `${x.loan}, ${money(x.amount)}`)), h('span', { className: 'small ' + (todo(x) ? 'warn' : 'soft') }, asked(x) ? 'Account request' : x.waiting_for.includes('senior') && x.stage !== 'senior' ? 'Property check to sign' : x.checks_left ? 'Property checks' : WAIT[x.stage]))) : [h('p', { className: 'row soft' }, 'No cases yet. A field officer sends the first one.')]));
+  $('#list').replaceChildren(...(all.length ? all.map(x => h('button', { className: 'row' + (x.case_id === open ? ' on' : ''), onclick: asked(x) ? () => location.href = '/accounts#' + x.case_id : go(() => pick(x.case_id)) }, h('span', {}, x.name, h('br'), h('span', { className: 'soft small' }, `${x.loan}, ${money(x.amount)}`)), h('span', { className: 'small ' + (todo(x) ? 'warn' : 'soft') }, asked(x) ? 'Account request' : x.waiting_for.includes('senior') && x.stage !== 'senior' ? 'Check to sign' : x.checks_left ? 'Being checked' : WAIT[x.stage]))) : [h('p', { className: 'row soft' }, 'No cases yet. A field officer sends the first one.')]));
 }
 async function pick(id) { open = id; history.replaceState(null, '', '#' + id); c = await api('/cases/' + id); await list(); draw(); }
 const act = fn => go(async () => { c = await fn(); await list(); draw(); });
 function draw() {
   const s = c.session, e = s.eligibility;
-  $('#case').replaceChildren(h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${s.loan}, ${c.case_id}, ${(c.checks_left.length && c.stage === 'credit' ? 'Property checks' : WAIT[c.stage]).toLowerCase()}`), ...[
+  $('#case').replaceChildren(h('h1', {}, c.name), h('p', { className: 'soft small', style: 'margin:4px 0 20px' }, `${s.loan}, ${c.case_id}, ${(c.checks_left.length && c.stage === 'credit' ? 'Being checked' : WAIT[c.stage]).toLowerCase()}`), ...[
     c.project_problem && h('p', { className: 'note bad', style: 'margin-bottom:16px' }, '▲ ' + c.project_problem), sign(), step(), property(), h('div', { className: 'gap' }, h('h2', {}, 'Policy'), meter(e)), why(e.why),
     h('div', { className: 'gap' }, h('h2', {}, `Customer's details, spoken in ${setup.languages[s.language]}`), h('div', { className: 'list' }, s.fields.map(f => h('div', { className: 'row' }, h('span', {}, f.label, h('span', { className: 'soft small' }, h('br'), f.source === 'typed' ? 'Typed by the officer' : 'Said by the customer, confirmed by the officer')), h('span', { className: 'v' }, show(f)))),
       h('div', { className: 'row' }, 'Credit score (practice)', h('span', { className: 'v' }, String(s.bureau.score))), e.ltv != null && h('div', { className: 'row' }, 'Loan to value', h('span', { className: 'v' }, e.ltv + '%')), e.foir != null && h('div', { className: 'row' }, 'Share of income going to EMIs', h('span', { className: 'v' }, e.foir + '%')), e.turnover_pct != null && h('div', { className: 'row' }, 'Loan against yearly sales', h('span', { className: 'v' }, e.turnover_pct + '%')))),
@@ -24,7 +24,7 @@ function draw() {
 }
 function property() {
   if (!c.checks.length) return null;
-  return h('div', { className: 'gap' }, h('h2', {}, 'Property checks'), h('div', { className: 'list' }, c.checks.map(k => { const [t, cls] = checkState(k); return h('details', { className: 'row', style: 'display:block' }, h('summary', { style: 'cursor:pointer' }, `${k.label} `, h('span', { className: 'small ' + cls }, t)), h('div', { style: 'margin-top:12px' }, checkDetails(k, who))); }),
+  return h('div', { className: 'gap' }, h('h2', {}, 'Checks'), h('div', { className: 'list' }, c.checks.map(k => { const [t, cls] = checkState(k); return h('details', { className: 'row', style: 'display:block' }, h('summary', { style: 'cursor:pointer' }, `${k.label} `, h('span', { className: 'small ' + cls }, t)), h('div', { style: 'margin-top:12px' }, checkDetails(k, who))); }),
     c.project && h('div', { className: 'row' }, "Builder's project", h('span', { className: 'v' }, c.project)), c.valued && h('div', { className: 'row' }, 'Accepted value', h('span', { className: 'v' }, money(c.valued)))));
 }
 function sign() {
@@ -48,7 +48,7 @@ function decision() {
   let choice = first?.action ?? c.suggested;
   const stuck = a => c.checks_left.length > 0 && a.kind !== 'reject';
   const why = h('textarea', { placeholder: 'Reason', 'aria-label': 'Reason' }), btn = h('button', { className: 'main' });
-  const paint = () => { const a = c.actions.find(a => a.name === choice); btn.disabled = !a || stuck(a); btn.textContent = !a ? 'Choose a decision' : stuck(a) ? 'Waiting for the property checks' : a.outside_policy && !first ? 'Sign and send to senior head' : a.kind === 'reject' ? 'Reject this loan' : 'Approve'; };
+  const paint = () => { const a = c.actions.find(a => a.name === choice); btn.disabled = !a || stuck(a); btn.textContent = !a ? 'Choose a decision' : stuck(a) ? 'Waiting for the checks' : a.outside_policy && !first ? 'Sign and send to senior head' : a.kind === 'reject' ? 'Reject this loan' : 'Approve'; };
   btn.onclick = act(() => api(`/cases/${c.case_id}/decide`, { action: choice, version: c.version, reason: why.value })); paint();
   return h('div', { className: 'stack' }, c.checks_left.length > 0 && h('p', { className: 'note warn' }, `○ Before you can approve, these must be cleared: ${c.checks_left.join(', ')}.`), first && h('div', { className: 'note' }, h('p', {}, h('strong', {}, `${who(first.by)} signed first: `), c.actions.find(a => a.name === first.action)?.label), h('p', { className: 'soft' }, first.reason)),
     h('div', { className: 'list', role: 'radiogroup', 'aria-label': 'Decision' }, c.actions.map(a => h('label', { className: 'row', style: 'cursor:pointer;justify-content:flex-start' }, h('input', { type: 'radio', name: 'd', checked: a.name === choice, style: 'width:20px;min-height:20px', onchange: () => { choice = a.name; paint(); } }),
@@ -70,7 +70,9 @@ function final() {
   const mortgage = c.checks.find(k => k.key === 'mortgage'), after = c.session.loan === 'Balance transfer loan', held = mortgage && !after && mortgage.state !== 'cleared';
   if (mortgage) box.append(h('p', { className: 'note ' + (mortgage.state === 'cleared' ? 'ok' : held ? 'warn' : 'soft') }, mortgage.state === 'cleared' ? '● The legal officer confirmed the mortgage.' : held ? '○ Waiting for the legal officer to confirm the mortgage.' : 'The mortgage is registered after the present lender is paid and gives up the title deeds.'));
   if (c.conditions.length) box.append(h('div', { className: 'list' }, c.conditions.map(i => h('label', { className: 'row', style: 'cursor:pointer;justify-content:flex-start' }, h('input', { type: 'checkbox', checked: i.done, style: 'width:20px;min-height:20px', onchange: e => act(() => api(`/cases/${c.case_id}/condition`, { item: i.key, done: e.target.checked }))() }), 'Condition met. ' + i.label))));
-  const ready = c.papers.passed && c.stage === 'final' && c.checklist.every(i => i.done) && c.conditions.every(i => i.done) && !held;
+  const file = c.checks.find(k => k.key === 'file'), [ft, fc] = checkState(file);
+  box.append(h('div', { className: 'list' }, h('a', { className: 'row', href: `/checks#${c.case_id}/file` }, h('span', {}, 'File check', h('span', { className: 'soft small' }, h('br'), 'Signatures, stamps, empty boxes and pages')), h('span', { className: 'small ' + fc }, ft === 'Not started' ? 'To do ›' : ft))));
+  const ready = file.state === 'cleared' && c.papers.passed && c.stage === 'final' && c.checklist.every(i => i.done) && c.conditions.every(i => i.done) && !held;
   box.append(h('div', { className: 'list' }, c.checklist.map(i => h('label', { className: 'row', style: 'cursor:pointer;justify-content:flex-start' }, h('input', { type: 'checkbox', checked: i.done, style: 'width:20px;min-height:20px', onchange: e => act(() => api(`/cases/${c.case_id}/tick`, { item: i.id, done: e.target.checked }))() }), i.label))),
     c.parts.length ? payments(ready) : h('div', {}, h('button', { className: 'main', disabled: !ready, onclick: () => confirm(`Release ${money(c.sanction.sanctioned_amount)} for ${c.name}?`) && act(() => api(`/cases/${c.case_id}/release`, {}))() }, 'Release the money')));
   return box;

@@ -764,6 +764,40 @@
    "id": "PRACTICE/KYC/2026/04",
    "title": "Overdue KYC",
    "text": "KYC must not be more than 90 days overdue. A longer delay needs senior management approval."
+  },
+  {
+   "id": "PRACTICE/KYC/2026/05",
+   "title": "Address proof",
+   "text": "An address proof must not be more than 90 days old."
+  }
+ ],
+ "file_audit": [
+  {
+   "id": "PRACTICE/FA/2026/01",
+   "title": "Empty boxes",
+   "text": "A loan file may have at most 0 empty boxes when it is checked."
+  },
+  {
+   "id": "PRACTICE/FA/2026/02",
+   "title": "Pages that can't be read",
+   "text": "A loan file may have at most 1 unreadable page."
+  },
+  {
+   "id": "PRACTICE/FA/2026/03",
+   "title": "Repeated mistakes",
+   "text": "A second check is mandatory if more than 2 files were sent back to the same officer in 30 days."
+  }
+ ],
+ "after_payout": [
+  {
+   "id": "PRACTICE/PDD/2026/01",
+   "title": "RC after payout",
+   "text": "The RC must show Sundaram Finance not more than 60 days after the money is paid."
+  },
+  {
+   "id": "PRACTICE/PDD/2026/02",
+   "title": "Other papers after payout",
+   "text": "Other papers must be received not more than 30 days after the money is paid."
   }
  ],
  "credit": [

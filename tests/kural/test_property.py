@@ -9,14 +9,16 @@ from kural import property as pr
 from kural.loans import CHECKS, LOANS, PROPERTY
 from policy_brain import local
 from registry.app_manifest_engine import get_app
-from tests.kural.test_flow import as_, clear, form, web  # noqa: F401
+from tests.kural.test_flow import as_, clear, form, identity, web  # noqa: F401
 
 day = lambda ago=0: (datetime.date.today() - datetime.timedelta(days=ago)).isoformat()
 
 
 def new(web, loan="home", **change):
     u, _ = form(web, loan, **change)
-    return web.post(u + "/send").json()["case_id"]
+    cid = web.post(u + "/send").json()["case_id"]
+    identity(web, cid)
+    return cid
 
 
 def fill(web, cid, key, user, **change):
@@ -34,14 +36,14 @@ def state(web, cid, key):
 def test_checks_come_from_decision_command():
     for c in pr.CHECKS.values():
         theirs = {a.name for a in get_app(c.app).candidate_actions}
-        assert {name for name, _, _ in c.actions} <= theirs and get_app(c.app).cluster == "Legal & Tech"
+        assert {name for name, _, _ in c.actions} <= theirs and get_app(c.app).cluster in ("Legal & Tech", "Origination", "CPC & Ops")
         assert set(c.needs) <= set(CHECKS)
 
 
-def test_only_home_finance_needs_them():
+def test_every_loan_needs_identity_and_file_and_home_finance_needs_more():
     for loan in LOANS.values():
         got = [c.key for c in pr.needed(loan, {"fields": {"home_use": {"value": "Buy a new home"}}})]
-        assert bool(got) == (loan.group == PROPERTY) and ("rera" in got) == (loan.key in ("home", "affordable", "plot"))
+        assert got[0] == "kyc" and got[-1] == "file" and (len(got) > 2) == (loan.group == PROPERTY) and ("rera" in got) == (loan.key in ("home", "affordable", "plot"))
     assert "rera" not in [c.key for c in pr.needed(LOANS["home"], {"fields": {"home_use": {"value": "Build a home"}}})]
 
 

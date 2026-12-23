@@ -307,7 +307,7 @@ async def eligibility(s: dict) -> dict:
 
 async def policy_map() -> dict:
     apps = [get_app(v.app) for x in LOANS.values() for v in x.variants.values()]
-    apps += [apps[0].model_copy(update={"sf_intel_domain": d}) for d in dict.fromkeys(("credit", *(k.domain for k in pr.CHECKS.values()), *(k.domain for k in KINDS.values()), *(k.domain for k in STEPS.values()), "builder_project"))]
+    apps += [apps[0].model_copy(update={"sf_intel_domain": d}) for d in dict.fromkeys(("credit", *(k.domain for k in pr.CHECKS.values()), *(k.domain for k in KINDS.values()), *(k.domain for k in STEPS.values()), "builder_project", "after_payout"))]
     found = await asyncio.gather(*(bridge.get_bridge().evaluate(m, "Loan", {}, "employee") for m in apps))
     return ONTOLOGY.map(found) | {"policy_source": "fallback" if any(p.get("source") == "fallback" for p in found) else "circulars"}
 
@@ -375,7 +375,7 @@ def cases() -> list[dict]:
     for r in get_db().execute("SELECT case_id FROM kural_sessions WHERE case_id IS NOT NULL ORDER BY updated_at DESC LIMIT 200"):
         c, s = _case(r["case_id"])
         out.append({"case_id": c["case_id"], "name": c["applicant_name"], "loan": loan_of(s).label, "amount": c["base_attrs"].get("loan_amount"), "stage": stage(c), "at": c["created_at"],
-                    "waiting_for": desk().waiting_for(c, s), "account_waiting_for": accounts().waiting_for(c["case_id"]) if stage(c) == "released" else [], "checks": bool(pr.needed(loan_of(s), s)), "checks_left": bool(desk().left(c, s)) and not c["committed"]})
+                    "waiting_for": desk().waiting_for(c, s), "account_waiting_for": accounts().waiting_for(c["case_id"]) if stage(c) == "released" else [], "check_roles": sorted({k.role for k in pr.needed(loan_of(s), s)}), "checks_left": bool(desk().left(c, s)) and not c["committed"]})
     return out
 
 
@@ -416,7 +416,7 @@ def decide(user: dict, case_id: str, action: str, version: int, reason: str) -> 
         raise Problem(desk().project_problem(c))
     waiting = desk().left(c, s)
     if waiting and chosen["kind"] != "reject":
-        raise Problem("These property checks must be cleared first: " + ", ".join(k.label.lower() if k.key != "rera" else k.label for k in waiting) + ".")
+        raise Problem("These checks must be cleared first: " + ", ".join(k.label.lower() if k.key != "rera" else k.label for k in waiting) + ".")
     first, reason = c["stage_meta"].get("first_signature"), " ".join(reason.split())[:400]
     outside = two_signatures(c, s, chosen)
     if not first and user["role"] != "credit":
@@ -501,8 +501,9 @@ def release(user: dict, case_id: str, part: int | None = None) -> None:
         raise Problem("These conditions are not met yet: " + "; ".join(unmet) + ".")
     if desk().project_problem(c):
         raise Problem(desk().project_problem(c))
-    if desk().mortgage_missing(c, s) and s["loan"] not in pr.LAST_AT_LENDER:
-        raise Problem("The legal officer has not confirmed the mortgage yet, so the money can't be released.")
+    unchecked = desk().before_release(c, s)
+    if unchecked:
+        raise Problem("Before the money is released, these must be cleared: " + ", ".join(k.label.lower() if k.key != "mortgage" else k.label for k in unchecked) + ".")
     plan = desk().parts(c, s)
     if plan:
         due = next(p for p in plan if not p["paid"])

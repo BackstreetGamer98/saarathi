@@ -22,7 +22,7 @@ KINDS = {k.key: k for k in [
           (("APPROVE_RESCHEDULE", "Approve the months asked for", "approve"), ("APPROVE_PARTIAL_RESCHEDULE", "Approve fewer months", "value"), ("REJECT_RESCHEDULE", "Decline", "reject"))),
     Check("rate", "Lower the interest rate", "credit", "ROI_RESET_REQUEST", "rate_reset",
           (("cut", "Cut asked for (percentage points)", "decimal", ()), ("score", "Credit score now (practice)", "score", ()), ("wants", "The customer would like", "choice", ("A lower EMI", "To finish sooner"))),
-          ("min_credit_score", "min_clean_months", "max_rate_cut"), (("The customer's KYC is not blocked", "kyc_ok"),), (),
+          ("min_credit_score", "min_clean_months", "max_rate_cut"), (("The customer's KYC is not blocked", "kyc_ok"), ("No paper is late", "papers_ok")), (),
           (("APPROVE_ROI_RESET", "Approve the cut asked for", "approve"), ("APPROVE_PARTIAL_RESET", "Approve a smaller cut", "value"), ("REJECT", "Decline", "reject"))),
     Check("complaint", "Complaint", "service", "GRIEVANCE_RESOLUTION", "grievance",
           (("about", "What it is about", "choice", ("Charges", "EMI or balance", "Staff behaviour", "Papers", "Something else")), ("what", "What the customer said", "note", ()), ("since", "Date it was received", "date", ()),
@@ -40,6 +40,42 @@ VALUE_LABEL = {"close": "Waiver (% of the charge)", "emi": "Extra months", "rate
 CLOSING = {"Sundaram Home Finance": ("Original title deeds returned", "Mortgage released and CERSAI updated", "NOC given to the customer"),
            "Vehicles and equipment": ("NOC given to the customer", "Loan removed from the RC or machine papers", "Insurance no longer names Sundaram Finance"),
            "Business": ("NOC given to the customer", "Guarantor released", "e-NACH mandate cancelled")}
+
+
+# ---------------------------------------------------------------- papers still due after the money is paid
+_RC, _DEED = ("rc", "RC showing Sundaram Finance", "max_rc_days"), lambda key, label: (key, label, "max_after_papers_days")
+AFTER_NEEDS = ("max_rc_days", "max_after_papers_days")
+
+
+def after_papers(loan: str, home_use: str = "") -> list[tuple]:
+    if loan in ("cv", "car", "tractor"):
+        return [_RC]
+    if loan == "ce":
+        return [_DEED("invoice", "Machine invoice showing Sundaram Finance")]
+    if loan in ("wc", "business"):
+        return [_DEED("use", "Proof of how the money was used")]
+    if loan == "extend" or home_use == "Build a home":
+        return [_DEED("completion", "Completion certificate")]
+    return {"home": [_DEED("deed", "Registered sale deed")], "affordable": [_DEED("deed", "Registered sale deed")], "plot": [_DEED("deed", "Registered sale deed")], "improve": [_DEED("bills", "Bills for the work")],
+            "takeover": [_DEED("titles", "Original title deeds from the earlier lender")]}.get(loan, [])
+
+
+def days_since_paid(acc: dict) -> int:
+    """Practice months count as 30 days each."""
+    return 30 * acc["run"] + (date.today() - date.fromisoformat(acc["opened"])).days
+
+
+def papers_due(acc: dict) -> list[dict]:
+    out = []
+    for p in acc["after"]:
+        limit = (acc.get("after_limits") or {}).get(p["limit"])
+        left = None if limit is None else limit - days_since_paid(acc)
+        out.append(p | {"days_left": left, "late": not p["got"] and left is not None and left < 0})
+    return out
+
+
+def papers_late(acc: dict) -> bool:
+    return any(p["late"] for p in papers_due(acc))
 
 
 # ---------------------------------------------------------------- the account
@@ -110,7 +146,7 @@ def figures(kind: Check, d: dict, acc: dict):
     if kind.key == "emi":
         return {"current_dpd": 30 * acc["overdue"], "prior_reschedules": acc["changes"], "hardship_documented": d["proof"] == "Yes", "lower": emi(acc["balance"], acc["rate"], acc["left"] + d["extra"]) < acc["emi"], "kyc_ok": not acc["blocked"]}
     if kind.key == "rate":
-        return {"cibil_score": d["score"], "clean_track_months": acc["clean"], "rate_cut": d["cut"], "kyc_ok": not acc["blocked"]}
+        return {"cibil_score": d["score"], "clean_track_months": acc["clean"], "rate_cut": d["cut"], "kyc_ok": not acc["blocked"], "papers_ok": not papers_late(acc)}
     if kind.key == "complaint":
         return {"open_days": (date.today() - date.fromisoformat(d["since"])).days, "goodwill": d["asked"]}
 
