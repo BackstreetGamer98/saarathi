@@ -2,6 +2,7 @@
 # Starts Kural at http://localhost:8600   (./start.sh --voice also installs on-device speech reading, about 2 GB)
 set -euo pipefail
 cd "$(dirname "$0")"
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.homebrew/bin:$HOME/.local/bin"  # where Macs keep Python
 [ -f .env ] || cp .env.example .env
 PY="$(command -v python3.13 || command -v python3.12 || command -v python3.11 || true)"
 if [ ! -x .venv/bin/python ]; then

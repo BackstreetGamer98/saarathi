@@ -4,11 +4,7 @@ Kural listens to a loan conversation, fills the form, checks policy as it goes, 
 
 ## Start it
 
-```
-./start.sh
-```
-
-Open http://localhost:8600. The first start takes a few minutes. Stop it with Control-C. To start again with no cases, stop Kural and delete everything inside `data/`.
+Double-click **Start Kural.command**, or run `./start.sh` in Terminal and open http://localhost:8600. The first start takes a few minutes. The page works only while that Terminal window is open; stop it with Control-C. To start again with no cases, stop Kural and delete everything inside `data/`.
 
 To use the microphone, run `./start.sh --voice` once. It installs speech reading that runs on this Mac; the model (about 1.6 GB) downloads the first time you speak.
 
