@@ -1,5 +1,5 @@
 // The check, decide and sign steps shared by the builder project and dealer pages.
-import { h, api, toast, go, money, meter, checkState } from '/web/kural.js';
+import { h, api, toast, go, money, meter, checkState } from '/web/saarathi.js';
 export const TEAM = { projects: 'finance officer', legal: 'legal officer', collhead: 'collections head', cpc: 'CPC team', credit: 'credit manager', senior: 'senior credit head' };
 export const day = d => d.split('-').reverse().join('/');
 export const box = (label, i) => h('label', { className: 'soft small' }, label, i);

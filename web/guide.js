@@ -1,6 +1,6 @@
 // "Show me how". It helps with the customer or loan this person opens, and only that one. It never picks for them: open another and it helps with that one instead.
 // A pointer glides to the next thing to click and the words say why. It never clicks: the person does. On a decision it never says which one to take.
-import { $, h, api, me, visit } from '/web/kural.js';
+import { $, h, api, me, visit } from '/web/saarathi.js';
 const all = (s, r = document) => [...r.querySelectorAll(s)], seen = e => e && !e.disabled && !e.hidden && e.getClientRects().length > 0 && !e.closest('details:not([open]) > .body');
 const area = () => $('#case') || $('#app') || document.body;  // the open record, never the list beside it
 const button = rx => all('button,a.row', area()).find(e => seen(e) && rx.test(e.innerText));

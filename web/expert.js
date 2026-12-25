@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, header } from '/web/kural.js';
+import { $, h, api, toast, go, header } from '/web/saarathi.js';
 await header(['expert']);
 const { areas } = await api('/brain'), when = t => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const TABS = { questions: 'Questions to check', add: 'Add a circular', circulars: 'Circulars', blocked: 'Blocked attempts' };

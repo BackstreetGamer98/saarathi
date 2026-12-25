@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, money, header, checkState, story, locked, about, sec, words, grouped, empty, holder, path, mine as own } from '/web/kural.js';
+import { $, h, api, toast, go, money, header, checkState, story, locked, about, sec, words, grouped, empty, holder, path, mine as own } from '/web/saarathi.js';
 import { box, day, grid, read, rows, steps } from '/web/items.js';
 const user = await header(['projects', 'legal', 'technical', 'credit', 'senior', 'cpc']), setup = await api('/setup');
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;

@@ -1,5 +1,5 @@
 // One gentle reminder at a time, as a question. The rules come from Venus: at most two an hour, none at night, and never while a customer is talking.
-import { $, h, api, visit, me } from '/web/kural.js';
+import { $, h, api, visit, me } from '/web/saarathi.js';
 const GAP = 5 * 60000, key = `reminded.${me.id}`, seen = new Set();
 let first = true;
 const busy = () => document.hidden || localStorage.guide === '1' ||  // the guide is already helping with someone

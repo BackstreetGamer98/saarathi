@@ -1,8 +1,8 @@
-// Saarathi's sidebar for any other web application. Add <script src="…/web/plugin.js" defer></script> to its pages, and its address to KURAL_PLUGIN_SITES in Saarathi's .env.
+// Saarathi's sidebar for any other web application. Add <script src="…/web/plugin.js" defer></script> to its pages, and its address to SAARATHI_PLUGIN_SITES in Saarathi's .env.
 // The sidebar shows Saarathi's own pages. This file is Saarathi's eyes and hands on the other page: it tells the sidebar what is on the screen, points at things,
 // and types a value into a box when the person asks for it in the sidebar. It never clicks anything, never presses Save, and never reads a password.
 (() => {
-  if (window.__kural || window !== top) return; window.__kural = true;
+  if (window.__saarathi || window !== top) return; window.__saarathi = true;
   const base = new URL(document.currentScript.src).origin, KEY = 'saarathi', keep = (k, v) => { try { if (v === undefined) return sessionStorage[KEY + k]; sessionStorage[KEY + k] = v; } catch {} };
   const el = document.createElement('div'); el.style.cssText = 'all:initial'; document.documentElement.append(el);
   const root = el.attachShadow({ mode: 'closed' });
@@ -88,7 +88,7 @@ header{display:flex;align-items:center;gap:8px;background:#0f294a;color:#fff;pad
   grip.onkeydown = e => { const d = { ArrowLeft: 40, ArrowRight: -40 }[e.key]; if (d) { e.preventDefault(); size(width + d); save(); } };
   function open() {
     aside.hidden = false; $('.tab').hidden = true; keep('Open', '1'); size(width); follow();
-    if (!frame.src) { frame.src = base + (keep('At') || '/panel'); aside.append(frame); slow = setTimeout(() => { $('p').hidden = false; $('p').textContent = `Saarathi did not open here. Check that it is running, and that this address (${location.origin}) is on its list: KURAL_PLUGIN_SITES in Saarathi's .env file.`; }, 6000); } else look(true);
+    if (!frame.src) { frame.src = base + (keep('At') || '/panel'); aside.append(frame); slow = setTimeout(() => { $('p').hidden = false; $('p').textContent = `Saarathi did not open here. Check that it is running, and that this address (${location.origin}) is on its list: SAARATHI_PLUGIN_SITES in Saarathi's .env file.`; }, 6000); } else look(true);
   }
   $('.x').onclick = () => { aside.hidden = true; $('.tab').hidden = false; keep('Open', '0'); teach = null; size(width); };
   $('.tab').onclick = open; addEventListener('resize', () => size(width)); addEventListener('popstate', later); setInterval(() => { if (!aside.hidden) { follow(); place(); } }, 700);

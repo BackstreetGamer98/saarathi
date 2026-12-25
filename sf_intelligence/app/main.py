@@ -65,9 +65,9 @@ app = FastAPI(title="SF Intelligence Enterprise v2.0", lifespan=lifespan)
 
 
 @app.middleware("http")
-async def only_kural(request: Request, call_next):
+async def only_saarathi(request: Request, call_next):
     """Saarathi signs people in and decides who may do what. Nobody else may call this service."""
-    if request.url.path != "/health/live" and not hmac.compare_digest(request.headers.get("x-kural-key", "").encode(), os.environ["KURAL_KEY"].encode()):
+    if request.url.path != "/health/live" and not hmac.compare_digest(request.headers.get("x-saarathi-key", "").encode(), os.environ["SAARATHI_KEY"].encode()):
         return JSONResponse({"detail": "Only Saarathi can use this service."}, status_code=401)
     return await call_next(request)
 

@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "kural", "runtimeExecutable": "./start.sh", "runtimeArgs": [], "port": 8600 }
+    { "name": "saarathi", "runtimeExecutable": "./start.sh", "runtimeArgs": [], "port": 8600 }
   ]
 }

@@ -1,6 +1,6 @@
 *
 !sf_intelligence/**
-!kural/*.py
+!saarathi/*.py
 !policy_brain/practice_circulars.json
 **/__pycache__
 **/.env

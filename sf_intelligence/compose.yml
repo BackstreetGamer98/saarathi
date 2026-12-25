@@ -1,16 +1,16 @@
 # SF Intelligence inside Saarathi. ./start.sh starts and stops it. Only the api is reachable from this computer, and only with Saarathi's key.
-name: kural-intelligence
+name: saarathi-intelligence
 x-app: &app
-  image: kural-intelligence:latest
+  image: saarathi-intelligence:latest
   build: { context: .., dockerfile: sf_intelligence/Dockerfile }
   environment: &env
-    POSTGRES_URL: postgresql://kural:kural@postgres:5432/kural
+    POSTGRES_URL: postgresql://saarathi:saarathi@postgres:5432/saarathi
     REDIS_URL: redis://redis:6379/0
     QDRANT_URL: http://qdrant:6333
-    KURAL_KEY: ${KURAL_SFI_KEY:?run ./start.sh}
-    SME_ADMIN_SECRET: ${KURAL_SFI_ADMIN:?run ./start.sh}
-    MANAGER_ROLE_SECRET: ${KURAL_SFI_MANAGER:?run ./start.sh}
-    LITELLM_MASTER_KEY: ${KURAL_SFI_LITELLM:?run ./start.sh}
+    SAARATHI_KEY: ${SAARATHI_SFI_KEY:?run ./start.sh}
+    SME_ADMIN_SECRET: ${SAARATHI_SFI_ADMIN:?run ./start.sh}
+    MANAGER_ROLE_SECRET: ${SAARATHI_SFI_MANAGER:?run ./start.sh}
+    LITELLM_MASTER_KEY: ${SAARATHI_SFI_LITELLM:?run ./start.sh}
     LITELLM_URL: http://litellm:4000/v1
     OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
   volumes: [ "documents:/app/data" ]
@@ -23,7 +23,7 @@ services:
   api:
     <<: *app
     command: sh -c "python -m scripts.seed_practice && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log"
-    ports: [ "127.0.0.1:${KURAL_SFI_PORT:-8610}:8000" ]
+    ports: [ "127.0.0.1:${SAARATHI_SFI_PORT:-8610}:8000" ]
     healthcheck:
       test: [ "CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/live', timeout=3)" ]
       interval: 5s
@@ -34,9 +34,9 @@ services:
     command: python -m ingestion.worker
   postgres:
     image: pgvector/pgvector:pg16
-    environment: { POSTGRES_USER: kural, POSTGRES_PASSWORD: kural, POSTGRES_DB: kural }
+    environment: { POSTGRES_USER: saarathi, POSTGRES_PASSWORD: saarathi, POSTGRES_DB: saarathi }
     volumes: [ "pg_data:/var/lib/postgresql/data", "./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro" ]
-    healthcheck: { test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -U kural -d kural" ], interval: 3s, timeout: 5s, retries: 30 }
+    healthcheck: { test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -U saarathi -d saarathi" ], interval: 3s, timeout: 5s, retries: 30 }
     logging: *log
   redis:
     image: redis:7.2-alpine
@@ -52,7 +52,7 @@ services:
     image: ghcr.io/berriai/litellm:main-v1.55.0
     profiles: [ ai ]
     command: [ "--config", "/app/litellm_config.yaml", "--port", "4000" ]
-    environment: { OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}", LITELLM_MASTER_KEY: "${KURAL_SFI_LITELLM:-}" }
+    environment: { OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}", LITELLM_MASTER_KEY: "${SAARATHI_SFI_LITELLM:-}" }
     volumes: [ "./litellm_config.yaml:/app/litellm_config.yaml:ro" ]
     logging: *log
 volumes: { pg_data: {}, redis_data: {}, qdrant_data: {}, documents: {} }

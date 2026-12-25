@@ -1,4 +1,4 @@
-import { $, h, api, go, header } from '/web/kural.js';
+import { $, h, api, go, header } from '/web/saarathi.js';
 await header();
 await go(async () => {
   const m = await api('/policy-map'), C = Object.fromEntries(m.concepts.map(c => [c.id, c])), R = Object.fromEntries(m.rules.map(r => [r.id, r]));

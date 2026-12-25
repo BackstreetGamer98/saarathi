@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, money, meter, speak, header, story, path, locked, about, sec, words, grouped, empty, holder, mine as own } from '/web/kural.js';
+import { $, h, api, toast, go, money, meter, speak, header, story, path, locked, about, sec, words, grouped, empty, holder, mine as own } from '/web/saarathi.js';
 const user = await header(['service', 'credit', 'senior', 'cpc', 'collector', 'collhead']), setup = await api('/setup');
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;
 const STATE = { checked: ['Not decided', 'warn'], waiting: ['Waiting for more', 'warn'], first: ['Needs the senior head', 'warn'], approved: ['Signed, now to do', 'warn'], agreed: ['Waiting for the CPC team', 'warn'], done: ['● Done', 'ok'], declined: ['▲ Declined', 'bad'], refused: ['▲ Did not happen', 'soft'], withdrawn: ['Withdrawn', 'soft'] };

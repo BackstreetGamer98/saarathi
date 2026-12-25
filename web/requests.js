@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, header, story, path, sec, words, grouped, empty, holder } from '/web/kural.js';
+import { $, h, api, toast, go, header, story, path, sec, words, grouped, empty, holder } from '/web/saarathi.js';
 import { box, grid, read, rows, steps } from '/web/items.js';
 const user = await header(), setup = await api('/setup'), who = id => setup.users.find(u => u.id === id)?.name ?? id;
 let S = await api('/setups'), open = location.hash.slice(1), p = null;
@@ -26,7 +26,7 @@ const ruleRows = s => s.rules.length ? h('div', { className: 'list' }, s.rules.m
 function about(s) {
   open = s.code; p = null; const i = {}, out = h('div'), on = async v => { await api(`/setups/${s.code}/switch`, { on: v }); toast(v ? 'Turned on.' : 'Turned off.'); await list(); about(S.setups.find(x => x.code === s.code)); };
   $('#case').replaceChildren(h('h1', {}, s.name), h('p', { className: STATE[s.state][1], style: 'margin:4px 0 20px' }, STATE[s.state][0]), h('div', { className: 'stack' }, rows([['Filled in by', S.fills[s.fills]], ['Decided by', S.decides[s.decides]], ['Set up by', who(s.by)]]), h('h2', { style: 'margin:0' }, 'Rules'), ruleRows(s), h('h2', { style: 'margin:0' }, 'Try it'), grid(s.fields.map(kindOf), i),
-    h('div', {}, h('button', { className: 'quiet', onclick: go(async () => { const { meter } = await import('/web/kural.js'); out.replaceChildren(meter(await api(`/setups/${s.code}/test`, read(i)))); }) }, 'Check these details')), out,
+    h('div', {}, h('button', { className: 'quiet', onclick: go(async () => { const { meter } = await import('/web/saarathi.js'); out.replaceChildren(meter(await api(`/setups/${s.code}/test`, read(i)))); }) }, 'Check these details')), out,
     user.role === 'senior' && s.state !== 'on' ? h('div', {}, h('button', { className: 'main', onclick: go(() => on(true)) }, 'Turn it on')) : s.state === 'on' ? h('div', {}, h('button', { className: 'quiet', onclick: go(() => on(false)) }, 'Turn it off')) : h('p', { className: 'soft' }, 'The senior credit head turns it on.')));
 }
 function build() {

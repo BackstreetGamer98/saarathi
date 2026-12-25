@@ -7,7 +7,7 @@ import pytest
 
 BASE_URL = "http://localhost:8611"
 MANAGER_TOKEN = "test-manager"
-KEY = {"X-Kural-Key": "test-key"}
+KEY = {"X-Saarathi-Key": "test-key"}
 
 
 def Client(**kw):  # as Saarathi calls it

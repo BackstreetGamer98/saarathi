@@ -4,7 +4,7 @@ Saarathi listens to a loan conversation in Tamil, Telugu, Hindi or English, fill
 
 ## Start it
 
-In Claude Code, open this folder and say **Run Saarathi**. Or double-click **Start Saarathi.command**, or run `./start.sh` in Terminal and open http://localhost:8600. The first start takes a few minutes. The page works only while Saarathi is running; in Terminal, stop it with Control-C. To start again with no cases, stop Saarathi and delete everything inside `data/`. That keeps the circulars; to reset those too, run `docker volume rm $(docker volume ls -q --filter name=^kural-intelligence_)` after `docker rm $(docker ps -aq --filter label=com.docker.compose.project=kural-intelligence)`.
+In Claude Code, open this folder and say **Run Saarathi**. Or double-click **Start Saarathi.command**, or run `./start.sh` in Terminal and open http://localhost:8600. The first start takes a few minutes. The page works only while Saarathi is running; in Terminal, stop it with Control-C. To start again with no cases, stop Saarathi and delete everything inside `data/`. That keeps the circulars; to reset those too, run `docker volume rm $(docker volume ls -q --filter name=^saarathi-intelligence_)` after `docker rm $(docker ps -aq --filter label=com.docker.compose.project=saarathi-intelligence)`.
 
 To use the microphone, run `./start.sh --voice` once. It installs speech reading that runs on this Mac; the model (about 1.6 GB) downloads the first time you speak.
 
@@ -25,7 +25,7 @@ To use the microphone, run `./start.sh --voice` once. It installs speech reading
     - The other tabs are all of Saarathi's own pages: cases, checks, documents against policy, decisions, questions.
     - It never clicks, never saves in the other system, never sees passwords, and types only values that somebody confirmed.
 
-    To use it on another system: add `<script src="http://localhost:8600/web/plugin.js" defer></script>` to its pages and its address to `KURAL_PLUGIN_SITES` in `.env`, then restart. It works on web pages only, not on desktop programs, and in a real company both systems must be under the same web domain, such as `loans.example.com` and `saarathi.example.com`, or the browser will not keep the person signed in.
+    To use it on another system: add `<script src="http://localhost:8600/web/plugin.js" defer></script>` to its pages and its address to `SAARATHI_PLUGIN_SITES` in `.env`, then restart. It works on web pages only, not on desktop programs, and in a real company both systems must be under the same web domain, such as `loans.example.com` and `saarathi.example.com`, or the browser will not keep the person signed in.
 
 ## Settings
 
@@ -33,7 +33,7 @@ They are in `.env`. Restart after changing one.
 
 | Setting | Choices |
 |---|---|
-| `KURAL_BRAIN` | `offline` (default), `claude` for the demo, `onprem` for the company's own model |
+| `SAARATHI_BRAIN` | `offline` (default), `claude` for the demo, `onprem` for the company's own model |
 | `POLICY_MODE` | `auto` (default: the SF Intelligence inside Saarathi if Docker is running), `practice` (made-up circulars, no Docker), `built_in`, or `sf_intelligence` (a separate one) |
 | `OPENROUTER_API_KEY` | Empty (default): policy answers are quoted from the circulars. With a key, an AI model writes them, after names it recognises and numbers are hidden |
 
@@ -51,7 +51,7 @@ Each has its own form, questions in four languages, limits, papers and release c
 
 Home finance goes deeper: a co-applicant's income, limits by loan size (up to 30 lakh, 30 to 75 lakh, above 75 lakh), the cost of the work, the balance and months repaid on an existing home loan, and the customer's age when the loan ends. The final check compares the title or sale agreement, approved plan, encumbrance certificate (13 years), valuation, estimate and income papers with the form. For affordable homes it points out when the family may qualify for the PMAY subsidy; that is a pointer, not a check.
 
-- `kural/loans.py` defines every loan. `kural/languages.py` has the questions and practice conversations.
+- `saarathi/loans.py` defines every loan. `saarathi/languages.py` has the questions and practice conversations.
 - `policy_brain/domains.json` lists the policy areas, and `policy_brain/practice_circulars.json` the made-up circulars. New and used vehicles have separate areas, and so do homes and shops, so one's limit never applies to the other.
 - Besides the four main limits, Saarathi checks the customer's or vehicle's age when the loan ends, the loan amount, the loan against yearly sales, and years in business, where the circulars state them.
 
@@ -87,7 +87,7 @@ These come from Decision Command's five Legal & Tech apps. They apply to all eig
 - If the property is valued below what the customer said, the loan is checked again on the lower value.
 - RERA is checked for a new home, an affordable home and a plot. For the last two, the legal officer can record that it isn't needed, with a reason.
 - Conditions the legal officer sets must be ticked off before release.
-- Loans to build or extend a home are paid in four stages (25%, 25%, 30%, 20%). The technical officer certifies the work before each payment. The four shares are made up and are set in `kural/property.py`.
+- Loans to build or extend a home are paid in four stages (25%, 25%, 30%, 20%). The technical officer certifies the work before each payment. The four shares are made up and are set in `saarathi/property.py`.
 
 To try it: send a home loan, sign in as Divya and Arjun, and use *Practice details in order* or *with a problem*.
 
@@ -115,14 +115,14 @@ This comes from Decision Command's dealer trade advance app. Open **Dealers** as
 
 ## Decision Command's 32 apps
 
-All 32 are covered. `tests/kural/test_last_four.py` checks this against the catalog.
+All 32 are covered. `tests/saarathi/test_last_four.py` checks this against the catalog.
 
 ## Parts from Venus
 
 | Part | How to show it |
 |---|---|
 | **Today** | The first page after choosing a person: what needs them, most urgent first. "Read it to me" says it aloud. One gentle reminder at a time appears later, at most two an hour, never at night or while a customer is talking |
-| **Today** | The first page for everyone: their figures, their work with the most urgent first, what is with other people, and what just happened. A new Saarathi starts with 19 made-up customers at every stage; `.venv/bin/python -m kural.practice` adds any that are missing |
+| **Today** | The first page for everyone: their figures, their work with the most urgent first, what is with other people, and what just happened. A new Saarathi starts with 19 made-up customers at every stage; `.venv/bin/python -m saarathi.practice` adds any that are missing |
 | **Documents against policy** | On every loan. Drop in PDFs, Word or Excel files, or photos (or click Practice documents). Saarathi reads the figures on this computer, works the loan out again from them, and compares every limit and every paper the circulars ask for. Each line opens to its proof: the document, page and line on the left, the circular and its exact sentence on the right. When a document breaks a circular, the credit manager and the senior credit head must both sign, even if the form is inside every limit |
 | **Show me how** | At the top right. It explains in an amber bar under the page tabs, and helps with the customer or loan you open, and only that one. It never picks for you: open another and it helps with that one instead. When your part is done it says who has the case next. A pointer shows the next thing to click and why. It never clicks, and never says which decision to take. No reminders appear while it is on |
 | **Ask about this** | On every case, account, project, dealer and request. Type or speak, in English, Tamil, Telugu or Hindi. Answers come from the record itself, with no AI model. It can't approve or pay |

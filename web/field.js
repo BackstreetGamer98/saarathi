@@ -1,4 +1,4 @@
-import { $, h, api, toast, BESIDE, go, show, meter, speak, header, MARK, money, story, numbers, road, sec, words, record, pickLanguage, visitNote } from '/web/kural.js';
+import { $, h, api, toast, BESIDE, go, show, meter, speak, header, MARK, money, story, numbers, road, sec, words, record, pickLanguage, visitNote } from '/web/saarathi.js';
 import { documents, documentPart, policyMatch, matchTitle } from '/web/documents.js';
 const user = await header(['officer']);
 const setup = await api('/setup'), app = $('#app');

@@ -24,7 +24,7 @@ from core.embeddings_and_cache import (
 from core.scope_filter import OUT_OF_SCOPE_MESSAGE, check_scope
 from core.security_firewall import detect_attack, evaluate_firewall, mask_output, redact_pii
 from core.security_incidents import record_incident
-from kural.redaction import RedactionError, redact, restore
+from saarathi.redaction import RedactionError, redact, restore
 
 CONFIG_PATH = Path("/app/config/rag_production.yaml")
 log = logging.getLogger("uvicorn.error")

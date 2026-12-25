@@ -1,4 +1,4 @@
-import { $, h, api, go, money, header, holder } from '/web/kural.js';
+import { $, h, api, go, money, header, holder } from '/web/saarathi.js';
 const user = await header(['credit', 'senior', 'cpc']), WAIT = { credit: 'Credit decision', senior: 'Senior approval', terms: 'Terms to be read', final: 'Final check', building: 'Paid in stages' };
 const wait = n => n < 1 ? 'Just now' : n < 48 ? `${Math.round(n)} hour${Math.round(n) === 1 ? '' : 's'}` : `${Math.round(n / 24)} days`;
 const card = (label, big, sub, more) => h('div', { className: 'note' }, h('p', { className: 'soft small' }, label), h('p', { style: 'font-size:30px;line-height:1.2;font-weight:600;letter-spacing:-.03em;margin:4px 0 6px;font-variant-numeric:tabular-nums' }, big), h('p', { className: 'soft small' }, sub), more);

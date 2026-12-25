@@ -1,4 +1,4 @@
-import { $, h, api, go, header, face, speak, holder, crew } from '/web/kural.js';
+import { $, h, api, go, header, face, speak, holder, crew } from '/web/saarathi.js';
 const user = await header();
 await go(async () => {
   const [d, b] = await Promise.all([api('/today'), api('/today/board')]), n = d.items.length, hour = new Date().getHours(), hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';

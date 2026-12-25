@@ -22,14 +22,14 @@ MODE="${POLICY_MODE:-$(sed -n 's/^POLICY_MODE=//p' .env | tail -1)}"; STARTED=
 if [ "${MODE:-auto}" = auto ] || [ "$MODE" = built_in ]; then
   if docker info >/dev/null 2>&1; then
     echo "Starting SF Intelligence. The first time takes several minutes."
-    .venv/bin/python -m kural.intelligence
-    docker image inspect kural-intelligence-base:1 >/dev/null 2>&1 || docker build -q -t kural-intelligence-base:1 -f sf_intelligence/Dockerfile.base .
+    .venv/bin/python -m saarathi.intelligence
+    docker image inspect saarathi-intelligence-base:1 >/dev/null 2>&1 || docker build -q -t saarathi-intelligence-base:1 -f sf_intelligence/Dockerfile.base .
     AI=(); if grep -q '^OPENROUTER_API_KEY=.' .env; then AI=(--profile ai); fi
     STARTED=yes; trap '[ -z "$STARTED" ] || brain --profile ai stop' EXIT
     brain ${AI[@]+"${AI[@]}"} up -d --build --wait --quiet-pull || echo "SF Intelligence did not start. Loan checks will ask for two signatures until it does."
   else echo "Docker is not running, so questions, circular search and expert review are off. Open Docker Desktop and start Saarathi again to use them."; fi
 fi
 echo "Getting ready. When you see 'Uvicorn running', open http://localhost:8600"
-KURAL_PRACTICE_CASES="${KURAL_PRACTICE_CASES:-1}" .venv/bin/python -m uvicorn kural.app:app --host 127.0.0.1 --port "${KURAL_PORT:-8600}" & APP=$!
+SAARATHI_PRACTICE_CASES="${SAARATHI_PRACTICE_CASES:-1}" .venv/bin/python -m uvicorn saarathi.app:app --host 127.0.0.1 --port "${SAARATHI_PORT:-8600}" & APP=$!
 trap 'kill $APP 2>/dev/null' INT TERM
 wait $APP || true; wait $APP 2>/dev/null || true

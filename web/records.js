@@ -1,7 +1,7 @@
-import { $, h, api, go, header } from '/web/kural.js';
+import { $, h, api, go, header } from '/web/saarathi.js';
 import { box, rows } from '/web/items.js';
 await header(['credit', 'senior', 'expert', 'collhead', 'cpc']);
-const setup = await api('/setup'), who = id => setup.users.find(u => u.id === id)?.name ?? (id === 'kural' || id === 'system' || id === 'rlhf' || id === 'outcome-feed' ? 'Saarathi' : id);
+const setup = await api('/setup'), who = id => setup.users.find(u => u.id === id)?.name ?? 'Saarathi';
 const TABS = [['history', 'History'], ['learning', 'Suggestions'], ['whatif', 'Try a limit'], ['system', 'System']], page = h('section'), menu = h('div', { className: 'list' });
 $('#app').className = 'wrap two'; $('#app').append(h('section', {}, menu), page);
 const show = {

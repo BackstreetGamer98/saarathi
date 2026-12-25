@@ -1,4 +1,4 @@
-import { $, h, api, go, money, header } from '/web/kural.js';
+import { $, h, api, go, money, header } from '/web/saarathi.js';
 import { rows } from '/web/items.js';
 await header(['officer', 'credit', 'senior', 'cpc', 'service']);
 await go(async () => {

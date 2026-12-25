@@ -1,6 +1,6 @@
 // "This page": the guide for the application beside the sidebar. It says what the screen is for, shows the next step, points at it there, and fills a box when asked.
 // It never clicks and never saves in the other system. What the screen means is worked out in assist.js; plugin.js is the only code that touches that page.
-import { $, h, api, go, toast, header, speak, face, tellPage, BESIDE } from '/web/kural.js';
+import { $, h, api, go, toast, header, speak, face, tellPage, BESIDE } from '/web/saarathi.js';
 import { understand } from '/web/assist.js';
 const user = await header(), app = $('#app'); app.classList.add('stack');
 let people = [], who = null, screen = null, map = {}, host = '', skipped = new Set(), teach = null, note = '', aloud = localStorage.aloud === '1', told = '', shownAll = false, seenName = '', complaint = '', before = {};

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1200"><title>Saarathi</title><link rel="icon" href="/web/tab.svg"><link rel="stylesheet" href="/web/kural.css">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1200"><title>Saarathi</title><link rel="icon" href="/web/tab.svg"><link rel="stylesheet" href="/web/saarathi.css">
 <style>
 .door{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:48px;align-items:start;max-width:1200px;margin:0 auto;padding:36px 24px 48px}
 .door .lead{position:sticky;top:100px}.door h1{font-size:32px;line-height:1.15;letter-spacing:-.025em}.door .lead>p{font-size:16px;color:var(--soft);margin:12px 0 26px}
@@ -11,7 +11,7 @@
 <p class="soft small" id="about" style="font-size:13px;margin-top:18px"></p></section>
 <section><h2 style="font-size:20px;margin:4px 0 2px">Who are you?</h2><p class="soft" style="margin-bottom:20px">From the field officer up to the highest authority.</p><div id="people"></div></section></main>
 <script type="module">
-import {$,h,api,go,face,become} from '/web/kural.js';
+import {$,h,api,go,face,become} from '/web/saarathi.js';
 const s = await api('/setup');
 $('#people').append(...s.levels.map(l => h('div',{className:'level'+(l.level===s.levels.length?' top':'')},h('h3',{},l.label),h('div',{className:'list'},s.users.filter(u=>u.level===l.level).map(u=>h('button',{className:'row person',onclick:go(()=>become(u))},face(u.name),h('span',{},h('strong',{style:'font-weight:600'},u.title),h('span',{className:'soft'},`, ${u.name}`),h('br'),h('span',{className:'soft small'},u.does)),h('span',{className:'chip warn','data-role':u.role,hidden:true})))))));
 $('#about').textContent = `Practice version. Every person${s.policy==='practice'?', circular':''} and credit score is made up, and there are no passwords yet. ${s.brain==='offline'?'No AI service is connected.':s.brain==='claude'?'Claude helps with sentences the built-in rules miss.':'The company model helps with sentences the built-in rules miss.'}`;

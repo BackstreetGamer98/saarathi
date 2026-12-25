@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, header } from '/web/kural.js';
+import { $, h, api, toast, go, header } from '/web/saarathi.js';
 await header();
 let asked = '', turn = 0;
 const open = id => location.hash = encodeURIComponent(id);

@@ -8,7 +8,7 @@ from typing import Dict, List, Optional, Tuple
 import httpx
 import redis.asyncio as redis
 
-from kural.redaction import redact
+from saarathi.redaction import redact
 
 VECTOR_DIM = 1024
 

@@ -41,7 +41,8 @@ async def main() -> None:
             if await pg.fetchval("SELECT 1 FROM document_registry WHERE circular_number = $1 AND policy_status = 'SUPERSEDED'", c["id"]):
                 continue
             dense, (idx, val) = await get_dense_embedding(text), compute_sparse_bm25_vector(text)
-            doc = str(uuid.uuid5(uuid.NAMESPACE_URL, "kural-practice:" + c["id"]))
+            known = await pg.fetchval("SELECT doc_id FROM document_registry WHERE circular_number = $1 AND file_name = $2 LIMIT 1", c["id"], c["title"])
+            doc = str(known or uuid.uuid5(uuid.NAMESPACE_URL, "practice:" + c["id"]))  # a changed practice circular replaces its older text
             await qd.upsert(coll, wait=True, points=[models.PointStruct(id=doc, vector={"dense": dense, "bm25": models.SparseVector(indices=idx, values=val)}, payload={
                 "doc_id": doc, "chunk_index": 0, "circular_number": c["id"], "department": dept, "access_tier": tier, "policy_status": "ACTIVE", "source": "document", "text": text})])
             async with pg.transaction():

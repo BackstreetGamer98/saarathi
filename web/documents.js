@@ -1,6 +1,6 @@
 // A customer's documents: what was read from each one and exactly where, and whether it agrees with the form and the circulars.
 // It only shows. Nothing here decides, and nothing changes a figure on the form.
-import { $, h, api, toast, go, crew } from '/web/kural.js';
+import { $, h, api, toast, go, crew } from '/web/saarathi.js';
 const ACCEPT = '.pdf,.docx,.xlsx,.csv,.json,.txt,.png,.jpg,.jpeg,.tif,.tiff';
 const where = p => p.where || [p.page && `page ${p.page}`, p.line && `line ${p.line}`].filter(Boolean).join(', ');
 const STATE = { ok: ['● Matches', 'ok'], bad: ['▲ Look at this', 'warn'], ask: ['○ Not proved yet', 'soft'], nocover: ['▲ No circular', 'warn'] };
