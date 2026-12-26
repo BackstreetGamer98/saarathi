@@ -98,6 +98,7 @@ def consent(user: dict, s: dict, agreed: bool, method: str, clip: bytes = b"") -
             store.save_clip(s["id"], clip)
             import hashlib
             note["clip_sha256"] = hashlib.sha256(clip).hexdigest()
+    _move_on(s)
     store.save(s)  # when the customer says no, the clip is never stored
     ledger.append(s["id"], "CONSENT", note, actor=user["id"])
     return s
@@ -120,6 +121,11 @@ def _apply(s: dict, found: list[Found], source: str) -> list[str]:
 
 
 def _move_on(s: dict) -> None:
+    """Fills empty lines with what the company already knew, for the officer to confirm, and finds the next question."""
+    if s.get("brought") and s["status"] != "new":
+        for k in wanted(s):
+            if k in s["brought"] and k not in s["fields"]:
+                s["fields"][k] = {"value": s["brought"][k], "state": "amber", "source": "company"}
     s["asked"] = next((k for k in wanted(s) if k not in s["fields"]), None)
 
 
@@ -202,6 +208,36 @@ def practice_bureau(user: dict, s: dict, score: int) -> dict:
     s["bureau"] = {"score": score, "practice": True}
     store.save(s)
     ledger.append(s["id"], "PRACTICE_BUREAU_SCORE", {"score": score}, actor=user["id"])
+    return s
+
+
+def found_customer(user: dict, s: dict, number: str, known: dict | None) -> int:
+    """What the company's backend knows about this customer. It fills empty lines only, and the officer confirms every one."""
+    if s["status"] == "new":
+        raise Problem("Ask the customer for consent first.")
+    if known is None:
+        raise Problem("There is no customer with that number.", 404)
+    loan, had, s["brought"] = loan_of(s), len(s["fields"]), dict(s.get("brought") or {})
+    for k in loan.fields:
+        if known.get(k) not in (None, ""):
+            try:
+                s["brought"][k] = clean(k, known[k], loan)
+            except ValueError:
+                continue
+    s["customer_number"] = number
+    _move_on(s)
+    store.save(s)
+    ledger.append(s["id"], "CUSTOMER_FOUND", {"fields": sorted(s["brought"])}, actor=user["id"])
+    return len(s["fields"]) - had
+
+
+def bureau_score(user: dict, s: dict, score) -> dict:
+    """A score that came from the company's backend."""
+    if isinstance(score, bool) or not isinstance(score, (int, float)) or not 300 <= score <= 900:
+        raise Problem("Your backend gave no credit score between 300 and 900 for this customer.")
+    s["bureau"] = {"score": int(score), "practice": False}
+    store.save(s)
+    ledger.append(s["id"], "CREDIT_SCORE_RECEIVED", {"score": int(score)}, actor=user["id"])
     return s
 
 
@@ -417,7 +453,7 @@ def cases() -> list[dict]:
     for r in get_db().execute("SELECT case_id FROM saarathi_sessions WHERE case_id IS NOT NULL ORDER BY updated_at DESC LIMIT 200"):
         c, s = _case(r["case_id"])
         out.append({"case_id": c["case_id"], "name": c["applicant_name"], "loan": loan_of(s).label, "amount": c["base_attrs"].get("loan_amount"), "stage": stage(c), "at": c["created_at"],
-                    "waiting_for": desk().waiting_for(c, s), "queue": queue(c, s), "account_waiting_for": accounts().waiting_for(c["case_id"]) if stage(c) == "released" else [], "check_roles": sorted({k.role for k in pr.needed(loan_of(s), s)}), "checks_left": bool(desk().left(c, s)) and not c["committed"]})
+                    "waiting_for": desk().waiting_for(c, s), "queue": queue(c, s), "account_waiting_for": accounts().waiting_for(c["case_id"]) if stage(c) == "released" else [], "officer": s["officer"], "check_roles": sorted({k.role for k in pr.needed(loan_of(s), s)}), "checks_left": bool(desk().left(c, s)) and not c["committed"]})
     return out
 
 
@@ -437,14 +473,17 @@ async def case_view(case_id: str) -> dict:
             "evidence": out["session"]["evidence"], "match": out["session"]["match"], "visit_note": c["stage_meta"].get("visit_note"), "queue": queue(c, s), "reasons": REASONS, "asked": {"amount": values(s)["loan_amount"], "months": values(s)["tenure_months"]}}
     if c["committed"]:
         d = c["committed"]["downstream"]
-        out |= {"sanction": d["sanction_letter_summary"], "checklist": checklist(c, s), "decided_by": c["committed"]["reviewer"], "reason": c["committed"]["reason_text"], "release_ref": d.get("disbursement_ref")}
+        out |= {"sanction": d["sanction_letter_summary"], "checklist": checklist(c, s), "decided_by": c["committed"]["reviewer"], "reason": c["committed"]["reason_text"], "release_ref": d.get("disbursement_ref") and (c["stage_meta"].get("payout_ref") or d["disbursement_ref"])}
         if d["pre_disbursement_checklist"]:
             out["terms"] = terms(c, s)
             out["fee"] = c["stage_meta"].get("fee")
     from saarathi import explain
     given = c["committed"] and out["sanction"].get("sanctioned_amount")  # after approval, explain the loan that was approved
     a = attributes({**s, "fields": {**s["fields"], "loan_amount": {"value": out["sanction"]["sanctioned_amount"]}, "tenure_months": {"value": out["sanction"]["tenure_months"]}}}) if given else attributes(s)
-    return out | {"story": explain.case(out, inr), "numbers": explain.numbers(a, (c["result"] or {}).get("caps") or {})}
+    from saarathi import credit_note
+    out |= {"story": explain.case(out, inr), "numbers": explain.numbers(a, (c["result"] or {}).get("caps") or {})}
+    kept = c["stage_meta"].get("credit_note")
+    return out | {"grade": kept["grade"] if kept else credit_note.grade(out)}  # explains only
 
 
 OWN = "OWN_TERMS"
@@ -600,7 +639,37 @@ def tick(user: dict, case_id: str, item: str, done: bool) -> None:
     ledger.append(case_id, "CHECKLIST", {"item": item, "done": done}, actor=user["id"])
 
 
-def release(user: dict, case_id: str, part: int | None = None) -> None:
+async def pay(user: dict, case_id: str, part: int | None = None) -> None:
+    """Releases the money. With a payment system connected, it is asked to pay only after every check has passed, and the release is recorded only after it has.
+    The payment number never changes for one payment, so that asking twice can't pay twice."""
+    from saarathi import company
+    async with _paying.setdefault(case_id, asyncio.Lock()):
+        due = release(user, case_id, part, dry=True)
+        if part == 0:  # the fee and its tax come off the first stage
+            fee = _case(case_id)[0]["stage_meta"].get("fee") or {}
+            due -= (fee.get("fee") or 0) + (fee.get("tax") or 0)
+        if "pay_out" not in company.ready():
+            release(user, case_id, part)
+            return
+        _, s = _case(case_id)
+        given = {"payment_id": f"{case_id}/{'full' if part is None else part}", "case_id": case_id, "customer_number": s.get("customer_number", ""), "applicant_name": values(s)["applicant_name"], "loan": s["loan"], "amount": due}
+        ledger.append(case_id, "PAYMENT_ASKED", {"payment_id": given["payment_id"], "amount": due}, actor=user["id"])
+        try:
+            ref = str(await asyncio.to_thread(company.ask, "pay_out", given) or "")[:80]
+        except company.BackendError as e:
+            raise Problem(f"The money was not recorded as released. {e}. You can try again: the same payment is never made twice.", 502) from None
+        if not ref:
+            raise Problem("Your backend gave no payment reference, so the release was not recorded. Check there before you try again.", 502)
+        sm.set_meta(case_id, {"payout_ref": ref})
+        ledger.append(case_id, "PAYMENT_MADE", {"payment_id": given["payment_id"], "reference": ref}, actor=user["id"])
+        release(user, case_id, part)
+
+
+_paying: dict[str, asyncio.Lock] = {}
+
+
+def release(user: dict, case_id: str, part: int | None = None, dry: bool = False) -> int:
+    """Every check before money may go. `dry` only checks. Returns the amount."""
     c, s = _case(case_id)
     if stage(c) == "released":
         raise Problem("This loan has already been released.")
@@ -630,11 +699,17 @@ def release(user: dict, case_id: str, part: int | None = None) -> None:
             raise Problem(f"The technical officer must certify that {due['work_needed']}% of the work is done before this payment.")
         if user["id"] == due["work"]["by"]:
             raise Problem("The person who certified the work can't also release the money.", 403)
+        if dry:
+            return due["amount"]
         sm.set_meta(case_id, {f"part_{part}_paid": {"at": time.time(), "by": user["id"], "amount": due["amount"]}})
         ledger.append(case_id, "STAGE_PAYMENT_RELEASED", {"stage": due["name"], "amount": due["amount"]}, actor=user["id"])
         if part < len(plan) - 1:
-            return
-    sm.complete_downstream(case_id, actor=user["id"])
+            return due["amount"]
+    fee = c["stage_meta"].get("fee") or {}
+    amount = round(fee.get("net") or c["committed"]["downstream"]["sanction_letter_summary"]["sanctioned_amount"])
+    if not dry:
+        sm.complete_downstream(case_id, actor=user["id"])
+    return amount
 
 
 # ---------------------------------------------------------------- the plug-in
@@ -646,15 +721,14 @@ def plugin_rows(s: dict) -> list[dict]:
     return [{"label": label, "key": k, "value": "" if value is None else str(value), "sure": sure(k)} for label, k, value in rows]
 
 
-def plugin_people(user: dict) -> list[dict]:
-    """Everyone the guide can help with: loans that were sent, and this officer's forms that are not finished."""
+def unsent(user: dict) -> list[dict]:
+    """This officer's forms that are not finished, newest first. Only those where something is known about the customer."""
     out = []
-    if user["role"] == "officer":
-        for r in get_db().execute("SELECT id FROM saarathi_sessions WHERE officer=? AND case_id IS NULL ORDER BY updated_at DESC LIMIT 15", (user["id"],)):
-            s = store.load(r["id"])
-            if s["status"] != "new":
-                out.append({"id": s["id"], "name": values(s).get("applicant_name") or "New customer", "loan": loan_of(s).label, "open": True})
-    return out + [{"id": x["case_id"], "name": x["name"], "loan": x["loan"], "open": False} for x in cases()]
+    for r in get_db().execute("SELECT id FROM saarathi_sessions WHERE officer=? AND case_id IS NULL ORDER BY updated_at DESC LIMIT 30", (user["id"],)):
+        s = store.load(r["id"])
+        if s["status"] != "new" and values(s).get("applicant_name"):
+            out.append({"id": s["id"], "name": values(s)["applicant_name"], "about": f"{loan_of(s).label}, not sent yet", "with": []})
+    return out[:10]
 
 
 def from_page(user: dict, s: dict, given: dict) -> list[str]:

@@ -4,9 +4,19 @@ Saarathi listens to a loan conversation in Tamil, Telugu, Hindi or English, fill
 
 ## Start it
 
-In Claude Code, open this folder and say **Run Saarathi**. Or double-click **Start Saarathi.command**, or run `./start.sh` in Terminal and open http://localhost:8600. The first start takes a few minutes. The page works only while Saarathi is running; in Terminal, stop it with Control-C. To start again with no cases, stop Saarathi and delete everything inside `data/`. That keeps the circulars; to reset those too, run `docker volume rm $(docker volume ls -q --filter name=^saarathi-intelligence_)` after `docker rm $(docker ps -aq --filter label=com.docker.compose.project=saarathi-intelligence)`.
+You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Docker Desktop](https://www.docker.com/products/docker-desktop/), opened once. Then, in this folder:
 
-To use the microphone, run `./start.sh --voice` once. It installs speech reading that runs on this Mac; the model (about 1.6 GB) downloads the first time you speak.
+```
+python run.py
+```
+
+Type `python3` if `python` is not found. Or double-click **Start Saarathi.command** (Mac) or **Start Saarathi.bat** (Windows). It installs what it needs and opens http://localhost:8600. The first start takes several minutes.
+
+**To use your own data, backend and AI model, read [docs/BUILD_ON_IT.md](docs/BUILD_ON_IT.md).** It is one folder to fill in and one command. Kiro and other AI assistants find their instructions in this folder by themselves.
+
+The page works only while Saarathi is running; in Terminal, stop it with Control-C. To start again with no cases, stop Saarathi and delete everything inside `data/`. That keeps the circulars; to reset those too, run `docker volume rm $(docker volume ls -q --filter name=^saarathi-intelligence_)` after `docker rm $(docker ps -aq --filter label=com.docker.compose.project=saarathi-intelligence)`.
+
+To use the microphone, run `python run.py --voice` once. It installs speech reading that runs on this computer; the model (about 1.6 GB) downloads the first time you speak.
 
 ## Show it in five minutes
 
@@ -20,12 +30,32 @@ To use the microphone, run `./start.sh --voice` once. It installs speech reading
 8. **Ask about policy:** also at the top. Ask *What is the highest loan to value for a used truck?*, then the same for a gold loan. No circular covers gold loans, so the second goes to the policy expert.
 9. **Policy expert:** answer that question, add a circular, or see blocked attempts.
 10. **Inside another system:** from the first page, open the new or the old practice loan system and click *Saarathi* at the right edge. Everything opens in one sidebar; drag its left edge to make it wider.
-    - *This page* is the guide. It reads the screen beside it, says what the screen is for, points at the next box or button, and explains it. *Fill this box* or *Fill all I know* types the values. It follows you from screen to screen and explains the other system's error messages.
+    - **It fills the other system for every role, not only the field officer.** Choose a customer in *Guide*. It shows two steps: record your answer in Saarathi, then enter it in the other system. An orange pointer leads through that system's own screens (menu, search, file, form) and Saarathi fills the boxes when asked: a decision for the credit manager, a title check for legal, a call for collections. It never fills a decision nobody has made yet, never clicks and never saves. *Switch* changes the person.
+    - Both practice systems have screens for every department, so any of the eleven people can try it.
+    - *Guide* reads the screen beside it, says what the screen is for, points at the next box or button, and explains it. Click any box, on the page or in the list, and *Fill this box* fills that one; *Fill all I know* fills the rest. It follows you from screen to screen and explains the other system's error messages.
     - **A new customer:** as Anitha, click *New customer*, take the details by talking, documents or typing, confirm them, then *Use them on the page*. Details already typed in the other system can be taken into Saarathi instead.
     - The other tabs are all of Saarathi's own pages: cases, checks, documents against policy, decisions, questions.
     - It never clicks, never saves in the other system, never sees passwords, and types only values that somebody confirmed.
 
     To use it on another system: add `<script src="http://localhost:8600/web/plugin.js" defer></script>` to its pages and its address to `SAARATHI_PLUGIN_SITES` in `.env`, then restart. It works on web pages only, not on desktop programs, and in a real company both systems must be under the same web domain, such as `loans.example.com` and `saarathi.example.com`, or the browser will not keep the person signed in.
+
+## Choosing the AI model
+
+Open **More, AI model** (or the AI model line on the first page). A new copy starts with no AI model, and everything works without one. Meera, the senior credit head, can choose:
+
+| Choice | What it needs | Where the text goes |
+|---|---|---|
+| No AI model | Nothing | Nowhere |
+| Google Gemini | The company's Gemini API key. The usual model is `gemini-3.8-flash` | Google. Use a paid key: Google says it uses text sent with a free key to improve its products |
+| Local model | The address and name of a model in Ollama, LM Studio, vLLM or any OpenAI-compatible server | Stays inside the company. An internet address is refused |
+| Claude Code on this computer | Claude Code installed and signed in | Anthropic. For trying Saarathi on your own laptop, not for a whole company |
+| Claude with an API key | The company's Claude API key | Anthropic |
+
+*Test it and use it* sends one made-up sentence and changes nothing unless the model reads it right. The choice and the key are kept in `data/ai.json` on that computer, readable only by its user. That file never goes to GitHub, and a key is never shown again.
+
+For a local model with [Ollama](https://ollama.com): install it, run `ollama pull <a model>`, then choose *Local model* and press *Find models*. Small models may misread the test sentence; try a larger one.
+
+The model helps with two things only: values the built-in rules missed in what a customer said, which the officer still confirms, and saying a policy answer in clearer words, with the circulars' exact words beside it. If its answer has a figure or a circular that is not in those words, the exact words are shown instead. It never decides anything.
 
 ## Settings
 
@@ -33,11 +63,13 @@ They are in `.env`. Restart after changing one.
 
 | Setting | Choices |
 |---|---|
-| `SAARATHI_BRAIN` | `offline` (default), `claude` for the demo, `onprem` for the company's own model |
+| `SAARATHI_BRAIN` | The AI model before anyone chooses one on screen: `off` (default), `gemini`, `local`, `claude_code` or `claude`. `.env.example` lists the key, address and model for each |
+| `SAARATHI_MONTHLY_CAP_USD` | `10`. Gemini and Claude keys stop at this much in a month, by a high guess |
+| `SAARATHI_MODE` | `practice` (default) or `company`, your own data. Change it with `python run.py company` |
+| `SAARATHI_BACKEND_URL`, `SAARATHI_BACKEND_KEY` | Your own backend, for customers, credit scores, payments and EMIs |
 | `POLICY_MODE` | `auto` (default: the SF Intelligence inside Saarathi if Docker is running), `practice` (made-up circulars, no Docker), `built_in`, or `sf_intelligence` (a separate one) |
-| `OPENROUTER_API_KEY` | Empty (default): policy answers are quoted from the circulars. With a key, an AI model writes them, after names it recognises and numbers are hidden |
 
-An AI model only suggests values for empty fields. Names, phone and ID numbers are hidden first. It cannot spot the name of someone other than the customer, so use made-up customers with Claude.
+Names, phone and ID numbers are hidden before anything is sent to a model. It cannot spot the name of someone other than the customer, so use made-up customers with a model outside the company.
 
 ## The loans
 
@@ -124,6 +156,7 @@ All 32 are covered. `tests/saarathi/test_last_four.py` checks this against the c
 | **Today** | The first page after choosing a person: what needs them, most urgent first. "Read it to me" says it aloud. One gentle reminder at a time appears later, at most two an hour, never at night or while a customer is talking |
 | **Today** | The first page for everyone: their figures, their work with the most urgent first, what is with other people, and what just happened. A new Saarathi starts with 19 made-up customers at every stage; `.venv/bin/python -m saarathi.practice` adds any that are missing |
 | **Documents against policy** | On every loan. Drop in PDFs, Word or Excel files, or photos (or click Practice documents). Saarathi reads the figures on this computer, works the loan out again from them, and compares every limit and every paper the circulars ask for. Each line opens to its proof: the document, page and line on the left, the circular and its exact sentence on the right. When a document breaks a circular, the credit manager and the senior credit head must both sign, even if the form is inside every limit |
+| **Credit note** | On every case, for the credit manager, the senior credit head and the CPC team. A short paper to read, print and sign: what is asked for, a risk grade from A to D with its reasons, every check against the circulars, the customer, the documents, and who signed and why. It is kept as it stood when the loan was decided. The grade says how far the loan is from each limit and whether the documents prove it; the cut-offs are made up (`policy_brain/risk_grade.json`), and nothing depends on it |
 | **Show me how** | At the top right. It explains in an amber bar under the page tabs, and helps with the customer or loan you open, and only that one. It never picks for you: open another and it helps with that one instead. When your part is done it says who has the case next. A pointer shows the next thing to click and why. It never clicks, and never says which decision to take. No reminders appear while it is on |
 | **Ask about this** | On every case, account, project, dealer and request. Type or speak, in English, Tamil, Telugu or Hindi. Answers come from the record itself, with no AI model. It can't approve or pay |
 | **Mixed languages** | A customer can switch language. After two sentences in a row in another one, the questions are read in it too. The officer can also choose |

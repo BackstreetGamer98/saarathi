@@ -1,4 +1,4 @@
-import { $, h, api, toast, BESIDE, go, show, meter, speak, header, MARK, money, story, numbers, road, sec, words, record, pickLanguage, visitNote } from '/web/saarathi.js';
+import { ours, connected, $, h, api, toast, BESIDE, chosenOne, go, show, meter, speak, header, MARK, money, story, numbers, road, sec, words, record, pickLanguage, visitNote } from '/web/saarathi.js';
 import { documents, documentPart, policyMatch, matchTitle } from '/web/documents.js';
 const user = await header(['officer']);
 const setup = await api('/setup'), app = $('#app');
@@ -11,13 +11,14 @@ const guide = (at, ...say) => h('section', { className: 'story' }, way(at), h('d
 
 async function home() {
   s = null; heard = ''; editing = null; history.replaceState(null, '', '/field');
-  const mine = await api('/cases');
+  const mine = (await api('/cases')).filter(c => c.officer === user.id), given = await api('/brought');
   const STAGE = { credit: 'With credit manager', senior: 'With senior head', terms: 'Read the terms', final: 'Final check', building: 'Paid in stages', released: 'Money released', rejected: 'Not approved' };
   const turn = c => c.stage === 'terms' || c.waiting_for.includes('officer'), todo = mine.filter(turn), rest_ = mine.filter(c => !turn(c));
   const row = c => h('button', { className: 'row', onclick: go(() => caseScreen(c.case_id)) }, h('span', {}, c.name, h('br'), h('span', { className: 'soft small' }, `${c.loan}, ${money(c.amount)}`)), h('span', { className: 'small ' + (turn(c) ? 'warn' : c.stage === 'released' ? 'ok' : c.stage === 'rejected' ? 'bad' : 'soft') }, c.waiting_for.includes('officer') ? c.stage === 'credit' ? 'Check the identity' : 'Fix the file' : c.checks_left ? 'Being checked' : STAGE[c.stage]));
   const [first, ...rest] = [...Map.groupBy(setup.loans, l => l.group)].map(([g, ls]) => h('div', {}, h('p', { className: 'group' }, g), h('div', { className: 'list' }, ls.map(l => h('button', { className: 'row', onclick: () => language(l) }, l.label, h('span', { className: 'soft' }, '›'))))));
   draw(h('div', { className: 'half' }, h('section', {}, h('h1', { style: 'margin-bottom:6px' }, 'Start a new loan'), h('p', { className: 'soft', style: 'margin-bottom:22px' }, 'What does the customer want to buy or do?'), first, rest),
     h('section', {}, h('h1', { style: 'margin-bottom:6px' }, 'Loans you sent'), h('p', { className: 'soft', style: 'margin-bottom:22px' }, todo.length ? `${todo.length} ${todo.length === 1 ? 'needs' : 'need'} you now.` : 'Nothing needs you now.'),
+      given.length > 0 && [h('p', { className: 'group' }, 'Customers given to you', h('span', {}, String(given.length))), h('div', { className: 'list', style: 'margin-bottom:22px' }, given.map(g => h('button', { className: 'row', onclick: go(async () => { s = await api('/sessions/' + g.id); keep(); ask(); }) }, h('span', {}, g.name, h('br'), h('span', { className: 'soft small' }, [g.loan, g.number].filter(Boolean).join(', '))), h('span', { className: 'small warn' }, 'Not started'))))],
       todo.length > 0 && [h('p', { className: 'group' }, 'Your turn', h('span', {}, String(todo.length))), h('div', { className: 'list' }, todo.map(row))], rest_.length > 0 && [h('p', { className: 'group' }, 'With someone else, or finished', h('span', {}, String(rest_.length))), h('div', { className: 'list' }, rest_.map(row))], !mine.length && h('p', { className: 'note soft' }, 'When you send a loan, it appears here. You can follow it until the money is paid.'))));
   $('#topbar').hidden = false;
 }
@@ -39,7 +40,7 @@ function ask() {
     h('button', { onclick: () => speak(say, tag) }, `Read it ${inLang()}`),
     h('div', { className: 'bar', style: 'margin-top:20px' },
       rec ? [h('p', { className: 'warn', style: 'width:100%' }, '● Recording the answer, 15 seconds at most'), h('button', { className: 'main', onclick: async () => answer(true, 'voice', await rec.stop()) }, 'Customer said yes'), h('button', { className: 'quiet', onclick: async () => { await rec.stop(); answer(false, 'voice'); } }, 'Customer said no')]
-        : [h('button', { className: 'main', onclick: go(async () => { rec = await record(15000); paint(); }) }, 'Record the answer'), h('button', { className: 'quiet', onclick: () => answer(true, 'practice') }, 'Practise without a customer'), h('button', { onclick: () => answer(false, 'practice') }, 'Customer said no')])));
+        : [h('button', { className: 'main', onclick: go(async () => { rec = await record(15000); paint(); }) }, 'Record the answer'), h('button', { className: 'quiet', onclick: () => answer(true, ours ? 'signed' : 'practice') }, ours ? 'They signed the consent form' : 'Practise without a customer'), h('button', { onclick: () => answer(false, ours ? 'signed' : 'practice') }, 'Customer said no')])));
   paint();
 }
 
@@ -58,7 +59,7 @@ function talk(changed = []) {
     listening && h('div', { className: 'bar', style: 'flex-wrap:nowrap' }, box, h('button', { onclick: hear }, 'Add')),
     listening && h('div', { className: 'bar' }, setup.speech && h('button', { className: 'quiet', onclick: go(listen) }, mic ? '● Listening. Click to stop' : 'Listen'), !mic && s.next.key && h('button', { className: 'quiet', onclick: go(play) }, playing ? 'Stop' : `Play a practice conversation in ${setup.languages[s.language]}`)),
     ...(BESIDE ? [] : [papers(), meter(s.eligibility)]));
-  const right = h('section', { className: 'stack' }, h('div', { className: 'list' }, s.fields.map(f => editing === f.key ? editor(f) : line(f, changed.includes(f.key))), bureau()),
+  const right = h('section', { className: 'stack' }, connected.includes('find_customer') && finder(), h('div', { className: 'list' }, s.fields.map(f => editing === f.key ? editor(f) : line(f, changed.includes(f.key))), bureau()),
     h('div', { className: 'bar', style: 'justify-content:space-between' }, h('span', { className: 'soft small', style: 'max-width:200px' }, unsure ? 'Orange lines need your check. Click a line to change it.' : 'Click a line to change it.'), unsure ? h('button', { className: 'main', onclick: go(confirmAll) }, 'Confirm what I have checked')
       : h('button', { className: 'main', disabled: !ready, onclick: go(async () => { const r = await api(url('/send'), {}); toast(`Sent. Case ${r.case_id}. Now check the customer's identity.`); await caseScreen(r.case_id); }) }, ready ? 'Send to credit manager' : left ? `${left} still to fill in` : 'Add the credit score')));
   if (BESIDE && s.fields.some(f => f.value != null)) right.append(beside(s.id, unsure ? 'Confirm the orange lines first. Only confirmed values are typed into the other page.' : 'The guide shows each box on the other page and fills it for you.'));
@@ -74,7 +75,7 @@ function papers() {
     n > 0 && sec('Documents against policy', matchTitle(s.match), s.match.bad > 0, policyMatch(s.match)));
 }
 // In the sidebar of another application: carry on with this customer on the page beside it.
-const beside = (id, say) => h('div', { className: 'note' }, h('p', {}, h('strong', {}, 'Put these details into the page beside')), h('p', { className: 'soft small', style: 'margin:3px 0 10px' }, say), h('button', { className: 'quiet', onclick: () => { sessionStorage.who = id; location.href = '/panel'; } }, 'Use them on the page'));
+const beside = (id, say) => h('div', { className: 'note' }, h('p', {}, h('strong', {}, 'Put these details into the page beside')), h('p', { className: 'soft small', style: 'margin:3px 0 10px' }, say), h('button', { className: 'quiet', onclick: () => { chosenOne(id); location.href = '/panel'; } }, 'Use them on the page'));
 function line(f, fresh) {
   const [m, c, t] = MARK[f.heard != null ? 'red' : f.state];
   return h('button', { className: 'row' + (fresh ? ' fresh' : ''), onclick: () => { editing = f.key; talk(); } }, h('span', {}, f.label, f.heard != null && h('span', { className: 'bad small' }, h('br'), `Now heard: ${show(f, f.heard)}`)),
@@ -87,11 +88,17 @@ function editor(f) {
   i.onkeydown = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { editing = null; talk(); } };
   return h('div', { className: 'row', style: 'display:block' }, h('label', { className: 'soft small' }, f.label), i, h('div', { className: 'bar' }, h('button', { onclick: save }, h('strong', {}, 'Confirm')), h('button', { onclick: () => { editing = null; talk(); } }, 'Cancel')));
 }
+// The company's own backend: what it knows about a customer number.
+function finder() {
+  const i = h('input', { placeholder: 'Customer number', 'aria-label': 'Customer number', maxLength: 40, onkeydown: e => e.key === 'Enter' && find() });
+  const find = go(async () => { const n = i.value.trim(); if (!n) return; const r = await api(url('/find'), { number: n }); s = r.session; toast(r.added ? `${r.added} line${r.added > 1 ? 's' : ''} filled in from your records. Check them with the customer.` : 'Your records have nothing new for this form.'); talk(); });
+  return h('div', { className: 'bar', style: 'flex-wrap:nowrap' }, i, h('button', { className: 'quiet', style: 'white-space:nowrap', onclick: find }, 'Find in our records'));
+}
 function bureau() {
-  if (s.bureau && editing !== 'bureau') return h('button', { className: 'row', onclick: () => { editing = 'bureau'; talk(); } }, h('span', {}, 'Credit score', h('br'), h('span', { className: 'soft small' }, 'Practice score')), h('span', { className: 'v' }, String(s.bureau.score), ' ', h('span', { className: 'ok', role: 'img', 'aria-label': 'Confirmed' }, '●')));
+  if (s.bureau && editing !== 'bureau') return h('button', { className: 'row', onclick: () => { editing = 'bureau'; talk(); } }, h('span', {}, 'Credit score', h('br'), h('span', { className: 'soft small' }, s.bureau.practice === false ? 'From your credit bureau connection' : ours ? 'Typed from the credit report' : 'Practice score')), h('span', { className: 'v' }, String(s.bureau.score), ' ', h('span', { className: 'ok', role: 'img', 'aria-label': 'Confirmed' }, '●')));
   if (editing !== 'bureau') return h('button', { className: 'row', onclick: () => { editing = 'bureau'; talk(); } }, 'Credit score', h('span', { className: 'soft', role: 'img', 'aria-label': 'Not added yet' }, '○'));
-  const i = h('input', { 'data-edit': '', value: s.bureau?.score ?? 742, inputMode: 'numeric', 'aria-label': 'Practice credit score' });
-  return h('div', { className: 'row', style: 'display:block' }, h('label', { className: 'soft small' }, 'Practice credit score. A real version would ask the credit bureau.'), i, h('div', { className: 'bar' }, h('button', { onclick: go(async () => { s = await api(url('/bureau'), { score: parseInt(i.value) || 0 }); editing = null; talk(); }) }, h('strong', {}, 'Use this score')), h('button', { onclick: () => { editing = null; talk(); } }, 'Cancel')));
+  const i = h('input', { 'data-edit': '', value: s.bureau?.score ?? (ours ? '' : 742), inputMode: 'numeric', 'aria-label': 'Credit score' });
+  return h('div', { className: 'row', style: 'display:block' }, h('label', { className: 'soft small' }, connected.includes('credit_score') ? 'Credit score' : ours ? 'Type the credit score from the credit report.' : 'Practice credit score. Connect your backend to ask the credit bureau.'), i, h('div', { className: 'bar' }, h('button', { onclick: go(async () => { s = await api(url('/bureau'), { score: parseInt(i.value) || 0 }); editing = null; talk(); }) }, h('strong', {}, 'Use this score')), connected.includes('credit_score') && h('button', { className: 'main', onclick: go(async e => { e.target.disabled = true; try { s = await api(url('/bureau/fetch'), {}); } catch (x) { e.target.disabled = false; throw x; } editing = null; talk(); }) }, 'Get it from the bureau'), h('button', { onclick: () => { editing = null; talk(); } }, 'Cancel')));
 }
 async function confirmAll() {
   for (const f of s.fields.filter(f => f.state === 'amber' && f.heard == null)) s = await api(url('/field'), { key: f.key, value: f.value });

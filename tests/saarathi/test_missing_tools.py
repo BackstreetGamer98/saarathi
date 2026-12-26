@@ -193,7 +193,7 @@ def test_what_if_changes_nothing(web):  # noqa: F811
 
 def test_system_page(web):  # noqa: F811
     rows = as_(web, "lakshmi").get("/api/records/system").json()
-    assert {r["what"] for r in rows} >= {"Policy service", "Help with speech", "History"} and all(r["ok"] for r in rows if r["what"] in ("Policy service", "History"))
+    assert {r["what"] for r in rows} >= {"Policy service", "AI model, for speech and policy answers", "History"} and all(r["ok"] for r in rows if r["what"] in ("Policy service", "History"))
 
 
 # ---------------------------------------------------------------- requests set up on screen

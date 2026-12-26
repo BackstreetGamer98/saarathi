@@ -7,3 +7,9 @@ data/*
 .DS_Store
 *.key
 *.db*
+# the company's own data never goes to GitHub
+company/*.csv
+company/circulars/*
+!company/circulars/.gitkeep
+company/inbox/*
+!company/inbox/.gitkeep

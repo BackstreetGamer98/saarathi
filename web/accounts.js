@@ -1,4 +1,4 @@
-import { $, h, api, toast, go, money, meter, speak, header, story, path, locked, about, sec, words, grouped, empty, holder, mine as own } from '/web/saarathi.js';
+import { ours, connected, $, h, api, toast, go, money, meter, speak, header, story, path, locked, about, sec, words, grouped, empty, holder, mine as own } from '/web/saarathi.js';
 const user = await header(['service', 'credit', 'senior', 'cpc', 'collector', 'collhead']), setup = await api('/setup');
 const who = id => setup.users.find(u => u.id === id)?.name ?? id;
 const STATE = { checked: ['Not decided', 'warn'], waiting: ['Waiting for more', 'warn'], first: ['Needs the senior head', 'warn'], approved: ['Signed, now to do', 'warn'], agreed: ['Waiting for the CPC team', 'warn'], done: ['● Done', 'ok'], declined: ['▲ Declined', 'bad'], refused: ['▲ Did not happen', 'soft'], withdrawn: ['Withdrawn', 'soft'] };
@@ -32,7 +32,7 @@ function draw() {
     a.state === 'open' && a.after.length > 0 && after(a),
     ...(collects ? [missed(), steps('service', 'Requests')] : [steps('service', 'Requests'), missed()]),
     past.length > 0 && sec('Earlier requests', String(past.length), false, h('div', { className: 'list' }, past.map(q => h('div', { className: 'row' }, h('span', {}, c.kinds.find(k => k.key === q.kind).label, h('span', { className: 'soft small' }, h('br'), [q.action, q.reason].filter(Boolean).join('. '))), h('span', { className: 'small v ' + STATE[q.state][1] }, STATE[q.state][0]))))),
-    ['service', 'collector'].includes(user.role) && a.state === 'open' && months(a)].filter(Boolean)); words($('#case'));
+    ['service', 'collector'].includes(user.role) && a.state === 'open' && connected.includes('emis') && h('div', { className: 'note' }, h('p', { className: 'soft small', style: 'margin-bottom:10px' }, 'EMIs paid and missed, as your own system has them.'), h('button', { className: 'quiet', onclick: act(async () => { const r = await api(`/accounts/${open}/emis`, {}); toast(r.said); return r; }) }, 'Get the EMIs')), !ours && ['service', 'collector'].includes(user.role) && a.state === 'open' && months(a)].filter(Boolean)); words($('#case'));
 }
 function steps(asker, title, first) {
   const a = c.account;

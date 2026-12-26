@@ -10,6 +10,7 @@ from saarathi._detect import normalize
 
 ASKS = {  # what the question is about; the first match wins
     "act": r"^\s*(?:please |can you |now |saarathi,? )*(?:approve|reject|release|sign|pay|transfer|delete|cancel|send the money|clear)\b(?!.*\?)|\b(?:approve|release|reject|sign) (?:it|this|the (?:loan|money))(?: now| for me| please)*\s*[.!]?$",
+    "grade": r"\brisk\b|\bgrade\b|\bhow safe\b|\bstrengths?\b|\bconcerns?\b|\bweak",
     "most": r"how much (?:more )?(?:can|could|should) (?:we|i) (?:lend|give|approve)|(?:maximum|highest|most|biggest)\b.*(?:loan|lend|amount)|గరిష్ట|எவ்வளவு.*தர முடியும்|कितना.*दे सकते",
     "waiting": r"\bwaiting\b|\bstuck\b|\bdelay|\bpending\b|\bhold(?:ing)?\b|whose (?:turn|job)|who (?:has|is|must|should|needs|acts?|does)\b(?!.*(?:approv|sign|decid)ed)|why.*(?:here|not (?:moving|paid|released|approved|done))|ఎందుకు ఆగ|ఎవరి దగ్గర|ఎవరు|పెండింగ్|ஏன்.*(?:நிற்|நின்|தாமத)|யாரிடம்|யார்|பெண்டிங்|क्यों.*(?:रुक|अटक)|किसके पास|कौन|पेंडिंग",
     "me": r"\b(?:should|must|do|can) i\b|\bmy (?:turn|job|part)\b|నేను ఏ|நான் என்ன|मुझे क्या|मैं क्या",
@@ -108,6 +109,9 @@ def _case(topic: str | None, q: str, v: dict, user: dict, people: dict) -> tuple
     figure = None if topic == "papers" else next((n for n in v["numbers"] if re.search(FIGURES.get(n["key"], "$^"), q, re.I)), None)
     if figure and topic not in ("act", "most"):
         return f"{figure['says']} {figure['rule']} {'That is fine.' if figure['ok'] else 'That is outside the limit.'}", "This loan in numbers"
+    if topic == "grade":
+        g = v["grade"]
+        return (f"Risk grade {g['grade']}. {g['says']} " + " ".join((g["outside"] + g["care"] + g["good"])[:4]) + " The grade only explains. People decide." if g["grade"] else g["says"]), "Credit note"
     if topic == "most":
         return _most(v), "The limits from the circulars"
     if topic == "policy":

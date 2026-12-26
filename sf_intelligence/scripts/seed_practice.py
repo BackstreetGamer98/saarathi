@@ -32,7 +32,8 @@ async def main() -> None:
             await asyncio.sleep(1)
     await ensure_qdrant_collection(qd, coll)
     added = 0
-    for domain, cfg in DOMAINS.items():
+    wanted = os.getenv("SAARATHI_PRACTICE_CIRCULARS", "yes").strip().lower() != "no"  # a company starts with its own circulars only
+    for domain, cfg in DOMAINS.items() if wanted else ():
         for c in PACK.get(domain, []):
             text, tier, dept = f"{c['title']}\n{c['text']}", c.get("tier", "general"), cfg["departments"][0]
             sha = hashlib.sha256(json.dumps([c["id"], text, tier, dept]).encode()).hexdigest()

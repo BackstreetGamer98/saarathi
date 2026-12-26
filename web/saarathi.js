@@ -1,4 +1,7 @@
 export const $ = (s, r = document) => r.querySelector(s);
+// The company's own data is in use (SAARATHI_MODE=company), and what its backend can do.
+export let ours = false, connected = [];
+const MADE_UP = /^(Practi[cs]e|Play a practice|Continue as)\b/;
 export function h(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -7,6 +10,7 @@ export function h(tag, props = {}, ...kids) {
     else if (v !== false && v != null) e.setAttribute(k, v);
   }
   e.append(...kids.flat(2).filter(k => k != null && k !== false));
+  if (ours && tag === 'button' && MADE_UP.test(e.textContent)) e.hidden = true;  // with the company's own data there is nothing made up to click
   return e;
 }
 export async function api(path, body, method) {
@@ -17,6 +21,7 @@ export async function api(path, body, method) {
   } catch { throw new Error('Saarathi is not answering. Check that it is still running, then try again.'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(typeof j.detail === 'string' ? j.detail : 'That could not be saved. Check what you entered.'), { status: r.status });
+  if (body !== undefined && !/^\/(login|plugin|questions|ai|ready|brain\/ask)/.test(path)) dispatchEvent(new Event('recorded'));
   return j;
 }
 let timer;
@@ -90,7 +95,7 @@ export function talkButton(label, use) {
   });
   return h('span', { className: 'bar', style: 'gap:8px' }, b, lang);
 }
-const KIND = { '/field': 'case', '/desk': 'case', '/checks': 'case', '/accounts': 'account', '/projects': 'project', '/dealers': 'dealer', '/requests': 'request' };
+const KIND = { '/field': 'case', '/desk': 'case', '/checks': 'case', '/look': 'case', '/accounts': 'account', '/projects': 'project', '/dealers': 'dealer', '/requests': 'request' };
 const TRY = { case: ['Why is it waiting?', 'What happens next?', 'Is it inside policy?', 'How much can we lend?'], account: ['Is anything overdue?', 'How much is left to pay?', 'What happens next?'], project: ['Why is it waiting?', 'What happens next?'], dealer: ['Why is it waiting?', 'What happens next?'], request: ['Why is it waiting?', 'What happens next?'] };
 function asker(id) {
   const kind = KIND[location.pathname]; if (!kind) return null;
@@ -115,7 +120,9 @@ const DESK = ['credit', 'senior', 'cpc'], ALL = null;
 const I = (...d) => d.map(x => `<path d="${x}"/>`).join('');
 // Inside the sidebar of another application the same pages are shown, folded to fit. plugin.js names the frame, and only listed applications can show it.
 export const BESIDE = window !== parent && window.name.startsWith('saarathi|');
-export const tellPage = m => BESIDE && parent.postMessage({ saarathi: true, ...m }, window.name.split('|')[1]);
+const [, HOST, PASS] = window.name.split('|');  // the page beside, and the key it shares with this sidebar
+export const tellPage = m => BESIDE && parent.postMessage({ saarathi: true, pass: PASS, ...m }, HOST);
+export const fromPage = e => BESIDE && e.origin === HOST && !!e.data?.saarathi && e.data.pass === PASS;  // never by e.source: Safari gets that wrong after a click
 if (BESIDE) {
   document.documentElement.classList.add('beside');
   let was = '', t; const now = () => { const to = location.pathname + location.search + location.hash; if (to !== was) tellPage({ do: 'at', to: was = to }); document.body.classList.toggle('opened', !!$('.wrap.two #case h1')); };
@@ -134,6 +141,8 @@ const PAGES = [  // address, name, who may open it, icon, one plain sentence
   ['/expert', 'Policy desk', ['expert'], I('M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z', 'M9 9h6M9 13h6'), 'Answer open questions and add circulars. A new limit reaches loan checks in seconds.'],
   ['/ask', 'Ask about policy', ALL, I('M4 5h16v11H9l-5 4z', 'M8 10h8'), 'Ask in your own words. Answers come only from the circulars.'],
   ['/map', 'Policy map', ALL, I('M12 7a2 2 0 100-4 2 2 0 000 4z', 'M6 21a2 2 0 100-4 2 2 0 000 4z', 'M18 21a2 2 0 100-4 2 2 0 000 4z', 'M12 7v4M6 17v-2l6-4 6 4v2'), 'How loans, rules, papers and approvers fit together.'],
+  ['/ready', 'Set up', ALL, I('M4 6l2 2 3-3', 'M4 13l2 2 3-3', 'M12 7h8M12 14h8M12 20h8M5 20h1'), 'What is ready, and what is left to connect.'],
+  ['/ai', 'AI model', ALL, I('M7 7h10v10H7z', 'M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4'), 'Which AI model helps Saarathi, if any, and where the words go.'],
   ['/records', 'Records', ['expert', 'collhead', ...DESK], I('M12 21a9 9 0 100-18 9 9 0 000 18z', 'M12 7v5l3 2'), 'Everything anyone did, in order. Nothing here can be changed quietly.'],
 ];
 export const HOME = { officer: '/field', expert: '/expert', legal: '/checks', technical: '/checks', service: '/accounts', projects: '/projects', collector: '/accounts', collhead: '/accounts' };
@@ -142,16 +151,25 @@ export let crew = [], me = null, speech = false, LANG = {}, TAG = {};
 export const holder = role => crew.find(u => u.role === role) || { name: 'Someone', title: '' };
 const low = s => s.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
 export const job = role => low(holder(role).title);
+// In the sidebar: the customer this person chose. Each person has their own, so switching never shows somebody else's.
+export const chosenOne = id => { const k = `who.${me?.id}`; if (id === undefined) return sessionStorage[k] || ''; if (id) sessionStorage[k] = id; else delete sessionStorage[k]; };
 export const visit = to => { const next = new URL(to, location.href), here = next.pathname === location.pathname; location.href = next; if (here) location.reload(); };
 export async function become(u, to) { await api('/login', { user: u.id }); visit(to || (BESIDE ? '/panel' : '/today')); }
 export async function load() {  // who is signed in, and the words and people every page needs
   const user = await api('/me').catch(() => null); if (!user) return null;
-  const s = await api('/setup'); crew = s.users; WORDS = s.words; speech = s.speech; LANG = s.languages; TAG = s.speech_tags;
+  const s = await api('/setup'); ours = s.own; connected = s.connected; crew = s.users; WORDS = s.words; speech = s.speech; LANG = s.languages; TAG = s.speech_tags;
   return me = user;
+}
+// On a work page in the sidebar: the way back to the guide. After something is recorded it says so, because it still has to be entered in the page beside.
+function strip(user, chosen) {
+  if (!KIND[location.pathname] && location.pathname !== '/expert') return null;
+  const say = h('span', { role: 'status' }, 'Record it here. Then I help you enter it in the page beside.'), bar = h('div', { className: 'strip' }, say, h('a', { href: '/panel', onclick: chosen }, 'Back to the guide'));
+  addEventListener('recorded', async () => { chosen(); const [id, key] = (sessionStorage[`job.${user.id}`] || '').split(' '); if (!id || id !== chosenOne()) return; const j = (await api('/plugin/work/' + encodeURIComponent(id)).catch(() => null))?.jobs.find(j => j.key === key); if (j && !j.do && j.ready) { say.textContent = 'Recorded. Now enter it in the page beside.'; bar.classList.add('ready'); } });
+  return bar;
 }
 export async function header(allowed) {
   const user = await load();
-  if (!user || (allowed && !allowed.includes(user.role))) { location.href = '/'; return new Promise(() => {}); }
+  if (!user || (allowed && !allowed.includes(user.role))) { location.href = user && BESIDE ? '/panel' : '/'; return new Promise(() => {}); }  // in the sidebar, the page kept open may belong to the person before
   const here = PAGES.find(p => p[0] === location.pathname), icon = d => { const s = h('span', { style: 'display:contents' }); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`; return s; };
   const mine = PAGES.filter(p => !p[2] || p[2].includes(user.role)).sort((a, b) => 2 * ((b[0] === '/today') - (a[0] === '/today')) + (b[0] === (HOME[user.role] || '/desk')) - (a[0] === (HOME[user.role] || '/desk')));
   const first = BESIDE ? mine.slice(0, 2) : mine.length > (innerWidth < 1300 ? 4 : 6) ? mine.slice(0, 4) : mine, rest = mine.slice(first.length), tucked = rest.find(p => p[0] === location.pathname);  // the pages used most stay in sight, the others are under More
@@ -159,9 +177,9 @@ export async function header(allowed) {
   const more = rest.length > 0 && h('details', { className: 'more' }, h('summary', { className: 'go' + (tucked ? ' on' : '') }, tucked && !BESIDE ? tucked[1] : 'More'), h('div', { className: 'menu' }, rest.map(p => link(p, true))));
   if (more) { addEventListener('click', e => more.contains(e.target) || (more.open = false)); more.addEventListener('keydown', e => { if (e.key === 'Escape') { more.open = false; more.firstChild.focus(); } }); }
   if (BESIDE) {
-    const here_ = location.pathname === '/panel', chosen = () => { const id = location.hash.slice(1).split('/')[0]; if (/^(CASE|S)-/.test(id)) sessionStorage.who = id; };
-    document.body.prepend(h('header', { className: 'head' }, h('div', {}, h('nav', { className: 'tabs', 'aria-label': 'Pages' }, h('a', { className: 'go' + (here_ ? ' on' : ''), href: '/panel', 'aria-current': here_ && 'page', onclick: chosen }, 'This page'), first.map(p => link(p)), more),
-      h('a', { href: '/', className: 'me', title: `${user.name}, ${user.title}. Choose another person` }, face(user.name), h('span', { className: 'small' }, 'Switch')))), h('button', { className: 'to-list', onclick: () => { history.replaceState(null, '', location.pathname); location.reload(); } }, '‹ Back to the list'), here && here[4] ? h('header', { className: 'topbar', id: 'topbar' }, h('h1', {}, here[1]), h('p', {}, here[4])) : '');
+    const here_ = location.pathname === '/panel', chosen = () => { const id = location.hash.slice(1).split('/')[0]; if (/^(CASE|S|P|D|Q)-/.test(id)) chosenOne(id); else if (location.pathname === '/expert') chosenOne('questions'); };
+    document.body.prepend(h('header', { className: 'head' }, h('div', {}, h('nav', { className: 'tabs', 'aria-label': 'Pages' }, h('a', { className: 'go' + (here_ ? ' on' : ''), href: '/panel', 'aria-current': here_ && 'page', onclick: chosen }, 'Guide'), first.map(p => link(p)), more),
+      h('a', { href: '/', className: 'me', title: `${user.name}, ${user.title}. Choose another person` }, face(user.name), h('span', { className: 'small' }, 'Switch')))), !here_ && strip(user, chosen) || '', h('button', { className: 'to-list', onclick: () => { history.replaceState(null, '', location.pathname); location.reload(); } }, '‹ Back to the list'), here && here[4] ? h('header', { className: 'topbar', id: 'topbar' }, h('h1', {}, here[1]), h('p', {}, here[4])) : '');
     return user;
   }
   const light = h('i'), online = h('span', {}, 'Connecting');
@@ -179,7 +197,7 @@ export async function header(allowed) {
 const CAN = (role, page) => { const p = PAGES.find(p => p[0] === page); return !p || !p[2] || p[2].includes(role); };
 function goto(t, id) {  // where this person does this step
   const page = location.pathname;
-  if (['/field', '/desk', '/checks', '/letter'].includes(page)) return t.role === 'officer' ? t.check ? `/checks#${id}/${t.check}` : `/field#${id}` : ['legal', 'technical'].includes(t.role) ? `/checks#${id}${t.check ? '/' + t.check : ''}` : `/desk#${id}`;
+  if (['/field', '/desk', '/checks', '/letter', '/look', '/panel'].includes(page)) return t.role === 'officer' ? t.check ? `/checks#${id}/${t.check}` : `/field#${id}` : ['legal', 'technical'].includes(t.role) ? `/checks#${id}${t.check ? '/' + t.check : ''}` : `/desk#${id}`;
   return CAN(t.role, page) ? `${page}#${id}${t.check && !['/requests'].includes(page) ? '/' + t.check : ''}` : null;
 }
 const TICK = '✓';
@@ -207,6 +225,7 @@ export function locked(k, asker, why) {
     !mine && !why && h('button', { style: 'padding-left:0', onclick: go(() => become(u, location.pathname + location.hash)) }, `Continue as ${u.name}`)), h('div', {}, h('h2', {}, 'How it goes'), path(k.path)));
 }
 export const mine = (s, key) => s.turn.some(t => t.role === me.role && t.check === key) ? '1' : null;  // marks a row as this person's own step, for the guide
+export const gradeMark = g => h('span', { className: 'grade g' + (g || 'none'), role: 'img', 'aria-label': g ? `Risk grade ${g}` : 'No risk grade' }, g || '–');
 export const about = k => k.about ? h('p', { className: 'soft', style: 'margin:-12px 0 20px' }, k.about) : null;
 // The list on the left: your turn first, then with others, then finished.
 export function grouped(box, rows, empty) {

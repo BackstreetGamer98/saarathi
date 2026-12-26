@@ -5,6 +5,8 @@ import asyncio
 import hashlib
 import hmac
 import os
+import re
+import signal
 import time
 from contextlib import asynccontextmanager
 from urllib.parse import quote
@@ -19,14 +21,14 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import engine.policy_bridge as bridge
 from config.db import get_db
 from config.settings import ROOT, settings
-from saarathi import asking, custom, dealer_desk, dealers as dl, evidence, intelligence as brain, overview, papers, project_desk, projects as pj, property as pr, property_desk, service as sv, service_desk, speech, store
+from saarathi import ai_choice, answers, asking, brains, company, custom, dealer_desk, dealers as dl, evidence, inbox, intelligence as brain, overview, papers, project_desk, projects as pj, property as pr, property_desk, service as sv, service_desk, speech, store
 from saarathi.brains import get_brain
 from saarathi.languages import CONSENT, LANGS, SPEECH_TAG, sample
-from saarathi import explain, mixed, practice, today as today_
+from saarathi import credit_note, entry, explain, mixed, practice, today as today_
 from saarathi.loans import LOANS, manifests
 from saarathi.service import Problem
 from policy_brain import local
-from workflow import ledger
+from workflow import downstream, ledger
 from workflow import state_machine as sm
 
 WEB = ROOT / "web"
@@ -55,6 +57,10 @@ def prepare() -> None:
     from rl_core.trajectories import make_trajectories
     from seed.seed_data import seed_episodic, seed_oracle
     settings.llm_provider = settings.jev_mode = "offline_sim"
+    downstream.RATES[:] = company.rates()
+    if company.own() and (mine := company.people()):
+        USERS.clear()
+        USERS.update(mine)
     state["brain"] = get_brain()  # stops here if the chosen brain is not set up
     mode = state["policy"] = brain.mode()
     if mode == "built_in":
@@ -86,7 +92,7 @@ def prepare() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await asyncio.to_thread(prepare)
-    fill = asyncio.create_task(_first_customers()) if os.environ.get("SAARATHI_PRACTICE_CASES") == "1" else None
+    fill = asyncio.create_task(company.load(USERS)) if company.own() else asyncio.create_task(_first_customers()) if os.environ.get("SAARATHI_PRACTICE_CASES") == "1" else None
     yield
     if fill:
         fill.cancel()
@@ -100,11 +106,23 @@ async def _first_customers() -> None:
         await practice.fill(web)
 
 
-app = FastAPI(title="Saarathi", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+DOCS = os.environ.get("SAARATHI_API_DOCS", "").strip().lower() in ("1", "yes", "true")  # every address of Saarathi at /docs, for people who build on it
+app = FastAPI(title="Saarathi", lifespan=lifespan, docs_url="/docs" if DOCS else None, redoc_url=None, openapi_url="/openapi.json" if DOCS else None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=os.environ.get("SAARATHI_HOSTS", "localhost,127.0.0.1,testserver").split(","))
 
 
 PLUGIN_SITES = os.environ.get("SAARATHI_PLUGIN_SITES", "").replace(",", " ").split()  # other systems that may show Saarathi's side panel
+
+
+PRACTICE = re.compile(r"^/api/.*(/practice(-[a-z]+)?(/|$)|/months$|/days$)")
+
+
+@app.middleware("http")
+async def _nothing_made_up(request: Request, call_next):
+    """With the company's own data, no made-up details can be put in."""
+    if company.own() and PRACTICE.search(request.url.path):
+        return JSONResponse({"detail": "This is only for practice. Saarathi is using your company's own data."}, 403)
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -163,8 +181,8 @@ async def _file(f: UploadFile) -> bytes:
 
 @app.get("/api/setup")
 async def setup():
-    return {"users": list(USERS.values()), "levels": LEVELS, "words": explain.WORDS, "languages": LANGS, "speech_tags": SPEECH_TAG, "consent": CONSENT, "loans": [{"key": x.key, "label": x.label, "group": x.group} for x in LOANS.values()], "brain": state["brain"].name,
-            "speech": speech.available(), "policy": state["policy"]}
+    return {"users": list(USERS.values()), "levels": LEVELS, "words": explain.WORDS, "languages": LANGS, "speech_tags": SPEECH_TAG, "consent": CONSENT, "loans": [{"key": x.key, "label": x.label, "group": x.group} for x in LOANS.values()], "brain": state["brain"].name, "ai": state["brain"].label,
+            "speech": speech.available(), "policy": state["policy"], "own": company.own(), "connected": company.ready()}
 
 
 @app.get("/api/waiting")
@@ -205,8 +223,10 @@ async def session_get(sid: str, user: dict = role("officer")):
 
 
 @app.post("/api/sessions/{sid}/consent")
-async def session_consent(sid: str, agreed: bool = Form(), method: str = Form(pattern="^(voice|practice)$"), clip: UploadFile | None = File(None), user: dict = role("officer")):
+async def session_consent(sid: str, agreed: bool = Form(), method: str = Form(pattern="^(voice|practice|signed)$"), clip: UploadFile | None = File(None), user: dict = role("officer")):
     s = sv.mine(user, sid)
+    if company.own() and method == "practice":
+        raise Problem("Record the customer's answer, or have them sign the consent form.")
     return await sv.view(sv.consent(user, s, agreed, method, await _file(clip) if clip and agreed else b""))
 
 
@@ -273,6 +293,150 @@ async def session_bureau(sid: str, b: Score, user: dict = role("officer")):
     return await sv.view(sv.practice_bureau(user, sv.mine(user, sid), b.score))
 
 
+class Number(BaseModel):
+    number: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9_.-]+$")
+
+
+async def _backend(name: str, given):
+    try:
+        return await asyncio.to_thread(company.ask, name, given)
+    except company.BackendError as e:
+        raise Problem(f"{e}.", 502) from None
+
+
+@app.post("/api/sessions/{sid}/find")
+async def session_find(sid: str, b: Number, user: dict = role("officer")):
+    if sv.mine(user, sid)["status"] == "new":
+        raise Problem("Ask the customer for consent first.")
+    known = await _backend("find_customer", b.number)
+    s = sv.mine(user, sid)
+    added = sv.found_customer(user, s, b.number, known)
+    return {"added": added, "session": await sv.view(s)}
+
+
+@app.post("/api/sessions/{sid}/bureau/fetch")
+async def session_score(sid: str, user: dict = role("officer")):
+    s = sv.mine(user, sid)
+    v = sv.values(s)
+    if s["status"] == "new" or not v.get("applicant_name"):
+        raise Problem("Fill in the customer's name first.")
+    score = await _backend("credit_score", {"customer_number": s.get("customer_number", ""), "applicant_name": v["applicant_name"], "loan": s["loan"], "loan_amount": v.get("loan_amount")})
+    return await sv.view(sv.bureau_score(user, sv.mine(user, sid), score))
+
+
+@app.get("/api/brought")
+async def brought(user: dict = role("officer")):
+    """Customers from customers.csv whose officer has not started with them yet."""
+    out = []
+    for r in get_db().execute("SELECT id FROM saarathi_sessions WHERE officer=? AND case_id IS NULL ORDER BY created_at DESC LIMIT 500", (user["id"],)):
+        s = store.load(r["id"])
+        if s["status"] == "new" and s.get("brought"):
+            out.append({"id": s["id"], "name": s["brought"]["applicant_name"], "loan": sv.loan_of(s).label, "number": s.get("customer_number", "")})
+    return out
+
+
+@app.post("/api/accounts/{cid}/emis")
+async def account_emis(cid: str, user: dict = role("service", "collector")):
+    _, s = sv._case(cid)
+    said = await service_desk.from_backend(user, cid, await _backend("emis", {"case_id": cid, "customer_number": s.get("customer_number", "")}))
+    await service_desk.limits(cid)
+    return service_desk.view(cid) | {"said": said}
+
+
+@app.get("/api/ready")
+async def ready_now(user: dict = Depends(me)):
+    return await company.status(state["brain"].label, speech.available())
+
+
+@app.post("/api/ready/load")
+async def ready_load(user: dict = role("expert", "senior")):
+    return await company.load(USERS)
+
+
+# ---------------------------------------------------------------- any file into the company folder: look, agree, save
+KEEPERS = ("expert", "senior")
+
+
+def _own_data() -> None:
+    if not company.own():
+        raise Problem("Saarathi is using the made-up customers now. Switch to your own data first.")
+
+
+@app.post("/api/inbox/look")
+async def inbox_look(file: UploadFile | None = File(None), waiting: str = Form("", max_length=200), kind: str = Form("", max_length=20), user: dict = role(*KEEPERS)):
+    """What a file is and what was read from it. Nothing is saved."""
+    _own_data()
+    if file:
+        name, data = file.filename or "file", await _file(file)
+    else:
+        name = waiting
+        if name not in _waiting():
+            raise Problem("That file is not in company/inbox any more.", 404)
+        path = company.FOLDER / "inbox" / name
+        if path.stat().st_size > MAX_UPLOAD:
+            raise Problem("That file is too big. The limit is 15 MB.", 413)
+        data = path.read_bytes()
+    try:
+        return {"name": name} | await asyncio.to_thread(inbox.look, name, data, dict(USERS), kind)
+    except inbox.Unreadable as e:
+        raise Problem(str(e), 422) from None
+
+
+def _waiting() -> list[str]:
+    folder = company.FOLDER / "inbox"
+    return sorted(p.name for p in folder.iterdir() if p.is_file() and not p.is_symlink() and p.name.lower().endswith(inbox.KINDS))[:50] if folder.is_dir() else []
+
+
+@app.get("/api/inbox")
+async def inbox_waiting(user: dict = role(*KEEPERS)):
+    return _waiting() if company.own() else []
+
+
+class Agreed(BaseModel):
+    kind: str = Field(pattern="^(customers|people|rates|circular)$")
+    rows: list[dict] = Field([], max_length=inbox.MOST)
+    circular: dict = {}
+    waiting: str = Field("", max_length=200)
+
+
+@app.post("/api/inbox/save")
+async def inbox_save(b: Agreed, user: dict = role(*KEEPERS)):
+    """Saves what a person looked at and agreed to."""
+    _own_data()
+    async with _saving:
+        if b.kind == "circular":
+            out = await inbox.save_circular(b.circular, USERS)
+        elif b.kind == "customers":
+            out = inbox.save_customers(b.rows, USERS)
+        else:
+            out = {"say": inbox.save_people(b.rows, USERS) if b.kind == "people" else inbox.save_rates(b.rows)}
+    if "say" in out:
+        ledger.append(None, "FILE_SAVED", {"kind": b.kind, "rows": len(b.rows), "circular": str(b.circular.get("number") or "")[:64]}, actor=user["id"])
+        if b.waiting in _waiting():
+            done = company.FOLDER / "inbox" / "done"
+            done.mkdir(exist_ok=True)
+            (company.FOLDER / "inbox" / b.waiting).replace(done / b.waiting)
+    return out
+
+
+_saving = asyncio.Lock()
+
+
+class Mode(BaseModel):
+    mode: str = Field(pattern="^(company|practice)$")
+
+
+@app.post("/api/ready/mode")
+async def ready_mode(b: Mode, user: dict = role("senior")):
+    """Asks run.py to start Saarathi again with the company's own data, or with the made-up customers. Nothing is lost either way."""
+    if os.environ.get("SAARATHI_RUN") != "1":
+        raise Problem(f"Type this in the terminal instead: python run.py {b.mode}, then python run.py")
+    (ROOT / "data" / "restart").write_text(b.mode, encoding="utf-8")
+    ledger.append(None, "DATA_CHOSEN", {"mode": b.mode}, actor=user["id"])
+    asyncio.get_running_loop().call_later(0.7, os.kill, os.getpid(), signal.SIGTERM)
+    return {"ok": True}
+
+
 @app.post("/api/sessions/{sid}/send")
 async def session_send(sid: str, user: dict = role("officer")):
     return {"case_id": await sv.send(user, sv.mine(user, sid))}
@@ -299,7 +463,10 @@ class Decision(BaseModel):
 
 @app.post("/api/cases/{cid}/decide")
 async def case_decide(cid: str, b: Decision, user: dict = role("credit", "senior")):
+    seen = credit_note.make(await sv.case_view(cid))  # what the person who signs had in front of them
     await sv.decide(user, cid, b.action, b.version, b.reason, b.amount, b.months, b.tags)
+    if sv._case(cid)[0]["committed"]:
+        credit_note.keep(cid, seen)
     await sv.work_out_fee(cid)
     return await sv.case_view(cid)
 
@@ -344,7 +511,7 @@ async def case_tick(cid: str, b: Tick, user: dict = role("cpc")):
 
 @app.post("/api/cases/{cid}/release")
 async def case_release(cid: str, part: int | None = None, user: dict = role("cpc")):
-    sv.release(user, cid, part)
+    await sv.pay(user, cid, part)
     return await sv.case_view(cid)
 
 
@@ -469,20 +636,17 @@ async def today_board(user: dict = Depends(me)):
 
 @app.get("/api/today")
 async def today(user: dict = Depends(me)):
-    out = await today_.today(user)
-    if user["role"] == "expert":
-        try:
-            n = len((await brain.call(user, "GET", "/sme/queue")).json()["tickets"])
-        except (brain.Refused, KeyError, ValueError):
-            n = 0
-        if n:
-            out["items"].insert(0, {"id": "questions", "name": f"{n} policy question{'s' if n > 1 else ''}", "about": "No circular answered them", "do": "Answer, or add a circular", "to": "/expert#questions", "hours": 0, "late": False, "rank": 0})
-    return out
+    return await today_.today(user)
 
 
 @app.get("/api/cases/{cid}/practice-note")
 async def case_practice_note(cid: str, user: dict = role("officer", "credit")):
     return {"note": evidence.practice_note(cid)}
+
+
+@app.get("/api/cases/{cid}/credit-note")
+async def case_credit_note(cid: str, user: dict = role("credit", "senior", "cpc")):
+    return await credit_note.note(cid)
 
 
 @app.get("/api/cases/{cid}/letter")
@@ -512,7 +676,7 @@ async def records_learning(user: dict = role(*heads)):
 
 @app.get("/api/records/system")
 async def records_system(user: dict = role(*heads)):
-    return await overview.system(state["policy"], state["brain"].name, speech.available())
+    return await overview.system(state["policy"], state["brain"], speech.available())
 
 
 @app.get("/api/records/limits")
@@ -947,7 +1111,42 @@ class Question(BaseModel):
 
 @app.post("/api/brain/ask")
 async def brain_ask(b: Question, user: dict = Depends(me)):
-    return await brain.ask(user, b.question)
+    return await answers.clearer(user, b.question, await brain.ask(user, b.question), state["brain"])
+
+
+# ---------------------------------------------------------------- the AI model
+class AiChoice(BaseModel):
+    use: str = Field(max_length=20)
+    model: str = Field("", max_length=120)
+    url: str = Field("", max_length=300)
+    key: str = Field("", max_length=400)
+
+
+@app.get("/api/ai")
+async def ai_now(user: dict = Depends(me)):
+    return await asyncio.to_thread(ai_choice.view, state["brain"])
+
+
+@app.post("/api/ai")
+async def ai_use(b: AiChoice, user: dict = role(ai_choice.WHO)):
+    state["brain"], tried = await ai_choice.use(user, b.model_dump(), state["brain"])
+    return ai_choice.view(state["brain"]) | tried
+
+
+@app.get("/api/ai/here")
+async def ai_here(user: dict = Depends(me)):
+    return await brains.on_this_computer()
+
+
+@app.post("/api/ai/models")
+async def ai_models(b: AiChoice, user: dict = role(ai_choice.WHO)):
+    return await ai_choice.models(b.model_dump())
+
+
+@app.post("/api/ai/forget")
+async def ai_forget(b: AiChoice, user: dict = role(ai_choice.WHO)):
+    ai_choice.forget(user, b.use, state["brain"])
+    return ai_choice.view(state["brain"])
 
 
 class Doubt(BaseModel):
@@ -1050,7 +1249,13 @@ class Teach(BaseModel):
 
 @app.get("/api/plugin/people")
 async def plugin_people(user: dict = Depends(me)):
-    return sv.plugin_people(user)
+    return await entry.people(user)
+
+
+@app.get("/api/plugin/work/{rid}")
+async def plugin_work(rid: str, user: dict = Depends(me)):
+    """What this person has to enter in the other system for one record."""
+    return await entry.work(user, rid)
 
 
 @app.get("/api/plugin/cases/{cid}")
@@ -1087,7 +1292,7 @@ async def plugin_teach(b: Teach, user: dict = Depends(me)):
     return {"ok": True}
 
 
-for path, page in {"/": "index", "/today": "today", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/projects": "projects", "/dealers": "dealers", "/overview": "overview", "/records": "records", "/requests": "requests", "/letter": "letter", "/panel": "panel", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
+for path, page in {"/": "index", "/today": "today", "/field": "field", "/desk": "desk", "/map": "map", "/ask": "ask", "/expert": "expert", "/checks": "checks", "/accounts": "accounts", "/projects": "projects", "/dealers": "dealers", "/overview": "overview", "/records": "records", "/requests": "requests", "/letter": "letter", "/note": "note", "/look": "look", "/ai": "ai", "/ready": "ready", "/panel": "panel", "/demo/new": "demo_new", "/demo/old": "demo_old"}.items():
     app.add_api_route(path, (lambda p: (lambda: FileResponse(WEB / f"{p}.html", headers={"Cache-Control": "no-cache"})))(page), include_in_schema=False)
 class Fresh(StaticFiles):
     """The browser asks each time whether a script, style or picture is newer, so a change is seen at once."""

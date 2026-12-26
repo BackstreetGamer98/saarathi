@@ -42,7 +42,7 @@ class Settings:
     ollama_model: str = field(default_factory=lambda: os.environ.get("OLLAMA_MODEL", "gemma3:1b"))
     app_port: int = field(default_factory=lambda: int(os.environ.get("APP_PORT", "8500")))
     app_host: str = field(default_factory=lambda: os.environ.get("APP_HOST", "127.0.0.1"))
-    db_path: str = field(default_factory=lambda: _p("SF_DB_PATH", "data/sf_decision.db"))
+    db_path: str = field(default_factory=lambda: _p("SF_COMPANY_DB_PATH", "data/company.db") if os.environ.get("SAARATHI_MODE", "").strip().lower() == "company" else _p("SF_DB_PATH", "data/sf_decision.db"))  # the company's own records never mix with the practice ones
     oracle_db_path: str = field(default_factory=lambda: _p("SF_ORACLE_DB_PATH", "data/oracle_sim.db"))
     redis_url: str = field(default_factory=lambda: os.environ.get("REDIS_URL", ""))
     policy_cache_ttl: int = field(default_factory=lambda: int(os.environ.get("POLICY_CACHE_TTL_SECONDS", "300")))

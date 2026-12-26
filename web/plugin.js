@@ -14,8 +14,9 @@ header{display:flex;align-items:center;gap:8px;background:#0f294a;color:#fff;pad
   <div class="ring" hidden></div><div class="dot" hidden><svg viewBox="0 0 24 24" width="28" height="28"><path d="M4 2l16 10.5-7.2 1.4L9.2 21z" fill="#d97706" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
   <button class="tab"><svg width="24" height="24" aria-hidden="true" viewBox="0 0 64 64"><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><path fill="#fff" d="M0 0h64v64H0z"/><path d="M10 25.500h44" fill="none" stroke="#000" stroke-width="2.6"/><circle cx="19" cy="52" r="12.4" fill="#000"/><circle cx="45" cy="52" r="12.4" fill="#000"/></mask><g fill="#fff"><path mask="url(#m)" d="M32 2c1.2 9 4 12.500 8.500 17.500C44.500 24 47.500 28 50 34H14c2.500-6 5.500-10 9.500-14.500C28 14.500 30.800 11 32 2zM9 37h46l-6 11H15z"/><path d="M9 52a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM15.4 52a3.6 3.6 0 1 1 7.2 0a3.6 3.6 0 1 1 -7.2 0zM35 52a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM41.4 52a3.6 3.6 0 1 1 7.2 0a3.6 3.6 0 1 1 -7.2 0z"/></g></svg>Saarathi</button><aside hidden aria-label="Saarathi"><div class="grip" role="separator" aria-orientation="vertical" aria-label="Width of the sidebar" tabindex="0"></div><header><svg width="24" height="24" aria-hidden="true" viewBox="0 0 64 64"><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><path fill="#fff" d="M0 0h64v64H0z"/><path d="M10 25.500h44" fill="none" stroke="#000" stroke-width="2.6"/><circle cx="19" cy="52" r="12.4" fill="#000"/><circle cx="45" cy="52" r="12.4" fill="#000"/></mask><g fill="#fff"><path mask="url(#m)" d="M32 2c1.2 9 4 12.500 8.500 17.500C44.500 24 47.500 28 50 34H14c2.500-6 5.500-10 9.500-14.500C28 14.500 30.800 11 32 2zM9 37h46l-6 11H15z"/><path d="M9 52a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM15.4 52a3.6 3.6 0 1 1 7.2 0a3.6 3.6 0 1 1 -7.2 0zM35 52a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM41.4 52a3.6 3.6 0 1 1 7.2 0a3.6 3.6 0 1 1 -7.2 0z"/></g></svg><span>Saarathi</span><button class="x">Close</button></header><p hidden></p></aside>`;
   const $ = s => root.querySelector(s), aside = $('aside'), frame = document.createElement('iframe');
-  frame.title = 'Saarathi'; frame.allow = 'microphone'; frame.name = 'saarathi|' + location.origin;
-  const tell = m => frame.contentWindow?.postMessage({ saarathi: true, ...m }, base);
+  frame.title = 'Saarathi'; frame.allow = 'microphone'; const pass = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');  // only this page and its sidebar know it
+  frame.name = `saarathi|${location.origin}|${pass}`;
+  const tell = m => frame.contentWindow?.postMessage({ saarathi: true, pass, ...m }, base);
 
   // ---- the screen beside the sidebar, including old pages made of frames
   const docs = (d = document) => [d, ...[...d.querySelectorAll('frame,iframe')].flatMap(f => { try { return f.contentDocument?.body ? docs(f.contentDocument) : []; } catch { return []; } })];
@@ -51,7 +52,7 @@ header{display:flex;align-items:center;gap:8px;background:#0f294a;color:#fff;pad
   const look = force => { if (aside.hidden) return; const s = screen(), j = JSON.stringify(s); if (force || j !== last) { last = j; tell({ screen: s }); } place(); };
   const later = () => { clearTimeout(timer); timer = setTimeout(look, 200); };
   const watch = new MutationObserver(later), watched = new WeakSet();
-  const follow = () => { for (const d of docs()) if (!watched.has(d)) { watched.add(d); watch.observe(d.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'style', 'disabled', 'aria-invalid', 'open', 'value'] }); for (const t of ['input', 'change', 'load']) d.addEventListener(t, later, true); d.addEventListener('click', taught, true); d.addEventListener('scroll', place, true); } };
+  const follow = () => { for (const d of docs()) if (!watched.has(d)) { watched.add(d); watch.observe(d.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'style', 'disabled', 'aria-invalid', 'open', 'value'] }); for (const t of ['input', 'change', 'load']) d.addEventListener(t, later, true); d.addEventListener('click', taught, true); d.addEventListener('focusin', e => { const b = aside.hidden ? null : boxes().find(b => b.e === e.target || b.all?.includes(e.target)); if (b) tell({ picked: idOf(b.e) }); }, true); d.addEventListener('scroll', place, true); } };
 
   // ---- pointing and typing
   let at = null, teach = null;
@@ -72,16 +73,18 @@ header{display:flex;align-items:center;gap:8px;background:#0f294a;color:#fff;pad
   function taught(e) { const i = teach && e.composedPath()[0], b = i && boxes().find(b => b.e === i); if (!b) return; tell({ taught: { key: teach, id: idOf(i), path: path(i) } }); teach = null; }
   const ACTS = {
     hello: () => { clearTimeout(slow); $('p').hidden = true; look(true); },
-    point: m => { const moved = at !== m.id; at = m.id; const e = at && thing(at); if (e && moved) e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); place(); },
-    put: m => { const done = [], not = []; for (const x of m.items) (put(x.id, x.value) ? done : not).push(x.id); tell({ put: { done, not } }); later(); },
+    point: m => { const moved = at !== m.id; at = m.id; const e = at && thing(at); const r = e?.getBoundingClientRect(); if (e && moved && (r.top < 60 || r.bottom > e.ownerDocument.defaultView.innerHeight - 20)) e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); place(); },
+    put: m => { const done = [], not = []; for (const x of m.items) (put(x.id, x.value) ? done : not).push(x.id); if (done.length) ACTS.point({ id: done.at(-1) });
+      setTimeout(() => { for (const id of [...done]) { const b = boxes().find(b => idOf(b.e) === id); if (b && !(b.all ? b.all.some(r => r.checked) : b.e.value)) { done.splice(done.indexOf(id), 1); not.push(id); } } tell({ put: { done, not } }); look(true); }, 250); },  // some pages take a value back at once, so look again
     teach: m => teach = m.key,
     at: m => { clearTimeout(slow); $('p').hidden = true; if (/^\/(?!\/)/.test(m.to)) keep('At', m.to); if (!m.to.startsWith('/panel')) { at = null; place(); } },
   };
-  addEventListener('message', e => { if (e.origin === base && e.source === frame.contentWindow && e.data?.saarathi) ACTS[e.data.do]?.(e.data); });
+  // Not compared by e.source: Safari says it is another window after a click in the sidebar, and the message would be lost.
+  addEventListener('message', e => { if (e.origin === base && e.data?.saarathi && e.data.pass === pass) ACTS[e.data.do]?.(e.data); });
 
   // ---- the sidebar: as wide as the person likes, and the page moves over for it
   let slow, width = +localStorage[KEY + 'Width'] || 620; const was = document.documentElement.style.marginRight;
-  const size = w => { width = w; const real = Math.round(Math.min(Math.max(w, 340), Math.max(340, innerWidth * .66))); aside.style.width = real + 'px'; document.documentElement.style.marginRight = aside.hidden ? was : real + 'px'; place(); };
+  const size = w => { width = w; const real = Math.round(Math.min(Math.max(w, 340), Math.max(340, innerWidth * .6))); aside.style.width = real + 'px'; document.documentElement.style.marginRight = aside.hidden ? was : real + 'px'; place(); };
   const grip = $('.grip'), save = () => { try { localStorage[KEY + 'Width'] = Math.round(width); } catch {} };
   grip.onpointerdown = e => { grip.setPointerCapture(e.pointerId); frame.style.pointerEvents = 'none'; grip.onpointermove = m => size(innerWidth - m.clientX); };
   grip.onpointerup = grip.onpointercancel = () => { grip.onpointermove = null; frame.style.pointerEvents = ''; save(); };

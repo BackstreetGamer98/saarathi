@@ -166,6 +166,7 @@ def desk(p: dict, waiting: list[str], now: str, then: str, other: dict[str, str]
 
 
 WORDS = {  # hard words that staff meet, in plain English
+    "Risk grade": "How safe a loan looks, from A to D, worked out from how far it is from each limit and whether the documents prove it. It only explains. People decide.",
     "KYC": "Know your customer: papers that prove who the customer is.",
     "RERA": "The government body that registers building projects and protects buyers.",
     "CERSAI": "The national register of mortgages. Filing there tells every lender that the property stands behind this loan.",

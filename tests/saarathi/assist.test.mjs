@@ -44,4 +44,8 @@ u = go({ ...S([]), press: [{ id: 'n', text: 'Next', link: false, off: true }] })
 // it never points at a way to delete, cancel or leave
 u = go(S([], ['Delete', 'Reset', 'Logout'])); assert.ok(!u.next.id);
 u = go(S([F('PROD_CD'), F('QX7')]), null); assert.deepEqual(u.boxes.map(b => b.name), ['Kind of loan', 'QX7']);  // plain names even with nobody chosen, and an unknown label is shown as it is
+// the box a person clicks comes before the next one in line, and the button fills that box
+u = understand(S([F('APPL_NM'), F('LN_AMT')], ['Next']), WHO, {}, new Set(), new Set(), [], 'LN_AMT'); assert.equal(u.next.id, 'LN_AMT'); assert.equal(u.next.box.put, '4500000');
+u = understand(S([F('APPL_NM', { value: 'Asha Rao' }), F('LN_AMT')], ['Next']), WHO, {}, new Set(), new Set(), [], 'APPL_NM'); assert.match(u.next.say, /is done/); assert.equal(u.next.id, 'APPL_NM');
+u = understand(S([F('APPL_NM'), F('LN_AMT')], ['Next']), WHO, {}, new Set(), new Set(), [], 'gone'); assert.equal(u.next.id, 'APPL_NM');
 console.log('ok');

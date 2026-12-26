@@ -395,6 +395,30 @@ async def move_on(user: dict, case_id: str, paid: int, missed: int) -> None:
     ledger.append(case_id, "PRACTICE_MONTHS", {"paid": paid, "missed": missed}, actor=user["id"])
 
 
+async def from_backend(user: dict, case_id: str, known: dict | None) -> str:
+    """EMIs as the company's own system has them: how many were paid since the start, and how many are overdue now."""
+    acc, _, _ = _account(case_id)
+    if known is None:
+        raise sv.Problem("Your backend does not know this loan yet.", 404)
+    try:
+        paid, missed = int(known["paid"]), int(known["missed"])
+    except (KeyError, TypeError, ValueError):
+        raise sv.Problem("Your backend must answer with paid and missed.", 502) from None
+    new = paid + missed - acc["run"]
+    if min(paid, missed) < 0 or new < 0 or new > acc["left"]:
+        raise sv.Problem(f"Your backend says {paid} paid and {missed} missed, but {acc['run']} months are already recorded here. Check both.")
+    if missed == acc["overdue"] + new:
+        step = (0, new)
+    elif missed < new:
+        step = (new - missed, missed)
+    else:
+        raise sv.Problem(f"Your backend says {missed} EMIs are overdue and Saarathi has {acc['overdue']}. A part of the arrears was paid, which has to be recorded by hand.")
+    if not new:
+        return "Nothing is new since last time."
+    await move_on(user, case_id, *step)
+    return f"{new} month{'s' if new > 1 else ''} added: {step[0]} paid, {step[1]} missed."
+
+
 # ---------------------------------------------------------------- papers still due after the money is paid
 def _case_loan(case_id: str) -> str:
     return sv._case(case_id)[1]["loan"]

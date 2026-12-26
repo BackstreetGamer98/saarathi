@@ -3,7 +3,6 @@ It only shows things. No limit, decision or signature depends on it."""
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 
@@ -11,6 +10,7 @@ import engine.policy_bridge as bridge
 from config.db import get_db
 from connectors.oracle_connector import OracleConnector
 from engine import episodic_memory
+from saarathi import company
 from saarathi import service as sv
 from saarathi.loans import CHECKS, LOANS
 from rl_core.reward_model import governance_stats
@@ -51,7 +51,7 @@ def overview() -> dict:
         urgency = 40 * min(1.5, hours / WAIT_HOURS) / 1.5 + 22 * min(1.0, x["amount"] ** 0.5 / 3500) + (20 if outside else 5)
         rows.append({k: x[k] for k in ("case_id", "name", "loan", "amount", "stage", "waiting_for", "checks_left")} | {"policy": _policy(c, s, res), "turns": sorted(turns(x)), "hours": round(hours, 1), "late": hours > WAIT_HOURS, "why": why, "urgency": round(urgency, 1)})
     rows.sort(key=lambda r: -r["urgency"])
-    target = ((_oracle().branch_mis("CHN001").get("monthly") or {}).get("disbursement_cr") or {}).get("target")
+    target = None if company.own() else ((_oracle().branch_mis("CHN001").get("monthly") or {}).get("disbursement_cr") or {}).get("target")  # the target is made up
     waiting: dict[str, int] = {}
     for r in rows:
         for who in r["turns"]:
@@ -170,12 +170,11 @@ async def what_if(app: str, limit: str, value: float) -> dict:
 
 
 # ---------------------------------------------------------------- the system
-async def system(policy: str, helper: str, speech: bool) -> list[dict]:
+async def system(policy: str, helper, speech: bool) -> list[dict]:
     h = await bridge.get_bridge().health()
     up = h.get("status") == "ok"
     return [{"what": "Policy service", "ok": up, "says": {"practice": "Practice circulars, no Docker", "built_in": "SF Intelligence, inside Saarathi", "sf_intelligence": "A separate SF Intelligence"}[policy] + ("" if up else ". Not answering: backup limits are in use and nothing passes")},
             {"what": "Safety switch for the policy service", "ok": h["breaker"]["state"] == "closed", "says": "Ready" if h["breaker"]["state"] == "closed" else "On, because the service failed. It tries again by itself"},
-            {"what": "Help with speech", "ok": True, "says": {"offline": "Built-in rules only. Nothing leaves this computer", "claude": "Claude, after names and numbers are hidden", "onprem": "The company's own model, after names and numbers are hidden"}[helper]},
+            {"what": "AI model, for speech and policy answers", "ok": True, "says": "None. The built-in rules read speech and answers are quoted from the circulars" if helper.name == "offline" else f"{helper.label}, after names and numbers are hidden. " + ("Text leaves the company" if helper.outside else "Text stays inside the company")},
             {"what": "Listening", "ok": speech, "says": "On this computer" if speech else "Not installed. Run ./start.sh --voice once to add it"},
-            {"what": "AI-written policy answers", "ok": True, "says": "On" if os.environ.get("OPENROUTER_API_KEY") else "Off. Answers are quoted from the circulars"},
             {"what": "History", "ok": ledger.verify()["valid"], "says": "Complete and unchanged" if ledger.verify()["valid"] else "Something was changed. Stop and find out why"}]

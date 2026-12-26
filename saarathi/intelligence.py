@@ -47,6 +47,8 @@ def mode() -> str:
     m = os.environ.get("POLICY_MODE", "auto")
     if m not in ("auto", "practice", "built_in", "sf_intelligence"):
         raise RuntimeError("POLICY_MODE must be auto, practice, built_in or sf_intelligence")
+    if m in ("auto", "practice") and os.environ.get("SAARATHI_MODE", "").strip().lower() == "company":
+        return "built_in"  # made-up circulars must never decide on the company's own customers
     return m if m != "auto" else "built_in" if KEYS.exists() else "practice"
 
 

@@ -237,5 +237,5 @@ def clean(key: str, value, loan: Loan = LOANS["cv"]) -> object:
         raise ValueError(f"{label} must be a number.") from None
     high = time.localtime().tm_year + 1 if kind == "year" else high
     if not low <= v <= high:
-        raise ValueError(f"{label} must be between {low:,} and {high:,}.")
+        raise ValueError(f"{label} must be between {low} and {high}." if kind == "year" else f"{label} must be between {low:,} and {high:,}.")
     return int(v) if v.is_integer() else round(v, 1)

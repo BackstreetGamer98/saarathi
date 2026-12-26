@@ -24,8 +24,13 @@ def _first(m, form: dict, source: str, fallback: Any = None):
     return fallback
 
 
+RATES: list[tuple[float, float]] = []  # the company's own, as (score from, rate a year), lowest score first. Empty: the made-up rate below
+
+
 def indicative_rate(attrs: dict) -> float:
     score = attrs.get("cibil_score") or 720
+    if RATES:
+        return round(next((rate for low, rate in reversed(RATES) if float(score) >= low), RATES[0][1]), 2)
     return round(9.0 + max(0, 780 - float(score)) / 100 * 0.5, 2)
 
 

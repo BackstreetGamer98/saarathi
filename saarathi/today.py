@@ -30,6 +30,8 @@ async def items(user: dict) -> list[dict]:
             hours = _hours(record)
             out.append({"id": record, "name": name, "about": about, "do": "; ".join([mine[0]["do"]] + [t["do"][0].lower() + t["do"][1:] for t in mine[1:]]), "to": to(mine[0].get("check", "")), "hours": round(hours, 1), "late": hours > overview.WAIT_HOURS, "rank": push + hours})
     for x in sv.cases():
+        if role == "officer" and x["officer"] != user["id"]:
+            continue  # each officer looks after their own loans
         if role in overview.turns(x) and role not in x["account_waiting_for"]:
             v = await sv.case_view(x["case_id"])
             add(x["case_id"], x["name"], f"{x['loan']}, {sv.inr(x['amount'])}", v["story"]["turn"], lambda k, i=x["case_id"]: _page(role, i, k))
@@ -46,6 +48,8 @@ async def items(user: dict) -> list[dict]:
         p = custom.DESK.load(pid)
         if custom._turn(p) == role:
             add(pid, p["about"], p["setup"]["name"], custom.view(user, pid)["story"]["turn"], lambda k, i=pid: f"/requests#{i}")
+    if role == "expert" and (n := len(await _questions(user))):
+        out.append({"id": "questions", "name": f"{n} policy question{'s' if n > 1 else ''}", "about": "No circular answered them", "do": "Answer, or add a circular", "to": "/expert#questions", "hours": 0, "late": False, "rank": 0})
     return sorted(out, key=lambda x: (-x["late"], -x["rank"]))
 
 
@@ -71,6 +75,38 @@ async def today(user: dict) -> dict:
 
 
 # ---------------------------------------------------------------- the rest of the page: figures, what is with others, what happened
+def page_for(user: dict, x: dict) -> str:
+    """The page where this person works on one loan, or the reading page when it is not theirs to work on."""
+    role, cid = user["role"], x["case_id"]
+    if role in ("credit", "senior", "cpc"):
+        return f"/desk#{cid}"
+    if role == "officer" and x.get("officer") == user["id"]:
+        return f"/field#{cid}"
+    if role in ("legal", "technical") and role in x["check_roles"]:
+        return f"/checks#{cid}"
+    if role in ACCOUNTS and x["stage"] == "released":
+        return f"/accounts#{cid}"
+    return f"/look#{cid}"
+
+
+async def people(user: dict) -> list[dict]:
+    """Everyone and everything this person can choose in the sidebar: their own work first, with what to do, then the rest."""
+    role, out, seen = user["role"], [], set()
+    for i in await items(user):
+        if i["id"] not in seen:
+            seen.add(i["id"])
+            out.append({"id": i["id"], "name": i["name"], "about": i["about"], "do": i["do"], "to": i["to"], "with": [], "open": False})
+    if role == "officer":
+        out = [p | {"open": True, "do": "Finish the form", "to": "/field#" + p["id"]} for p in sv.unsent(user)] + out
+    for x in sv.cases():
+        if x["case_id"] not in seen:
+            out.append({"id": x["case_id"], "name": x["name"], "about": f"{x['loan']}, {sv.inr(x['amount'])}", "do": "", "to": page_for(user, x), "with": sorted(overview.turns(x) - {role}), "open": False})
+    for desk, page, about in ((project_desk, "projects", "Builder project"), (dealer_desk, "dealers", "Vehicle dealer")):
+        if role in ("projects", "credit", "senior", "cpc") or page == "projects" and role in ("legal", "technical"):
+            out += [{"id": x["id"], "name": x["name"], "about": f"{about}, {x['city']}", "do": "", "to": f"/{page}#{x['id']}", "with": sorted(set(x["waiting_for"]) - {role}), "open": False} for x in desk.listing() if x["id"] not in seen]
+    return out
+
+
 STAGE = {"credit": "Credit decision", "senior": "Senior approval", "terms": "Terms to be read", "final": "Final check", "building": "Paid in stages", "released": "Money paid", "rejected": "Not approved"}
 ACCOUNTS = ("service", "collector", "collhead")
 
@@ -85,12 +121,12 @@ async def board(user: dict, people: set[str]) -> dict:
     live = [x for x in cases if x["stage"] not in ("released", "rejected")]
     paid = [x for x in cases if x["stage"] == "released"]
     total = lambda xs: sv.inr(sum(x["amount"] or 0 for x in xs))
-    page = {"officer": "/field", "legal": "/checks", "technical": "/checks"}.get(role, "/desk")
+    page = {"officer": "/field", "legal": "/checks", "technical": "/checks", "expert": "/look"}.get(role, "/desk")
     rows, cards = [], []
 
     def case_row(x: dict) -> None:
         who = sorted(overview.turns(x) - {role})
-        rows.append({"id": x["case_id"], "name": x["name"], "about": x["loan"], "amount": sv.inr(x["amount"]), "state": "Being checked" if x["checks_left"] else STAGE[x["stage"]], "with": who, "mine": role in overview.turns(x), "to": f"{page}#{x['case_id']}", "hours": round(_hours(x["case_id"]), 1)})
+        rows.append({"id": x["case_id"], "name": x["name"], "about": x["loan"], "amount": sv.inr(x["amount"]), "state": "Being checked" if x["checks_left"] else STAGE[x["stage"]], "with": who, "mine": role in overview.turns(x), "to": page_for(user, x), "hours": round(_hours(x["case_id"]), 1)})
     if role in ACCOUNTS:
         acc = service_desk.accounts()
         run, late = [a for a in acc if a["state"] == "open"], [a for a in acc if a["overdue"] and a["state"] == "open"]

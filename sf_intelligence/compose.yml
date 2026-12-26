@@ -12,7 +12,8 @@ x-app: &app
     MANAGER_ROLE_SECRET: ${SAARATHI_SFI_MANAGER:?run ./start.sh}
     LITELLM_MASTER_KEY: ${SAARATHI_SFI_LITELLM:?run ./start.sh}
     LITELLM_URL: http://litellm:4000/v1
-    OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    SAARATHI_PRACTICE_CIRCULARS: ${SAARATHI_PRACTICE_CIRCULARS:-yes}
+    OPENROUTER_API_KEY: ""  # it only finds and quotes. Saarathi asks the AI model people choose on its AI model page
   volumes: [ "documents:/app/data" ]
   depends_on:
     postgres: { condition: service_healthy }
@@ -47,12 +48,5 @@ services:
   qdrant:
     image: qdrant/qdrant:v1.12.1
     volumes: [ "qdrant_data:/qdrant/storage" ]
-    logging: *log
-  litellm:  # only when OPENROUTER_API_KEY is set in .env; without it, answers are quoted straight from the circulars
-    image: ghcr.io/berriai/litellm:main-v1.55.0
-    profiles: [ ai ]
-    command: [ "--config", "/app/litellm_config.yaml", "--port", "4000" ]
-    environment: { OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}", LITELLM_MASTER_KEY: "${SAARATHI_SFI_LITELLM:-}" }
-    volumes: [ "./litellm_config.yaml:/app/litellm_config.yaml:ro" ]
     logging: *log
 volumes: { pg_data: {}, redis_data: {}, qdrant_data: {}, documents: {} }

@@ -1,0 +1,6 @@
+{
+  "note": "MADE-UP cut-offs for the demo, not Sundaram policy. The limits themselves always come from the circulars; this only says how close to a limit counts as close. The grade explains. No decision, limit or signature reads it.",
+  "close": {"ltv": 5, "foir": 5, "turnover_pct": 3, "cost_pct": 5, "cibil_score": 25},
+  "strong": {"ltv": 15, "foir": 15, "turnover_pct": 8, "cost_pct": 15, "cibil_score": 50},
+  "grades": {"A": "Well inside every limit, and the documents prove it", "B": "Inside every limit, with something to watch", "C": "Inside the limits, but several things need care", "D": "Outside policy"}
+}

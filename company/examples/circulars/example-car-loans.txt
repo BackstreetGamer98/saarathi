@@ -1,0 +1,9 @@
+Example circular for new car loans. Replace it with your own.
+
+The maximum loan-to-value (LTV) ratio for new cars is 85% of the price.
+
+The FOIR for new car loans must not exceed 50% of net monthly income.
+
+The minimum credit bureau score for new car loans is 700.
+
+The loan tenure must not exceed 7 years for new cars.

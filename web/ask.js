@@ -15,7 +15,8 @@ function draw(r) {
     outside: ['soft', '○ Only questions about lending policy can be answered here.'], blocked: ['bad', r.by_expert ? '▲ The policy expert has marked this question as not allowed.' : '▲ This looked like an attempt to trick the assistant. It was stopped and recorded.'] }[r.status];
   const lines = r.answer.split('\n').filter(l => l.trim());
   $('#answer').replaceChildren(h('div', { className: 'note stack' }, h('p', { className: T[0] }, h('strong', {}, T[1])), lines.map(l => h('p', {}, rich(l.replace(/^\s*[-*•]\s+/, ''), r.circulars))),
-    r.answer && h('p', { className: 'soft small' }, r.ai ? 'Written by an AI model from these circulars. Check the circular before you act on it.' : 'Quoted from the circulars.'),
+    r.quotes && h('details', { className: 'sec' }, h('summary', {}, 'The exact words of the circulars'), h('div', { className: 'body stack' }, r.quotes.split('\n').filter(l => l.trim()).map(l => h('p', {}, rich(l.replace(/^\s*[-*•]\s+/, ''), r.circulars))))),
+    r.answer && h('p', { className: 'soft small' }, r.ai ? `Worded by ${r.by || 'an AI model'}. Its figures were checked against the circulars.` : 'Quoted from the circulars.', r.note && ` ${r.note}`),
     r.answer && h('div', {}, h('button', { onclick: go(async e => { e.target.disabled = true; try { await api('/brain/doubt', { question: asked, answer: r.answer.slice(0, 4000), confidence: r.confidence }); } catch (x) { e.target.disabled = false; throw x; } toast('Sent to the policy expert.'); }) }, 'This looks wrong'))));
 }
 async function list() {

@@ -5,15 +5,22 @@
 .level{display:grid;grid-template-columns:120px 1fr;gap:18px;padding-bottom:12px}.level>h3{margin:15px 0 0;font-size:11.5px;line-height:1.4;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--soft);text-align:right}
 .person{padding:9px 16px;min-height:0;line-height:1.4;gap:14px;justify-content:flex-start}.person>span:nth-child(2){flex:1;min-width:0}.person .chip{white-space:nowrap}
 .level.top .face{background:var(--accent);color:#fff}.level.top .list{border-color:var(--accent)}
+.back{display:none}
+/* in the sidebar only the people: the other system is already open beside it */
+.beside .head,.beside .door .lead{display:none}.beside .back{display:inline-block;margin-bottom:14px;font-size:14px}
 </style></head>
 <body><header class="head"><div style="max-width:1200px"><a class="brand" href="/"><img src="/web/logo.svg" alt=""><span>Saarathi<small>Loan desk</small></span></a></div></header><main class="door"><section class="lead"><h1>Saarathi</h1><p>Talk to the customer. The loan form fills itself, and every step after it explains itself.</p>
-<div class="list"><a class="row" href="/demo/new">See the plug-in on a new loan system<span class="soft">›</span></a><a class="row" href="/demo/old">See it on an old loan system<span class="soft">›</span></a></div>
+<div class="list"><a class="row" href="/demo/new">See the plug-in on a new loan system<span class="soft">›</span></a><a class="row" href="/demo/old">See it on an old loan system<span class="soft">›</span></a><button class="row" id="ai"></button><button class="row" id="ready"></button></div>
 <p class="soft small" id="about" style="font-size:13px;margin-top:18px"></p></section>
-<section><h2 style="font-size:20px;margin:4px 0 2px">Who are you?</h2><p class="soft" style="margin-bottom:20px">From the field officer up to the highest authority.</p><div id="people"></div></section></main>
+<section><a class="back" href="/panel">‹ Back to the guide</a><h2 style="font-size:20px;margin:4px 0 2px">Who are you?</h2><p class="soft" style="margin-bottom:20px">From the field officer up to the highest authority.</p><div id="people"></div></section></main>
 <script type="module">
 import {$,h,api,go,face,become} from '/web/saarathi.js';
 const s = await api('/setup');
 $('#people').append(...s.levels.map(l => h('div',{className:'level'+(l.level===s.levels.length?' top':'')},h('h3',{},l.label),h('div',{className:'list'},s.users.filter(u=>u.level===l.level).map(u=>h('button',{className:'row person',onclick:go(()=>become(u))},face(u.name),h('span',{},h('strong',{style:'font-weight:600'},u.title),h('span',{className:'soft'},`, ${u.name}`),h('br'),h('span',{className:'soft small'},u.does)),h('span',{className:'chip warn','data-role':u.role,hidden:true})))))));
-$('#about').textContent = `Practice version. Every person${s.policy==='practice'?', circular':''} and credit score is made up, and there are no passwords yet. ${s.brain==='offline'?'No AI service is connected.':s.brain==='claude'?'Claude helps with sentences the built-in rules miss.':'The company model helps with sentences the built-in rules miss.'}`;
+$('#ai').append(s.brain==='offline'?'AI model: none. Choose one':`AI model: ${s.ai}`,h('span',{className:'soft'},'›'));
+$('#ready').append(s.own?'Set up: your own data':'Set up with your own data',h('span',{className:'soft'},'›'));
+for(const k of ['ai','ready']) $('#'+k).onclick = go(async()=>{await api('/me').then(()=>location.href='/'+k,()=>become(s.users.find(u=>u.role==='senior'),'/'+k))});  // the senior head chooses it
+$('#about').textContent = s.own ? 'Your company\'s own data. There are no passwords yet, so use it on this computer only.' : `Practice version. Every person${s.policy==='practice'?', circular':''} and credit score is made up, and there are no passwords yet.`;
+if (s.own) document.querySelectorAll('a[href^="/demo/"]').forEach(a=>a.remove());
 go(async()=>{const n=await api('/waiting');for(const [r,c] of Object.entries(n)){const e=$(`[data-role="${r}"]`);if(e){e.textContent=`${c} waiting`;e.hidden=false}}})();
 </script></body></html>

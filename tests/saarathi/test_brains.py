@@ -79,7 +79,8 @@ async def test_company_model(monkeypatch):
 def test_missing_setup_stops_the_start(monkeypatch):
     monkeypatch.delenv("ONPREM_BASE_URL", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    for mode, word in (("onprem", "ONPREM_BASE_URL"), ("claude", "ANTHROPIC_API_KEY"), ("gpt", "SAARATHI_BRAIN")):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    for mode, word in (("onprem", "ONPREM_BASE_URL"), ("claude", "ANTHROPIC_API_KEY"), ("gemini", "GEMINI_API_KEY"), ("gpt", "SAARATHI_BRAIN")):
         monkeypatch.setenv("SAARATHI_BRAIN", mode)
         with pytest.raises(RuntimeError, match=word):
             get_brain()
